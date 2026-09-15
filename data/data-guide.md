@@ -1,6 +1,6 @@
 # Data
 
-This directory contains the datasets used by PROTECTA for training, validation, and evaluation.
+This directory contains the datasets used by Aegis for training, validation, and evaluation.
 
 ## Datasets
 
