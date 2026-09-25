@@ -1,7 +1,7 @@
 from pathlib import Path
 
 # Change this to your main dataset folder
-ROOT_FOLDER = Path("C:\Materials\FYDP - Datasets")
+ROOT_FOLDER = Path(r"C:\Materials\FYDP - Datasets")
 
 output_file = ROOT_FOLDER / "csv_formats.txt"
 
