@@ -57,7 +57,7 @@ Ingest heterogeneous network datasets while preserving their original structures
 
 ### 2. Schema Normalization
 
-Automatically extract, map, and transform dataset specific fields into a unified **32 column canonical schema**.
+Automatically extract, map, and transform dataset specific fields into a unified [32 column canonical schema](./pre-processing/utils/README.md).
 
 ### 3. Data Validation
 
