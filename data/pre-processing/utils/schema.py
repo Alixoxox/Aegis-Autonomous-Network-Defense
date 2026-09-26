@@ -15,8 +15,8 @@ ALIASES = {
     # Network identity
     "src_ip": ["Src IP", "Source IP", "srcip", "src_ip_zeek"],
     "src_port": ["Src Port", "Source Port", "sport", "src_port_zeek"],
-    "dst_ip": ["Dst IP", "Destination IP", "dest_ip", "dest_ip_zeek"],
-    "dst_port": ["Dst Port", "Destination Port", "dport", "dest_port_zeek"],
+    "dst_ip": ["Dst IP", "Destination IP", "dest_ip", "dest_ip_zeek", "dstip"],
+    "dst_port": ["Dst Port", "Destination Port", "dport", "dest_port_zeek", "dsport"],
     "protocol": ["Protocol", "proto", "conn-proto"],
     "timestamp": ["Timestamp", "Start time", "ts", "conn-ts", "datetime", "conn-datetime"],
     "duration": ["Flow Duration", "dur", "duration", "conn-duration"],
@@ -69,7 +69,9 @@ skip_names = {
     "nusw-nb15_features.csv",
     "nusw-nb15_gt.csv",
     "unsw-nb15_list_events.csv",
-    "label.csv"
+    "label.csv",
+    "unsw_nb15_training-set.csv",
+    "unsw_nb15_testing-set.csv"
 }
 useful_columns = {
     "src_ip", "src_port", "dst_ip", "dst_port", "protocol", 
