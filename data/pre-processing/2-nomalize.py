@@ -4,94 +4,60 @@ import re
 from utils.schema import CANONICAL_COLUMNS, ALIASES, UNSW_RAW_HEADERS, skip_names, useful_columns
 
 # CONFIG
-## change this wrt your directory stored at 
 BASE_DIR = Path(r"C:\Materials\FYDP - Datasets")
-
-# Point the scanner directly inside the raw folder
 ROOT_FOLDER = BASE_DIR / "raw"
-
-# Output parallel to raw
-OUTPUT_FOLDER = BASE_DIR / "normalized-test"
+OUTPUT_FOLDER = BASE_DIR / "normalized-wo-stuff"
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 # NORMALIZE COLUMN NAME
-
 def clean_column_name(name):
-
     name = name.strip()
     name = name.replace("\ufeff", "")
-
     return name
 
-
-# FIND COLUMN
-
-def find_column(header, aliases):
-
+# FIND COLUMN - returns original column name from fieldnames
+def find_column(fieldnames, aliases):
+    # Build lookup: cleaned_lower -> original_fieldname
     header_lookup = {
         clean_column_name(col).lower(): col
-        for col in header
+        for col in fieldnames
     }
-
     for alias in aliases:
-
-        alias = clean_column_name(alias).lower()
-
-        if alias in header_lookup:
-            return header_lookup[alias]
-
+        alias_clean = clean_column_name(alias).lower()
+        if alias_clean in header_lookup:
+            return header_lookup[alias_clean]
     return None
 
-
-# CREATE COLUMN MAP
-
-def create_column_map(header):
-
+# CREATE COLUMN MAP - returns canonical_name -> original_fieldname
+def create_column_map(fieldnames):
     column_map = {}
-
     for canonical_name, aliases in ALIASES.items():
-
-        source_column = find_column(header, aliases)
-
+        source_column = find_column(fieldnames, aliases)
         if source_column:
             column_map[canonical_name] = source_column
-
     return column_map
 
-
 # DETECT FILE TYPE
-
 def should_skip_file(path):
-
     name = path.name.lower()
-
     if name in skip_names:
         return True
-
     return False
 
-
 # NORMALIZE VALUE
-
 def normalize_value(value):
-
     if value is None:
         return ""
-
     value = value.strip()
-
     if value in {"", "-", "?", "nan", "NaN", "null", "None"}:
         return ""
-
     return value
-
 
 # PROCESS ONE FILE AT A TIME
 def process_file(csv_file, writer):
     print(f"Processing: {csv_file}")
     try:
-        with open(csv_file,"r",encoding="utf-8-sig",errors="replace",newline="") as f:
-            
+        with open(csv_file, "r", encoding="utf-8-sig", errors="replace", newline="") as f:
             # Inject headers for raw UNSW-NB15 files, otherwise read normally
             if re.match(r"UNSW-NB15_[1-4]\.csv", csv_file.name):
                 reader = csv.DictReader(f, fieldnames=UNSW_RAW_HEADERS)
@@ -102,11 +68,12 @@ def process_file(csv_file, writer):
                 print(f"  SKIPPED - no header")
                 return 0
 
-            header = [clean_column_name(col) for col in reader.fieldnames if col]
-            column_map = create_column_map(header)
+            # Use original fieldnames for column mapping (to match row dict keys)
+            fieldnames = [col for col in reader.fieldnames if col]
+            column_map = create_column_map(fieldnames)
 
+            # Check if we have enough useful columns matched
             matched = useful_columns.intersection(column_map.keys())
-
             if len(matched) < 2:
                 print(f"  SKIPPED - doesn't look like a network flow dataset")
                 return 0
@@ -118,13 +85,11 @@ def process_file(csv_file, writer):
                     if canonical_name == "source_dataset":
                         output[canonical_name] = csv_file.name
                         continue
-
                     source_column = column_map.get(canonical_name)
                     if source_column:
                         output[canonical_name] = normalize_value(row.get(source_column, ""))
                     else:
                         output[canonical_name] = ""
-
                 writer.writerow(output)
                 count += 1
 
@@ -138,7 +103,6 @@ def process_file(csv_file, writer):
 # MAIN
 def main():
     csv_files = list(ROOT_FOLDER.rglob("*.csv"))
-
     print(f"Found {len(csv_files)} CSV files")
     print(f"Output Directory: {OUTPUT_FOLDER}")
     print()
@@ -152,7 +116,7 @@ def main():
         if OUTPUT_FOLDER in csv_file.parents:
             continue
 
-        # Skip explicit metadata files including NUSW-NB15_features.csv and UNSW-NB15_LIST_EVENTS.csv
+        # Skip explicit metadata files
         if should_skip_file(csv_file):
             print(f"Skipping metadata: {csv_file.name}")
             skipped_files += 1
@@ -168,7 +132,6 @@ def main():
         with open(out_file, "w", encoding="utf-8", newline="") as out:
             writer = csv.DictWriter(out, fieldnames=CANONICAL_COLUMNS)
             writer.writeheader()
-            
             rows = process_file(csv_file, writer)
 
         if rows > 0:
