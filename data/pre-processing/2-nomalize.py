@@ -6,7 +6,7 @@ from utils.schema import CANONICAL_COLUMNS, ALIASES, UNSW_RAW_HEADERS, skip_name
 # CONFIG
 BASE_DIR = Path(r"C:\Materials\FYDP - Datasets")
 ROOT_FOLDER = BASE_DIR / "raw"
-OUTPUT_FOLDER = BASE_DIR / "normalized-wo-stuff"
+OUTPUT_FOLDER = BASE_DIR / "normalized-wo"
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 # NORMALIZE COLUMN NAME
