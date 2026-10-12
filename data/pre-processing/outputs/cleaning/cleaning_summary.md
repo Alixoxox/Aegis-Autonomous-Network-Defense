@@ -12,6 +12,10 @@ Duration and flow IAT values use seconds. Rates use bytes/second and packets/sec
 
 Missing measurements are recovered or derived only where the source supports them. Invalid values become missing; absent measurements are not filled with zero.
 
+## Getting the parquet
+
+The cleaned parquet is not tracked in git since it is about 1.1 GB. To get it, run the pipeline through `4-cleaning.py`, which writes it to `data/pre-processing/outputs/cleaning/cleaned.parquet`. Or contact me and I'll share the file directly.
+
 ## Later modeling
 
 Split by capture/source and time where possible before fitting imputation, encoders, scalers, feature selection, or resampling. Original UNSW and its CIC re-extraction share captures and must not leak across evaluation splits. Exclude unknown labels for supervised targets. Exclude label, attack_category, attack_technique, and source_dataset from model observations. Retain identifiers/timestamps for DRL episode construction; define actions, rewards, and transitions in the environment.
