@@ -61,7 +61,14 @@ Automatically extract, map, and transform dataset specific fields into a unified
 
 ### 3. Data Validation
 
-Identify structural anomalies, missing headers, malformed records, incompatible data types, and other schema inconsistencies.
+[`3-validation.py`](./pre-processing/3-validation.py) checks normalized CSVs for schema, missing values, invalid types, ranges, and label issues.
+
+```powershell
+python -m pip install -r data/pre-processing/requirements.txt
+python data/pre-processing/3-validation.py
+```
+
+Default input: `C:\Materials\FYDP - Datasets\normalized-wo`. CSV and Markdown reports are saved to `data/pre-processing/reports/validation/`. Override paths with `--input-dir` and `--output-dir`.
 
 ### 4. Cleaning
 
