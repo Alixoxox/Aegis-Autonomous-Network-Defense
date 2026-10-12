@@ -1,7 +1,6 @@
-from pathlib import Path
+from utils.config import NORMALIZED_DIR
 
-# Change this to your main dataset folder
-ROOT_FOLDER = Path(r"C:\Materials\FYDP - Datasets")
+ROOT_FOLDER = NORMALIZED_DIR
 
 output_file = ROOT_FOLDER / "csv_formats.txt"
 
