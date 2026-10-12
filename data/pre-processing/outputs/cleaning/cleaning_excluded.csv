@@ -1,0 +1,10 @@
+file,reason
+cic-2017\MachineLearningCVE\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+cic-2017\MachineLearningCVE\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+cic-2017\MachineLearningCVE\Friday-WorkingHours-Morning.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+cic-2017\MachineLearningCVE\Monday-WorkingHours.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+cic-2017\MachineLearningCVE\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+cic-2017\MachineLearningCVE\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+cic-2017\MachineLearningCVE\Tuesday-WorkingHours.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+cic-2017\MachineLearningCVE\Wednesday-workingHours.pcap_ISCX.csv,Alternate CIC2017 export; retained fuller GL version
+usnw-nb15-[CIC-Version-Update-2024]\Data.csv,Subset of retained CICFlowMeter_out.csv

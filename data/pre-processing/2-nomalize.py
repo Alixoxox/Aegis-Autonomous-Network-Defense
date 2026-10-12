@@ -1,12 +1,11 @@
-from pathlib import Path
 import csv
 import re
+from utils.config import NORMALIZED_DIR, RAW_DIR
 from utils.schema import CANONICAL_COLUMNS, ALIASES, UNSW_RAW_HEADERS, skip_names, useful_columns
 
 # CONFIG
-BASE_DIR = Path(r"C:\Materials\FYDP - Datasets")
-ROOT_FOLDER = BASE_DIR / "raw"
-OUTPUT_FOLDER = BASE_DIR / "normalized-wo"
+ROOT_FOLDER = RAW_DIR
+OUTPUT_FOLDER = NORMALIZED_DIR
 OUTPUT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 # NORMALIZE COLUMN NAME

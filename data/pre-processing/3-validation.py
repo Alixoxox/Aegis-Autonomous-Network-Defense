@@ -1,20 +1,21 @@
 
 """Stage 3: load normalized data into RAM and write CSV validation reports."""
-import argparse
+import sys
 from collections import defaultdict
 from datetime import datetime
 from functools import lru_cache
 import ipaddress
 import math
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from utils.data_loader import DEFAULT_INPUT, load_dataframe
+from utils.config import NORMALIZED_DIR, VALIDATION_OUTPUT_DIR
+from utils.data_loader import load_dataframe
 from utils.schema import CANONICAL_COLUMNS
 
 
+DATE_ORDER = "day-first"
 TEXT_COLUMNS = {"timestamp", "src_ip", "dst_ip", "protocol", "label",
                 "attack_category", "attack_technique", "source_dataset"}
 INTEGER_COLUMNS = {"src_port", "dst_port", "fwd_packets", "bwd_packets",
@@ -146,21 +147,15 @@ def validate_dataframe(data, *, date_order="day-first"):
     }
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input-dir", type=Path, default=DEFAULT_INPUT)
-    parser.add_argument("--output-dir", type=Path,
-                        default=Path(__file__).resolve().parent / "reports" / "validation")
-    parser.add_argument("--date-order", choices=("day-first", "month-first"), default="day-first")
-    args = parser.parse_args(argv)
-    root, output = args.input_dir.resolve(), args.output_dir.resolve()
-    if output.is_relative_to(root):
-        parser.error("Report directory must be outside the input directory")
+def main():
+    root, output = NORMALIZED_DIR, VALIDATION_OUTPUT_DIR
     try:
+        if output.is_relative_to(root):
+            raise ValueError("Report directory must be outside the input directory")
         print(f"Loading all data from {root} ...", flush=True)
         data = load_dataframe(root)
         print(f"Loaded {len(data):,} rows. Validating ...", flush=True)
-        reports = validate_dataframe(data, date_order=args.date_order)
+        reports = validate_dataframe(data, date_order=DATE_ORDER)
         output.mkdir(parents=True, exist_ok=True)
         for name, report in reports.items():
             report.to_csv(output / f"validation_{name}.csv", index=False)
@@ -174,7 +169,8 @@ def main(argv=None):
             lines.append(f"| {row['file']} | {row['rows']:,} | {row['status']} | {findings} |")
         (output / "validation_summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        print(f"Error: {error}", file=sys.stderr)
+        return 2
     print(f"Reports: {output}")
     print(reports["summary"]["status"].value_counts().to_string())
     return int(reports["summary"]["status"].eq("error").any())

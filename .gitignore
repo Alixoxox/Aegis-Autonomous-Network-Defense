@@ -1,4 +1,5 @@
 __pycache__/
+.env
 *.pyc
 *.pyo
-/data/pre-processing/reports/validation/
+/data/pre-processing/outputs/cleaning/*.parquet

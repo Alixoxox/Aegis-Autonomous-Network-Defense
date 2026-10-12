@@ -7,10 +7,11 @@ import pandas as pd
 import pyarrow as pa
 from pyarrow import csv as arrow_csv
 
+from .config import NORMALIZED_DIR
 from .schema import ALIASES, CANONICAL_COLUMNS, UNSW_RAW_HEADERS, skip_names, useful_columns
 
 
-DEFAULT_INPUT = Path(r"C:\Materials\FYDP - Datasets\normalized-wo")
+DEFAULT_INPUT = NORMALIZED_DIR
 SKIP_NAMES = {name.casefold() for name in skip_names}
 UNSW_RAW_NAMES = {f"unsw-nb15_{i}.csv" for i in range(1, 5)}
 

@@ -25,6 +25,17 @@ This directory houses the raw, normalized, and finalized datasets used by **Aegi
 
 Raw and processed datasets are strictly isolated throughout the pipeline. Finalized ML ready datasets are stored **out of core** as heavily compressed, columnar **Parquet** files to reduce memory consumption and improve data throughput during model training.
 
+## Local Path Setup
+
+Install dependencies with `python -m pip install -r data/pre-processing/requirements.txt`.
+Copy the repository's `.env.example` to `.env` if it does not already exist, then set:
+
+```dotenv
+FYDP_DATA_ROOT='C:/Materials/FYDP - Datasets'
+```
+
+Stages 1–4 share these settings through `utils/config.py`. Raw and normalized data default to `raw/` and `normalized-wo/` under this root. Stage 1 scans normalized data. Optional `FYDP_RAW_DIR`, `FYDP_NORMALIZED_DIR`, `FYDP_VALIDATION_OUTPUT_DIR`, and `FYDP_CLEANING_OUTPUT_DIR` overrides are shown in `.env.example`. Relative paths resolve from the repository root; existing environment variables take precedence over `.env`. The local `.env` is ignored by Git.
+
 ## Data Pipeline & Architecture
 
 Aegis follows a strict sequential pipeline that transforms heterogeneous network traffic logs into structured data streams suitable for GPU accelerated DRL environments.
@@ -41,6 +52,8 @@ Cleaning
 Feature Engineering
    ↓
 Train / Validation / Test Split
+   ↓
+Training Data Augmentation
    ↓
 Numerical Scaling
    ↓
@@ -68,11 +81,13 @@ python -m pip install -r data/pre-processing/requirements.txt
 python data/pre-processing/3-validation.py
 ```
 
-Default input: `C:\Materials\FYDP - Datasets\normalized-wo`. CSV and Markdown reports are saved to `data/pre-processing/reports/validation/`. Override paths with `--input-dir` and `--output-dir`.
+Input defaults to the configured normalized directory. CSV and Markdown reports default to `data/pre-processing/reports/validation/`. Configure paths in `.env`; command-line path options have been removed. Timestamp validation uses the editable `DATE_ORDER = "day-first"` constant in the script.
 
 ### 4. Cleaning
 
-Remove duplicate records and safely handle `NaN`, `inf`, and invalid values across potentially millions of records.
+Run `python data/pre-processing/4-cleaning.py` to recover raw source fields, remove empty/header records and confirmed duplicates, standardize units and labels, and combine all 32 columns into one nullable DataFrame. The final Parquet dataset and CSV/Markdown reports go to `data/pre-processing/outputs/cleaning/`.
+
+Use `utils.cleaning.load_clean_dataframe()` in Python, or reload the result with `pd.read_parquet(path, dtype_backend="pyarrow")` to preserve compact storage. Binary labels are `0` (benign), `1` (attack), or missing (unknown). Attack categories preserve source taxonomies; multiple tactics/techniques use semicolons. Missing values are recovered or derived where supported. Statistical imputation, splitting, encoding, and scaling are deferred; fit them on training data only. The report includes notes for supervised models and DRL preparation.
 
 ### 5. Feature Engineering
 
@@ -86,17 +101,21 @@ Derive meaningful statistical and temporal features from network traffic, includ
 
 ### 6. Train / Validation / Test Split
 
-Perform a global dataset split into training, validation, and test partitions while maintaining strict test set isolation to prevent data leakage.
+Split by capture/source and time where possible. Keep related captures, including original UNSW-NB15 and its CIC re-extraction, in the same partition to prevent leakage.
 
-### 7. Numerical Scaling
+### 7. Training Data Augmentation
+
+First measure class imbalance and establish a baseline. Compare class weighting or training-only undersampling with carefully constrained augmentation. Fit or generate augmented examples using training data only; never augment validation or test data. Preserve valid relationships between network features and labels. For DRL, keep episode boundaries and temporal order intact rather than treating sequential traffic as independent rows.
+
+### 8. Numerical Scaling
 
 Standardize numerical features using parameters fitted **exclusively on the training set**, ensuring that validation and test data simulate unseen real world inference data.
 
-### 8. ML Baseline
+### 9. ML Baseline
 
 Establish baseline detection performance using traditional supervised machine learning architectures before introducing the reinforcement learning agent.
 
-### 9. DRL Environment
+### 10. DRL Environment
 
 Define the reinforcement learning environment, including:
 
@@ -109,6 +128,6 @@ Define the reinforcement learning environment, including:
 3. **Reward Function**
    Rewards for successful mitigation and penalties for attacks, disruption, or undesirable actions.
 
-### 10. PPO / DRL Agent
+### 11. PPO / DRL Agent
 
 Train the final **Proximal Policy Optimization (PPO)** agent using the finalized, ML ready Parquet datasets within the Aegis reinforcement learning environment.
