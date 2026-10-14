@@ -10,9 +10,9 @@ import math
 import numpy as np
 import pandas as pd
 
-from utils.config import NORMALIZED_DIR, VALIDATION_OUTPUT_DIR
-from utils.data_loader import load_dataframe
-from utils.schema import CANONICAL_COLUMNS
+from config import NORMALIZED_DIR, VALIDATION_OUTPUT_DIR
+from data.preProcessing.utils.data_loader import load_dataframe
+from data.preProcessing.utils.schema import CANONICAL_COLUMNS
 
 
 DATE_ORDER = "day-first"
