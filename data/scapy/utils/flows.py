@@ -105,24 +105,19 @@ def extract_dataset(manifest, output_dir, *, idle_timeout=30.0, active_timeout=1
             rows.append(flow_row(flow, metadata))
 
     df = pd.DataFrame(rows, columns=CANONICAL_COLUMNS)
-    text_columns = ["timestamp", "src_ip", "dst_ip"]
-    dictionary_columns = ["protocol", "attack_category", "attack_technique", "source_dataset"]
-    count_columns = ["fwd_packets", "bwd_packets", "fwd_bytes", "bwd_bytes",
-                     "syn_flag", "ack_flag", "rst_flag", "fin_flag", "psh_flag"]
-    for column in CANONICAL_COLUMNS:
-        if column in dictionary_columns:
-            dtype = pd.ArrowDtype(pa.dictionary(pa.int32(), pa.string()))
-        elif column in text_columns:
-            dtype = pd.ArrowDtype(pa.string())
-        elif column in ("src_port", "dst_port"):
-            dtype = pd.ArrowDtype(pa.uint16())
-        elif column == "label":
-            dtype = pd.ArrowDtype(pa.uint8())
-        elif column in count_columns:
-            dtype = pd.ArrowDtype(pa.uint32())
-        else:
-            dtype = pd.ArrowDtype(pa.float64())
-        df[column] = df[column].astype(dtype)
+    # Columns not listed here are nullable float64 measurements.
+    types = {
+        pa.string(): ["timestamp", "src_ip", "dst_ip"],
+        pa.dictionary(pa.int32(), pa.string()): ["protocol", "attack_category", "attack_technique", "source_dataset"],
+        pa.uint16(): ["src_port", "dst_port"],
+        pa.uint8(): ["label"],
+        pa.uint32(): ["fwd_packets", "bwd_packets", "fwd_bytes", "bwd_bytes",
+                      "syn_flag", "ack_flag", "rst_flag", "fin_flag", "psh_flag"],
+    }
+    dtypes = dict.fromkeys(CANONICAL_COLUMNS, pd.ArrowDtype(pa.float64()))
+    for dtype, columns in types.items():
+        dtypes.update(dict.fromkeys(columns, pd.ArrowDtype(dtype)))
+    df = df.astype(dtypes)
 
     parquet_path = output_dir / "synthetic.parquet"
     # Avoid pandas dictionary dtype metadata that prevents plain pd.read_parquet reloads.

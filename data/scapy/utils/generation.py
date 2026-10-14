@@ -350,13 +350,14 @@ def udp_packets(rng, hosts, src, dst, sport, dport, start, fast=False, rtt_media
     return packets, behavior
 
 
-def tcp_probe(flow, start, outcome):
+def tcp_probe(flow, start, outcome, *, reset=True):
     """A SYN probe with an open, closed, or silent simulated destination."""
     flow.emit(0, start, "S")
     reply_t = start + flow.delay(1)
     if outcome == "open":
         flow.emit(1, reply_t, "SA")
-        flow.emit(0, reply_t + flow.delay(0), "R")
+        if reset:
+            flow.emit(0, reply_t + flow.delay(0), "R")
     elif outcome == "closed":
         flow.emit(1, reply_t, "RA", seq=0, advance=False)
 
@@ -430,7 +431,7 @@ def application_session(flow, start, family, attack, variant):
     rng = flow.rng
     slow = family == "http_abuse" and variant == "slow_headers"
     cycles = 1 if slow else int(rng.integers(2, 7) if attack else rng.integers(1, 5))
-    exchanges, statuses = [], []
+    exchanges = []
     for _ in range(cycles):
         status = 200
         if family == "credential_attempts":
@@ -466,43 +467,52 @@ def application_session(flow, start, family, attack, variant):
             pause += skewed(rng, 1.0, high=4.0)
         response = http_response(status, rng.bytes(int(rng.integers(40, 800))))
         exchanges.append((request, response, pause))
-        statuses.append(status)
     tcp_session(flow, start, exchanges, chunk_gap=float(rng.uniform(0.1, 0.8)) if slow else 0,
                 response_delay=1.0 if slow else 0.003)
-    return family, "simulated_http_" + str(statuses[-1])
+    return family, "simulated_http_" + str(status)
 
 
-def extended_conversation(flow, start, family, attack, variant, stage=None):
-    """Compose scenario behavior from probes, sessions and application fixtures."""
+def extended_conversation(flow, start, family, attack, variant, stage=None, *, response_probability=1.0):
+    """Run one TCP scenario using the shared flow and application builders."""
     rng = flow.rng
     behavior = stage if family == "multi_stage" else family
-    if behavior in ("host_discovery", "discovery"):
-        outcome = str(rng.choice(["open", "closed", "filtered"], p=[0.35, 0.4, 0.25]))
+    if family in ("normal_tcp", "benign_burst"):
+        return tcp_conversation(flow, start, burst=family == "benign_burst")
+    if family == "benign_long_lived":
+        return "long_lived", long_session(flow, start)
+    if family == "benign_transfer":
+        variant = "periodic_chunks" if rng.random() < 0.5 else "sustained"
+        behavior = "periodic_file_transfer" if variant == "periodic_chunks" else "file_transfer"
+    if family == "benign_service_restart" and stage != "unavailable":
+        return "service_restart", tcp_session(flow, start, [(http_request("GET", "/health"), http_response(200, b"healthy"), 0)])
+    if family == "benign_service_restart" or (behavior == "connection_churn" and not attack and rng.random() < 0.3):
+        outcome = str(rng.choice(["refused", "unanswered"]))
+        flow.open(start, outcome)
+        return "service_restart" if family == "benign_service_restart" else behavior, outcome
+    if family == "syn_burst":
+        answered = rng.random() < response_probability
+        tcp_probe(flow, start, "open" if answered else "filtered", reset=False)
+        return "incomplete_connection", "half_open" if answered else "unanswered"
+    if behavior in ("host_discovery", "discovery", "port_scan"):
+        probabilities = [0.25, 0.5, 0.25] if behavior == "port_scan" else [0.35, 0.4, 0.25]
+        outcome = str(rng.choice(["open", "closed", "filtered"], p=probabilities))
         tcp_probe(flow, start, outcome)
-        return behavior, outcome
+        return "scan_probe" if behavior == "port_scan" else behavior, outcome
     if behavior in ("http_abuse", "credential_attempts", "web_attempts", "protocol_fuzzing", "authentication"):
         app = "credential_attempts" if behavior == "authentication" else behavior
         return application_session(flow, start, app, attack, variant)
-    if behavior == "connection_churn" and not attack and rng.random() < 0.3:
-        outcome = str(rng.choice(["refused", "unanswered"]))
-        flow.open(start, outcome)
-        return behavior, outcome
-
-    if behavior in ("exfiltration", "transfer"):
-        exchanges = file_exchanges(rng, flow.config, uploads_only=True, periodic=variant == "periodic_chunks")
+    if family == "benign_transfer" or behavior in ("exfiltration", "transfer"):
+        exchanges = file_exchanges(rng, flow.config, uploads_only=family != "benign_transfer", periodic=variant == "periodic_chunks")
     elif behavior == "beaconing":
         exchanges = [(rng.bytes(int(rng.integers(20, 201))), rng.bytes(int(rng.integers(20, 401))), 0)]
     else:  # connection churn or the connection stage of an administrative sequence
         exchanges = [(rng.bytes(int(rng.integers(10, 81))), rng.bytes(int(rng.integers(20, 201))), 0)]
-    outcome = tcp_session(flow, start, exchanges)
-    return behavior, outcome
-
+    return behavior, tcp_session(flow, start, exchanges)
 
 
 def generate_capture(scenario, seed, start, config=None):
     """Return timestamped packets and a compact capture summary; never sends traffic."""
-    if config is None:
-        config = GenerationConfig()
+    config = config or GenerationConfig()
     if scenario not in SCENARIOS:
         raise ValueError(f"Unknown scenario: {scenario}")
     if not 1 <= config.flows_per_capture <= 1000 or config.packet_limit < 1:
@@ -580,6 +590,11 @@ def generate_capture(scenario, seed, start, config=None):
     if bounded_clients:
         details["concurrent_client_limit"] = len(client_ips)
 
+    fixed_service = bool(family) or scenario in ("benign_long_lived", "benign_service_restart", "benign_transfer")
+    stages = {
+        "benign_service_restart": ("healthy", "unavailable", "recovered"),
+        "multi_stage": ("discovery", "connection", "authentication", "transfer"),
+    }.get(family or scenario, ())
     packets, behaviors, outcomes = [], Counter(), Counter()
     t = float(start)
     for index, sport in enumerate(sports):
@@ -587,67 +602,24 @@ def generate_capture(scenario, seed, start, config=None):
         if bounded_clients:
             t = max(t, float(ready[lane]))
         frng = np.random.default_rng(flow_seeds[index])
-        if scenario in ("benign_long_lived", "benign_service_restart", "benign_transfer"):
-            src = str(client_ips[lane]) if bounded_clients else scanner
-            flow = TCPFlow(frng, hosts, src, target, int(sport), 8080,
-                           config.network_profiles[network], config=config)
-            if scenario == "benign_long_lived":
-                behavior, outcome = "long_lived", long_session(flow, t)
-            elif scenario == "benign_transfer":
-                periodic = bool(frng.random() < 0.5)
-                behavior = "periodic_file_transfer" if periodic else "file_transfer"
-                outcome = tcp_session(flow, t, file_exchanges(frng, config, periodic=periodic))
-            else:
-                phase = ("healthy", "unavailable", "recovered")[min(index * 3 // config.flows_per_capture, 2)]
-                stage_counts[phase] += 1
-                behavior = "service_restart"
-                if phase == "unavailable":
-                    outcome = str(frng.choice(["refused", "unanswered"]))
-                    flow.open(t, outcome)
-                else:
-                    outcome = tcp_session(flow, t, [(http_request("GET", "/health"), http_response(200, b"healthy"), 0)])
-                # Serial client retries with backoff; all attempts share one service.
-                t = flow.last + skewed(frng, 1.0 if phase == "unavailable" else 0.3, high=4.0)
-            packets.extend(flow.packets)
-            behaviors[behavior] += 1
-            outcomes[outcome] += 1
-            ready[lane] = flow.last
-            if bounded_clients:
-                t += float(rng.exponential(mean_gap))
-            continue
-        if family:
-            stage = ("discovery", "connection", "authentication", "transfer")[
-                min(index * 4 // config.flows_per_capture, 3)] if family == "multi_stage" else None
+        stage = stages[index * len(stages) // config.flows_per_capture] if stages else None
+        use_udp = benign_bulk = False
+        if fixed_service:
             dst = str(discovery_hosts[index % len(discovery_hosts)]) if family == "host_discovery" or stage == "discovery" else target
             src = str(client_ips[lane]) if bounded_clients else scanner
-            flow = TCPFlow(frng, hosts, src, dst, int(sport), service_port,
-                           config.network_profiles[network], config=config)
-            behavior, outcome = extended_conversation(flow, t, family, attack, variant, stage)
-            packets.extend(flow.packets)
-            behaviors[behavior] += 1
-            outcomes[outcome] += 1
-            ready[lane] = flow.last
-            if stage:
-                stage_counts[stage] += 1
-            if family == "beaconing":
-                skipped = int(variant == "intermittent" and rng.random() < 0.2)
-                t = max(t + mean_gap * (1 + skipped) * float(rng.uniform(0.85, 1.15)), flow.last + 0.001)
-            elif family == "multi_stage":
-                t = flow.last + float(rng.exponential(mean_gap))
-            else:
-                t += float(rng.exponential(mean_gap))
-            continue
-        src = (str(client_ips[lane]) if bounded_clients else scanner if scenario == "port_scan"
-               else str(rng.choice(senders if scenario in ("syn_burst", "udp_burst") else SRCS)))
-        dst = target if scenario in ("port_scan", "syn_burst", "udp_burst") else str(rng.choice(DSTS))
-        benign_bulk = scenario == "benign_burst" and frng.random() < 0.35
-        use_udp = scenario in ("normal_udp", "udp_burst", "benign_dns") or benign_bulk
-        pool = [53, *UDP_PORTS] if use_udp else TCP_PORTS
-        dport = int(scan_ports[index]) if scenario == "port_scan" else int(rng.choice(pool))
-        if scenario == "benign_dns":
-            dport = 53
-        if not use_udp and scenario in ("normal_tcp", "benign_burst") and frng.random() < 0.15:
-            dport = int(frng.choice(SCAN_PORTS))
+            dport = service_port if family else 8080
+        else:
+            src = (str(client_ips[lane]) if bounded_clients else scanner if scenario == "port_scan"
+                   else str(rng.choice(senders if scenario in ("syn_burst", "udp_burst") else SRCS)))
+            dst = target if scenario in ("port_scan", "syn_burst", "udp_burst") else str(rng.choice(DSTS))
+            benign_bulk = scenario == "benign_burst" and frng.random() < 0.35
+            use_udp = scenario in ("normal_udp", "udp_burst", "benign_dns") or benign_bulk
+            pool = [53, *UDP_PORTS] if use_udp else TCP_PORTS
+            dport = int(scan_ports[index]) if scenario == "port_scan" else int(rng.choice(pool))
+            if scenario == "benign_dns":
+                dport = 53
+            if not use_udp and scenario in ("normal_tcp", "benign_burst") and frng.random() < 0.15:
+                dport = int(frng.choice(SCAN_PORTS))
 
         if use_udp:
             part, behavior = udp_packets(frng, hosts, src, dst, int(sport), dport, t,
@@ -657,24 +629,22 @@ def generate_capture(scenario, seed, start, config=None):
             outcome = "datagrams_constructed"
         else:
             flow = TCPFlow(frng, hosts, src, dst, int(sport), dport, config.network_profiles[network], config=config)
-            if scenario == "port_scan":
-                behavior = "scan_probe"
-                outcome = str(frng.choice(["open", "closed", "filtered"], p=[0.25, 0.5, 0.25]))
-                tcp_probe(flow, t, outcome)
-            elif scenario == "syn_burst":
-                behavior, outcome = "incomplete_connection", "unanswered"
-                flow.emit(0, t, "S")
-                if frng.random() < response_probability:
-                    flow.emit(1, t + flow.delay(1), "SA")
-                    outcome = "half_open"
-            else:
-                behavior, outcome = tcp_conversation(flow, t, burst=scenario == "benign_burst")
+            behavior, outcome = extended_conversation(
+                flow, t, family or scenario, attack, variant, stage, response_probability=response_probability)
             part = flow.packets
         packets.extend(part)
         behaviors[behavior] += 1
         outcomes[outcome] += 1
-        ready[lane] = max(float(packet.time - config.base_time) for packet in part)
-        t += float(rng.exponential(mean_gap))
+        ready[lane] = flow.last if fixed_service else max(float(packet.time - config.base_time) for packet in part)
+        if stage:
+            stage_counts[stage] += 1
+        if scenario == "benign_service_restart":
+            t = flow.last + skewed(frng, 1.0 if stage == "unavailable" else 0.3, high=4.0)
+        elif family == "beaconing":
+            skipped = int(variant == "intermittent" and rng.random() < 0.2)
+            t = max(t + mean_gap * (1 + skipped) * float(rng.uniform(0.85, 1.15)), flow.last + 0.001)
+        else:
+            t = (flow.last if family == "multi_stage" else t) + float(rng.exponential(mean_gap))
 
     if len(packets) > config.packet_limit:
         raise ValueError(f"Capture has {len(packets)} packets; lower config.flows_per_capture or raise config.packet_limit.")
@@ -700,9 +670,7 @@ def generate_capture(scenario, seed, start, config=None):
 
 def write_captures(output_dir, *, seed=42, captures_per_scenario=3, config=None, scenarios=None):
     """Write selected scenarios as PCAPs and return their saved label manifest."""
-    if config is None:
-        config = GenerationConfig()
-    master_seed = seed
+    config = config or GenerationConfig()
     output_dir = Path(output_dir)
     pcap_dir = output_dir / "pcaps"
     pcap_dir.mkdir(parents=True, exist_ok=True)
@@ -715,19 +683,19 @@ def write_captures(output_dir, *, seed=42, captures_per_scenario=3, config=None,
     for scenario in selected:
         scenario_index = list(SCENARIOS).index(scenario)
         for run in range(captures_per_scenario):
-            seed = int(np.random.SeedSequence([master_seed, scenario_index, run]).generate_state(1)[0])
-            jobs.append((scenario, run, seed))
-    scheduler = np.random.default_rng(master_seed)
+            capture_seed = int(np.random.SeedSequence([seed, scenario_index, run]).generate_state(1)[0])
+            jobs.append((scenario, run, capture_seed))
+    scheduler = np.random.default_rng(seed)
     manifest_rows = []
     for position in scheduler.permutation(len(jobs)):
-        scenario, run, seed = jobs[int(position)]
+        scenario, run, capture_seed = jobs[int(position)]
         label, category = SCENARIOS[scenario]
-        capture_id = f"{scenario}-seed{master_seed}-run{run + 1:02d}"
-        packets, details = generate_capture(scenario, seed, float(scheduler.uniform(0, 86400)), config=config)
+        capture_id = f"{scenario}-seed{seed}-run{run + 1:02d}"
+        packets, details = generate_capture(scenario, capture_seed, float(scheduler.uniform(0, 86400)), config=config)
         pcap_path = pcap_dir / f"{capture_id}.pcap"
         wrpcap(str(pcap_path), packets)
         manifest_rows.append({
-            "capture_id": capture_id, "scenario": scenario, "seed": seed, "packet_count": len(packets),
+            "capture_id": capture_id, "scenario": scenario, "seed": capture_seed, "packet_count": len(packets),
             "label": label, "attack_category": category,
             "source_dataset": f"scapy/{scenario}/{capture_id}",
             "pcap": str(pcap_path.relative_to(output_dir)),
