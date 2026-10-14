@@ -1,6 +1,14 @@
 ﻿"""Inspect labels, types, units, flags, and packet lengths in cleaned flows."""
 
+import sys
+from pathlib import Path
+
 import pandas as pd
+
+# Running this file directly puts data/scapy/utils, not the repo root, on sys.path.
+REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT))
+
 from config import CLEANING_OUTPUT_DIR
 
 parquet_path = CLEANING_OUTPUT_DIR / "cleaned.parquet"
