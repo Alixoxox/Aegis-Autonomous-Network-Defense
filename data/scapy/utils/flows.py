@@ -7,14 +7,18 @@ import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
-from scapy.all import IP, TCP, UDP, rdpcap
+from scapy.all import IP, TCP, UDP, wrpcap
 
 from data.preProcessing.utils.schema import CANONICAL_COLUMNS
 
-def read_flows(pcap_path, *, idle_timeout=30.0, active_timeout=120.0):
+def read_flows(packets, *, idle_timeout=30.0, active_timeout=120.0):
+    """Group packet objects into bidirectional flows without a PCAP round trip."""
     active, finished = {}, []
-    packets = sorted(rdpcap(str(pcap_path)), key=lambda packet: packet.time)
-    for packet in packets:
+    for original in sorted(packets, key=lambda packet: packet.time):
+        # Finalize Scapy's computed lengths/checksums while preserving capture time.
+        # Flow statistics need transport headers and byte lengths, not DNS/HTTP decoding.
+        packet = original.__class__(bytes(original), stop_dissection_after=(TCP, UDP))
+        packet.time = original.time
         if IP not in packet or packet[IP].frag or packet[IP].flags.MF:
             raise ValueError("Expected complete, unfragmented IPv4 TCP/UDP packets.")
         ip = packet[IP]
@@ -49,7 +53,8 @@ def read_flows(pcap_path, *, idle_timeout=30.0, active_timeout=120.0):
         # IP/transport lengths exclude link padding and all headers.
         header_len = int(transport.dataofs) * 4 if protocol == "tcp" else 8
         payload_len = int(ip.len) - int(ip.ihl) * 4 - header_len
-        if payload_len < 0 or len(bytes(ip)) < int(ip.len):
+        # `original` holds the just-decoded IP bytes; avoid serializing again.
+        if payload_len < 0 or len(ip.original) < int(ip.len):
             raise ValueError("Truncated or invalid packet length.")
         flow["packets"].append((packet, forward, payload_len, flags))
         flow["syn_ack_seen"] |= bool(flags & 2 and flags & 16)
@@ -96,12 +101,20 @@ def flow_row(flow, metadata):
             row[f"{name}_flag"] = sum(bool(flags & bit) for _, _, _, flags in entries)
     return row
 
-def extract_dataset(manifest, output_dir, *, idle_timeout=30.0, active_timeout=120.0):
-    """Write synthetic.csv and synthetic.parquet with the canonical column order."""
+def extract_dataset(captures, output_dir, *, idle_timeout=30.0, active_timeout=120.0, save_pcaps=False):
+    """Consume captures, save the 32-column dataset, and return (dataframe, manifest)."""
     output_dir = Path(output_dir)
-    rows = []
-    for metadata in manifest.to_dict("records"):
-        for flow in read_flows(output_dir / metadata["pcap"], idle_timeout=idle_timeout, active_timeout=active_timeout):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    rows, manifest_rows = [], []
+    for packets, metadata in captures:
+        metadata = dict(metadata, pcap=None)
+        if save_pcaps:
+            pcap_path = output_dir / "pcaps" / f"{metadata['capture_id']}.pcap"
+            pcap_path.parent.mkdir(parents=True, exist_ok=True)
+            wrpcap(str(pcap_path), packets)
+            metadata["pcap"] = str(pcap_path.relative_to(output_dir))
+        manifest_rows.append(metadata)
+        for flow in read_flows(packets, idle_timeout=idle_timeout, active_timeout=active_timeout):
             rows.append(flow_row(flow, metadata))
 
     df = pd.DataFrame(rows, columns=CANONICAL_COLUMNS)
@@ -124,4 +137,6 @@ def extract_dataset(manifest, output_dir, *, idle_timeout=30.0, active_timeout=1
     arrow_table = pa.Table.from_pandas(df, preserve_index=False).replace_schema_metadata(None)
     pq.write_table(arrow_table, parquet_path)
     df.to_csv(output_dir / "synthetic.csv", index=False, columns=CANONICAL_COLUMNS)
-    return df
+    manifest = pd.DataFrame(manifest_rows)
+    manifest.to_json(output_dir / "scenario_manifest.json", orient="records", indent=2, double_precision=15)
+    return df, manifest

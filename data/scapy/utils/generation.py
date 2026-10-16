@@ -1,15 +1,14 @@
-"""Reusable offline Scapy packet generation and labeled PCAP export."""
+"""Reusable offline Scapy packet generation with scenario labels."""
 
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
-from pathlib import Path
+from time import perf_counter
 from urllib.parse import urlencode
 
 import numpy as np
-import pandas as pd
-from scapy.all import DNS, DNSQR, DNSRR, Ether, IP, Raw, TCP, UDP, wrpcap
+from scapy.all import DNS, DNSQR, DNSRR, Ether, IP, Raw, TCP, UDP
 
 SRCS = [f"192.0.2.{i}" for i in range(10, 210)]
 DSTS = [f"198.51.100.{i}" for i in range(10, 210)]
@@ -304,6 +303,9 @@ def tcp_conversation(flow, start, burst=False):
 
 def udp_packets(rng, hosts, src, dst, sport, dport, start, fast=False, rtt_median=0.012, *, config, behavior=None):
     behavior = behavior or ("burst" if fast else str(rng.choice(["dns", "exchange", "telemetry", "upload"])))
+    # Port 53 must carry DNS messages, including ordinary UDP exchanges.
+    if dport == 53 and not fast:
+        behavior = "dns"
     dport = 53 if behavior == "dns" else dport
     count = int(rng.integers(8, 40) if fast else rng.integers(1, 6))
     if behavior == "dns":
@@ -619,7 +621,10 @@ def generate_capture(scenario, seed, start, config=None):
             if scenario == "benign_dns":
                 dport = 53
             if not use_udp and scenario in ("normal_tcp", "benign_burst") and frng.random() < 0.15:
+                # Generic TCP payloads are not length-prefixed DNS messages.
                 dport = int(frng.choice(SCAN_PORTS))
+                if dport == 53:
+                    dport = int(frng.choice(TCP_PORTS))
 
         if use_udp:
             part, behavior = udp_packets(frng, hosts, src, dst, int(sport), dport, t,
@@ -668,12 +673,9 @@ def generate_capture(scenario, seed, start, config=None):
     return kept, details
 
 
-def write_captures(output_dir, *, seed=42, captures_per_scenario=3, config=None, scenarios=None):
-    """Write selected scenarios as PCAPs and return their saved label manifest."""
+def generate_captures(*, seed=42, captures_per_scenario=3, config=None, scenarios=None, progress=False):
+    """Yield one capture's packets and label metadata at a time, without writing files."""
     config = config or GenerationConfig()
-    output_dir = Path(output_dir)
-    pcap_dir = output_dir / "pcaps"
-    pcap_dir.mkdir(parents=True, exist_ok=True)
     if captures_per_scenario < 1:
         raise ValueError("Use at least one capture per scenario.")
     selected = list(SCENARIOS) if scenarios is None else list(scenarios)
@@ -686,25 +688,23 @@ def write_captures(output_dir, *, seed=42, captures_per_scenario=3, config=None,
             capture_seed = int(np.random.SeedSequence([seed, scenario_index, run]).generate_state(1)[0])
             jobs.append((scenario, run, capture_seed))
     scheduler = np.random.default_rng(seed)
-    manifest_rows = []
-    for position in scheduler.permutation(len(jobs)):
+    started = perf_counter()
+    if progress:
+        print(f"Generating {len(jobs):,} captures ({len(selected)} scenarios); dataset files are saved at the end.", flush=True)
+    for completed, position in enumerate(scheduler.permutation(len(jobs)), 1):
         scenario, run, capture_seed = jobs[int(position)]
         label, category = SCENARIOS[scenario]
         capture_id = f"{scenario}-seed{seed}-run{run + 1:02d}"
         packets, details = generate_capture(scenario, capture_seed, float(scheduler.uniform(0, 86400)), config=config)
-        pcap_path = pcap_dir / f"{capture_id}.pcap"
-        wrpcap(str(pcap_path), packets)
-        manifest_rows.append({
+        yield packets, {
             "capture_id": capture_id, "scenario": scenario, "seed": capture_seed, "packet_count": len(packets),
             "label": label, "attack_category": category,
             "source_dataset": f"scapy/{scenario}/{capture_id}",
-            "pcap": str(pcap_path.relative_to(output_dir)),
             "start_utc": datetime.fromtimestamp(float(packets[0].time), timezone.utc).isoformat(),
             "end_utc": datetime.fromtimestamp(float(packets[-1].time), timezone.utc).isoformat(),
             **details,
-        })
-    manifest = pd.DataFrame(manifest_rows)
-    manifest.to_json(output_dir / "scenario_manifest.json", orient="records", indent=2, double_precision=15)
-    # Replace the old metadata CSV only after its JSON replacement has been saved.
-    (output_dir / "scenario_manifest.csv").unlink(missing_ok=True)
-    return manifest
+        }
+        # This runs after the caller has extracted the yielded capture's flows.
+        if progress and (completed == 1 or completed % 25 == 0 or completed == len(jobs)):
+            print(f"\rProcessed {completed:,}/{len(jobs):,} captures | {(perf_counter() - started) / 60:.1f} min",
+                  end="\n" if completed == len(jobs) else "", flush=True)
