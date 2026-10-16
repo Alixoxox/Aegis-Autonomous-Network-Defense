@@ -7,7 +7,7 @@ import pandas as pd
 import pyarrow as pa
 from pyarrow import csv as arrow_csv
 
-from .config import NORMALIZED_DIR
+from config import NORMALIZED_DIR
 from .schema import ALIASES, CANONICAL_COLUMNS, UNSW_RAW_HEADERS, skip_names, useful_columns
 
 

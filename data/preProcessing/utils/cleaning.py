@@ -13,7 +13,7 @@ import pyarrow as pa
 from pyarrow import compute as pc
 from pyarrow import csv as arrow_csv
 
-from .config import RAW_DIR
+from config import RAW_DIR
 from .data_loader import DEFAULT_INPUT, SKIP_NAMES, UNSW_RAW_NAMES
 from .schema import ALIASES, CANONICAL_COLUMNS, UNSW_RAW_HEADERS, useful_columns
 

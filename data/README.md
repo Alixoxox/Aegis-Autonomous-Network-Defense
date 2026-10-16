@@ -27,16 +27,29 @@ Raw and processed datasets are strictly isolated throughout the pipeline. Finali
 
 ## Local Path Setup
 
-Install dependencies with `python -m pip install -r data/pre-processing/requirements.txt`.
+Install dependencies with `python -m pip install -r requirements.txt`.
 Copy the repository's `.env.example` to `.env` if it does not already exist, then set:
 
 ```dotenv
 FYDP_DATA_ROOT='C:/Materials/FYDP - Datasets'
 ```
 
-Stages 1–4 share these settings through `utils/config.py`. Raw and normalized data default to `raw/` and `normalized-wo/` under this root. Stage 1 scans normalized data. Optional `FYDP_RAW_DIR`, `FYDP_NORMALIZED_DIR`, `FYDP_VALIDATION_OUTPUT_DIR`, and `FYDP_CLEANING_OUTPUT_DIR` overrides are shown in `.env.example`. Relative paths resolve from the repository root; existing environment variables take precedence over `.env`. The local `.env` is ignored by Git.
+Stages 1–4 share these settings through the repository-root `config.py`. Raw and normalized data default to `raw/` and `normalized-wo/` under this root. Stage 1 scans normalized data. Optional `FYDP_RAW_DIR`, `FYDP_NORMALIZED_DIR`, `FYDP_VALIDATION_OUTPUT_DIR`, and `FYDP_CLEANING_OUTPUT_DIR` overrides are shown in `.env.example`. Relative paths resolve from the repository root; existing environment variables take precedence over `.env`. The local `.env` is ignored by Git.
 
 ## Data Pipeline & Architecture
+
+Run scripts as modules from the repository root so they can import `config.py`:
+
+```powershell
+python -m data.preProcessing.1-structure-Analysis
+python -m data.preProcessing.2-nomalize
+python -m data.preProcessing.3-validation
+python -m data.preProcessing.4-cleaning
+python -m data.scapy.utils.analysis
+```
+
+These are separate stage commands; run the stage you need. The Scapy notebook
+locates the repository root in its first code cell before importing configuration.
 
 Aegis follows a strict sequential pipeline that transforms heterogeneous network traffic logs into structured data streams suitable for GPU accelerated DRL environments.
 
@@ -70,24 +83,24 @@ Ingest heterogeneous network datasets while preserving their original structures
 
 ### 2. Schema Normalization
 
-Automatically extract, map, and transform dataset specific fields into a unified [32 column canonical schema](./pre-processing/utils/README.md).
+Automatically extract, map, and transform dataset specific fields into a unified [32 column canonical schema](./preProcessing/utils/README.md).
 
 ### 3. Data Validation
 
-[`3-validation.py`](./pre-processing/3-validation.py) checks normalized CSVs for schema, missing values, invalid types, ranges, and label issues.
+[`3-validation.py`](./preProcessing/3-validation.py) checks normalized CSVs for schema, missing values, invalid types, ranges, and label issues.
 
 ```powershell
-python -m pip install -r data/pre-processing/requirements.txt
-python data/pre-processing/3-validation.py
+python -m pip install -r requirements.txt
+python -m data.preProcessing.3-validation
 ```
 
-Input defaults to the configured normalized directory. CSV and Markdown reports default to `data/pre-processing/reports/validation/`. Configure paths in `.env`; command-line path options have been removed. Timestamp validation uses the editable `DATE_ORDER = "day-first"` constant in the script.
+Input defaults to the configured normalized directory. CSV and Markdown reports default to `data/preProcessing/reports/validation/`. Configure paths in `.env`; command-line path options have been removed. Timestamp validation uses the editable `DATE_ORDER = "day-first"` constant in the script.
 
 ### 4. Cleaning
 
-Run `python data/pre-processing/4-cleaning.py` to recover raw source fields, remove empty/header records and confirmed duplicates, standardize units and labels, and combine all 32 columns into one nullable DataFrame. The final Parquet dataset and CSV/Markdown reports go to `data/pre-processing/outputs/cleaning/`.
+Run `python -m data.preProcessing.4-cleaning` to recover raw source fields, remove empty/header records and confirmed duplicates, standardize units and labels, and combine all 32 columns into one nullable DataFrame. The final Parquet dataset and CSV/Markdown reports go to `data/preProcessing/outputs/cleaning/`.
 
-Use `utils.cleaning.load_clean_dataframe()` in Python, or reload the result with `pd.read_parquet(path, dtype_backend="pyarrow")` to preserve compact storage. Binary labels are `0` (benign), `1` (attack), or missing (unknown). Attack categories preserve source taxonomies; multiple tactics/techniques use semicolons. Missing values are recovered or derived where supported. Statistical imputation, splitting, encoding, and scaling are deferred; fit them on training data only. The report includes notes for supervised models and DRL preparation.
+Use `data.preProcessing.utils.cleaning.load_clean_dataframe()` in Python, or reload the result with `pd.read_parquet(path, dtype_backend="pyarrow")` to preserve compact storage. Binary labels are `0` (benign), `1` (attack), or missing (unknown). Attack categories preserve source taxonomies; multiple tactics/techniques use semicolons. Missing values are recovered or derived where supported. Statistical imputation, splitting, encoding, and scaling are deferred; fit them on training data only. The report includes notes for supervised models and DRL preparation.
 
 ### 5. Feature Engineering
 

@@ -14,7 +14,7 @@ Missing measurements are recovered or derived only where the source supports the
 
 ## Getting the parquet
 
-The cleaned parquet is not tracked in git since it is about 1.1 GB. To get it, run the pipeline through `4-cleaning.py`, which writes it to `data/pre-processing/outputs/cleaning/cleaned.parquet`. Or contact me and I'll share the file directly.
+The cleaned parquet is not tracked in git since it is about 1.1 GB. To get it, run the pipeline through `4-cleaning.py`, which writes it to `data/preProcessing/outputs/cleaning/cleaned.parquet`. Or contact me and I'll share the file directly.
 
 ## Later modeling
 
