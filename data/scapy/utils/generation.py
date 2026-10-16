@@ -4,14 +4,15 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
+from ipaddress import IPv4Address, IPv4Network
 from time import perf_counter
 from urllib.parse import urlencode
 
 import numpy as np
 from scapy.all import DNS, DNSQR, DNSRR, Ether, IP, Raw, TCP, UDP
 
-SRCS = [f"192.0.2.{i}" for i in range(10, 210)]
-DSTS = [f"198.51.100.{i}" for i in range(10, 210)]
+HOSTS_PER_SUBNET = 200
+PRIVATE_NETWORKS = tuple(IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 TCP_PORTS = [80, 443, 8000, 8080, 8443, 9000]
 UDP_PORTS = [443, 8000, 8080, 9000]
 SCAN_PORTS = np.array(sorted(set(range(1, 1025)) | set(TCP_PORTS)))
@@ -77,6 +78,20 @@ MASK = 0xFFFFFFFF
 
 def skewed(rng, median, sigma=0.6, low=0.0, high=float("inf")):
     return float(np.clip(rng.lognormal(np.log(median), sigma), low, high))
+
+
+def endpoint_pools(seed):
+    """Two private /24s per capture; the same address rules apply to every label."""
+    rng = np.random.default_rng(seed)
+    network = PRIVATE_NETWORKS[int(rng.integers(len(PRIVATE_NETWORKS)))]
+    pools, subnets = [], []
+    for offset in rng.choice(network.num_addresses // 256, size=2, replace=False):
+        base = int(network.network_address) + int(offset) * 256
+        subnets.append(str(IPv4Network((base, 24))))
+        # Stable host identities within a capture, excluding network/broadcast addresses.
+        hosts = rng.choice(np.arange(1, 255), size=HOSTS_PER_SUBNET, replace=False)
+        pools.append([str(IPv4Address(base + int(host))) for host in hosts])
+    return pools, subnets
 
 
 class Host:
@@ -521,8 +536,8 @@ def generate_capture(scenario, seed, start, config=None):
         raise ValueError("Use 1-1000 conversations per capture and a positive packet limit.")
     if config.mtu < 576 or any(not 0 <= value <= 1 for value in config.impairments.values()):
         raise ValueError("Use config.mtu >= 576 and impairment probabilities between zero and one.")
-    if not isinstance(config.concurrent_clients, int) or not 1 <= config.concurrent_clients <= len(SRCS):
-        raise ValueError(f"Use 1-{len(SRCS)} concurrent clients.")
+    if not isinstance(config.concurrent_clients, int) or not 1 <= config.concurrent_clients <= HOSTS_PER_SUBNET:
+        raise ValueError(f"Use 1-{HOSTS_PER_SUBNET} concurrent clients.")
     if not 0 < config.long_session_seconds[0] <= config.long_session_seconds[1]:
         raise ValueError("Long-session bounds must be positive and in increasing order.")
     if (any(not isinstance(value, int) for value in config.transfer_bytes)
@@ -535,8 +550,9 @@ def generate_capture(scenario, seed, start, config=None):
     if scenario == "benign_service_restart" and config.flows_per_capture < 3:
         raise ValueError("Service restart captures require at least three connection attempts.")
 
-    capture_seed, host_seed, flow_seed, noise_seed = np.random.SeedSequence(seed).spawn(4)
+    capture_seed, host_seed, flow_seed, noise_seed, address_seed = np.random.SeedSequence(seed).spawn(5)
     rng, noise = np.random.default_rng(capture_seed), np.random.default_rng(noise_seed)
+    (sources, destinations), subnets = endpoint_pools(address_seed)
     hosts = Hosts(host_seed)
     flow_seeds = flow_seed.spawn(config.flows_per_capture)
     network = str(rng.choice(list(config.network_profiles)))
@@ -544,7 +560,8 @@ def generate_capture(scenario, seed, start, config=None):
     load = str(rng.choice(list(config.load_profiles), p=probabilities))
     lo, hi = config.load_profiles[load]
     mean_gap = float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
-    details = {"network_profile": network, "load_profile": load}
+    details = {"network_profile": network, "load_profile": load,
+               "client_subnet": subnets[0], "server_subnet": subnets[1]}
 
     scan_ports = rng.choice(SCAN_PORTS, size=config.flows_per_capture, replace=False)
     if scenario == "port_scan":
@@ -554,8 +571,8 @@ def generate_capture(scenario, seed, start, config=None):
             scan_ports.sort()
         mean_gap = float(rng.uniform(0.0005, 0.02) if speed == "fast" else rng.uniform(0.15, 1.5))
         details.update(scan_order=order, scan_speed=speed)
-    scanner, target = str(rng.choice(SRCS)), str(rng.choice(DSTS))
-    senders = rng.choice(SRCS, size=int(rng.integers(1, min(12, config.flows_per_capture)+1)), replace=False)
+    scanner, target = str(rng.choice(sources)), str(rng.choice(destinations))
+    senders = rng.choice(sources, size=int(rng.integers(1, min(12, config.flows_per_capture)+1)), replace=False)
     sports = rng.choice(np.arange(32768, 61000), size=config.flows_per_capture, replace=False)
     response_probability = float(rng.uniform(0.25, 0.85))
     if scenario == "syn_burst":
@@ -564,7 +581,7 @@ def generate_capture(scenario, seed, start, config=None):
     variant = ""
     stage_counts = Counter()
     if family:
-        discovery_hosts = rng.choice(DSTS, size=min(config.flows_per_capture, len(DSTS)), replace=False)
+        discovery_hosts = rng.choice(destinations, size=min(config.flows_per_capture, len(destinations)), replace=False)
         service_port = int(rng.choice([80, 8000, 8080]))
         variants = {"http_abuse": ["rapid_requests", "slow_headers"],
                     "credential_attempts": ["rapid", "spaced"],
@@ -587,7 +604,7 @@ def generate_capture(scenario, seed, start, config=None):
     # and ordered monitoring/administration sequences retain their own schedules.
     bounded_clients = (not attack and family not in ("multi_stage", "host_discovery", "beaconing")
                        and scenario != "benign_service_restart")
-    client_ips = rng.choice(SRCS, size=min(config.concurrent_clients, config.flows_per_capture), replace=False)
+    client_ips = rng.choice(sources, size=min(config.concurrent_clients, config.flows_per_capture), replace=False)
     ready = np.full(len(client_ips), float(start))
     if bounded_clients:
         details["concurrent_client_limit"] = len(client_ips)
@@ -612,8 +629,8 @@ def generate_capture(scenario, seed, start, config=None):
             dport = service_port if family else 8080
         else:
             src = (str(client_ips[lane]) if bounded_clients else scanner if scenario == "port_scan"
-                   else str(rng.choice(senders if scenario in ("syn_burst", "udp_burst") else SRCS)))
-            dst = target if scenario in ("port_scan", "syn_burst", "udp_burst") else str(rng.choice(DSTS))
+                   else str(rng.choice(senders if scenario in ("syn_burst", "udp_burst") else sources)))
+            dst = target if scenario in ("port_scan", "syn_burst", "udp_burst") else str(rng.choice(destinations))
             benign_bulk = scenario == "benign_burst" and frng.random() < 0.35
             use_udp = scenario in ("normal_udp", "udp_burst", "benign_dns") or benign_bulk
             pool = [53, *UDP_PORTS] if use_udp else TCP_PORTS
