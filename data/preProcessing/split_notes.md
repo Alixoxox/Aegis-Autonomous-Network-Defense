@@ -28,9 +28,9 @@ Total equals the original row count.
 - No validation/test evaluation on UNSW attack types (exploits, fuzzers, generic, etc.).
 - Validation attack % (18%) is higher than train and test, so compare recall and F1 rather than precision alone.
 - `dos_slowhttptest` and `dos_slowloris` fall mostly in one split.
-- Label names are not merged yet (e.g. `dos_hulk` / `dos_attacks_hulk`, `ddos` / `ddos_attack_hoic`).
+- Label names were merged later into `attack_family` (see the update below).
 - Duplicate or overlapping flows across files were not checked.
-- Augmentation, scaling and encoding are not applied. They must be fitted on train only.
+- Scaling and encoding are not applied yet. They must be fitted on train only.
 
 ## Update: label merge and augmentation (scripts 7 and 8)
 
