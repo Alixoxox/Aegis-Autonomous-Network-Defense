@@ -2,5 +2,6 @@ __pycache__/
 .env
 *.pyc
 *.pyo
-/data/preProcessing/outputs/cleaning/*.parquet
+*.parquet
 .venv/
+data/scapy/output/
