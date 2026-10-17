@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 *.pyo
 /data/pre-processing/outputs/cleaning/*.parquet
+.local-deps/
+/data/pre-processing/outputs/features/

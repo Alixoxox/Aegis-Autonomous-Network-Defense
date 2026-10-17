@@ -2,3 +2,5 @@ pandas
 numpy
 pyarrow
 python-dotenv
+scikit-learn>=1.3
+joblib
