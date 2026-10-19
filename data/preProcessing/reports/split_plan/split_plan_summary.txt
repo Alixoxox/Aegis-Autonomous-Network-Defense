@@ -1,0 +1,14 @@
+Input dataset: /mnt/c/Materials/FYDP - Datasets/raw/cleaned.parquet
+Total rows: 25,806,855
+Row groups: 25
+Unique sources: 27
+Source groups assigned: 26
+Labelled rows: 25,795,008
+Unknown-label rows: 11,847
+
+Requested ratios apply to labelled rows.
+train: 16,641,137 labelled rows (64.51%; target 70%)
+validation: 5,539,749 labelled rows (21.48%; target 15%)
+test: 3,614,122 labelled rows (14.01%; target 15%)
+
+NOTE: This is a source-level plan only. No Parquet split files or augmented data have been created.

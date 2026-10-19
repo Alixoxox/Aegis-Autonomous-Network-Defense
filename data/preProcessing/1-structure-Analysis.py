@@ -1,4 +1,4 @@
-from utils.config import NORMALIZED_DIR
+from config import NORMALIZED_DIR
 
 ROOT_FOLDER = NORMALIZED_DIR
 

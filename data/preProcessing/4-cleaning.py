@@ -8,9 +8,9 @@ import pyarrow as pa
 from pyarrow import compute as pc
 from pyarrow import parquet as pq
 
-from utils.config import CLEANING_OUTPUT_DIR, NORMALIZED_DIR, RAW_DIR
-from utils.cleaning import TEXT_COLUMNS, load_clean_dataframe
-from utils.schema import CANONICAL_COLUMNS
+from config import CLEANING_OUTPUT_DIR, NORMALIZED_DIR, RAW_DIR
+from data.preProcessing.utils.cleaning import TEXT_COLUMNS, load_clean_dataframe
+from data.preProcessing.utils.schema import CANONICAL_COLUMNS
 
 
 def save_clean_dataframe(data, output_dir):
@@ -40,7 +40,7 @@ def save_clean_dataframe(data, output_dir):
     lines = ["# Stage 4 cleaning", "", f"Rows: {len(data):,}. Columns: 32.", "",
              f"Unknown binary labels: {int(data['label'].isna().sum()):,}.", "",
              "Reload with `pd.read_parquet(path, dtype_backend=\"pyarrow\")` to retain compact "
-             "nullable columns. Or use `utils.cleaning.load_clean_dataframe()` directly in Python.", "",
+             "nullable columns. Or use `data.preProcessing.utils.cleaning.load_clean_dataframe()` directly in Python.", "",
              "Binary label: 0 = benign, 1 = attack; missing = unknown. Attack categories use "
              "cic:, unsw:, or mitre: prefixes to preserve different taxonomies. Multiple verified "
              "tactics/techniques are separated by semicolons.", "",

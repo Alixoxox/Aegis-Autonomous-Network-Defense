@@ -7,10 +7,10 @@ Scapy measurements, using null for measurements that were not collected.
 
 ## Run from the repository root
 
-Install `data/pre-processing/requirements.txt` in your Python environment.
+Install the repository dependencies with `python -m pip install -r requirements.txt`.
 
 ```powershell
-python data/pre-processing/5-features.py profile --input "C:\Users\moizh\Downloads\cleaned.parquet" --output data/pre-processing/outputs/features/profile
+python data/preProcessing/5-features.py profile --input "C:\Users\moizh\Downloads\cleaned.parquet" --output data/preProcessing/outputs/features/profile
 ```
 
 The profile scans every row in batches and writes `inspection.json`,
@@ -22,8 +22,8 @@ model performance must use training data only.
 After Person 2 supplies the **original training partition**:
 
 ```powershell
-python data/pre-processing/5-features.py fit --train "PATH_TO_ORIGINAL_TRAIN.parquet" --artifact data/pre-processing/outputs/features/preprocessor.joblib
-python data/pre-processing/5-features.py transform --input "PATH_TO_VALIDATION.parquet" --artifact data/pre-processing/outputs/features/preprocessor.joblib --output data/pre-processing/outputs/features/validation.parquet
+python data/preProcessing/5-features.py fit --train "PATH_TO_ORIGINAL_TRAIN.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib
+python data/preProcessing/5-features.py transform --input "PATH_TO_VALIDATION.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib --output data/preProcessing/outputs/features/validation.parquet
 ```
 
 Repeat `transform` for original train, augmented train, test, and Scapy files.
@@ -35,7 +35,7 @@ versions when loading; load joblib artifacts only from trusted teammates.
 For the supplied 18.8-million-row training file, use the full-training option:
 
 ```powershell
-python data/pre-processing/5-features.py fit --train "C:\Users\moizh\Downloads\train.parquet" --artifact data/pre-processing/outputs/features/preprocessor.joblib --streaming
+python data/preProcessing/5-features.py fit --train "C:\Users\moizh\Downloads\train.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib --streaming
 ```
 
 `--streaming` fits **mean imputation** and standard scaling on every training row
@@ -112,7 +112,7 @@ rewards, or labels from flow records.
 ## Verification
 
 ```powershell
-python -m unittest discover -s data/pre-processing/feature_engineering/tests
+python -m unittest discover -s data/preProcessing/feature_engineering/tests
 ```
 
 Tests cover zero denominators, missing measurements, annotation exclusion,

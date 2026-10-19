@@ -1,7 +1,8 @@
 __pycache__/
 .env
+.venv/
+.local-deps/
 *.pyc
 *.pyo
-/data/pre-processing/outputs/cleaning/*.parquet
-.local-deps/
-/data/pre-processing/outputs/features/
+*.parquet
+data/scapy/output/

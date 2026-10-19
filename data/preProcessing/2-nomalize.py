@@ -1,7 +1,7 @@
 import csv
 import re
-from utils.config import NORMALIZED_DIR, RAW_DIR
-from utils.schema import CANONICAL_COLUMNS, ALIASES, UNSW_RAW_HEADERS, skip_names, useful_columns
+from config import NORMALIZED_DIR, RAW_DIR
+from data.preProcessing.utils.schema import CANONICAL_COLUMNS, ALIASES, UNSW_RAW_HEADERS, skip_names, useful_columns
 
 # CONFIG
 ROOT_FOLDER = RAW_DIR
