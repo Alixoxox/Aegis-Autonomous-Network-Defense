@@ -104,6 +104,11 @@ Use `data.preProcessing.utils.cleaning.load_clean_dataframe()` in Python, or rel
 
 ### 5. Feature Engineering
 
+Person 1's reusable profiling, training-only fitting, and batch transformation
+commands are documented in
+[feature_engineering/README.md](./preProcessing/feature_engineering/README.md).
+Run `python data/preProcessing/5-features.py --help` from the repository root.
+
 Derive meaningful statistical and temporal features from network traffic, including:
 
 1. Flow inter arrival times

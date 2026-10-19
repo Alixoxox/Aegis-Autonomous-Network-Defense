@@ -1,0 +1,125 @@
+# Person 1: feature engineering and preprocessing
+
+This module audits cleaned canonical Parquet, defines model inputs, and provides
+one fitted transformation for real, augmented, and Scapy flow data. Person 2 owns
+splitting, resampling, and final dataset integration. Person 3 supplies canonical
+Scapy measurements, using null for measurements that were not collected.
+
+## Run from the repository root
+
+Install the repository dependencies with `python -m pip install -r requirements.txt`.
+
+```powershell
+python data/preProcessing/5-features.py profile --input "C:\Users\moizh\Downloads\cleaned.parquet" --output data/preProcessing/outputs/features/profile
+```
+
+The profile scans every row in batches and writes `inspection.json`,
+`missing_overall.csv`, `missing_by_source.csv`, and `labels_by_source.csv`.
+Missing counts describe stored nulls; they do not claim that non-null values are
+valid. This is a descriptive audit. Decisions based on feature distributions or
+model performance must use training data only.
+
+After Person 2 supplies the **original training partition**:
+
+```powershell
+python data/preProcessing/5-features.py fit --train "PATH_TO_ORIGINAL_TRAIN.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib
+python data/preProcessing/5-features.py transform --input "PATH_TO_VALIDATION.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib --output data/preProcessing/outputs/features/validation.parquet
+```
+
+Repeat `transform` for original train, augmented train, test, and Scapy files.
+Never refit on these additional files. The artifact's JSON manifest lists the
+exact ordered model columns, dependency versions, training file and row count,
+and measurements that were entirely missing in training. Keep the same package
+versions when loading; load joblib artifacts only from trusted teammates.
+
+For the supplied 18.8-million-row training file, use the full-training option:
+
+```powershell
+python data/preProcessing/5-features.py fit --train "C:\Users\moizh\Downloads\train.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib --streaming
+```
+
+`--streaming` fits **mean imputation** and standard scaling on every training row
+in batches. It collects the complete training protocol vocabulary and merges
+numeric moments without loading the whole file. Missing values are imputed with
+training means before scaling; scaling variance includes these imputed rows.
+Entirely missing training measurements receive zero placeholders and indicators.
+The JSON manifest records the fitting mode and imputation policy.
+
+The default median option uses an in-memory training frame. A 500,000-row guard
+prevents accidentally loading the master file. For larger training partitions,
+ask Person 2 for a documented representative **training-only** fitting sample,
+or increase `--max-fit-rows` explicitly after checking RAM. A sample defines the
+statistics for the saved pipeline; it is not equivalent to fitting all training
+rows. Prefer `--streaming` for large files. Profiling and transformation remain batched. Never fit on the unsplit
+master dataset. The CLI cannot independently verify partition provenance.
+
+## Feature schema, version 1
+
+All input measurements use the cleaned canonical units: seconds for duration and
+IAT, bytes for byte counts and packet lengths, packets/second and bytes/second
+for rates. Forward/backward direction must match the cleaning convention.
+Every required column must exist; unavailable values must be null.
+
+| Input group | Columns / policy |
+| --- | --- |
+| Ports | `src_port`, `dst_port`; numeric baseline, integers 0–65535 |
+| Flow size | `duration`, `fwd_packets`, `bwd_packets`, `fwd_bytes`, `bwd_bytes` |
+| Rates | `flow_bytes_per_sec`, `flow_packets_per_sec`; reuse cleaned values |
+| Packet lengths | `fwd_packet_len_mean`, `bwd_packet_len_mean`, `packet_len_min`, `packet_len_max`, `packet_len_mean`, `packet_len_std` |
+| Interarrival times | `flow_iat_mean`, `flow_iat_std`, `flow_iat_max`, `flow_iat_min` |
+| TCP flags | `syn_flag`, `ack_flag`, `rst_flag`, `fin_flag`, `psh_flag`; retain counts |
+| Protocol | Trimmed lowercase category; 6/17/1/58 map to tcp/udp/icmp/icmpv6 |
+
+The initial selection includes all 24 numeric measurements above. This is a
+documented baseline, not a claim of optimal selection. Source-specific missing
+patterns and numeric port representations should be evaluated on training data.
+
+| Derived feature | Definition |
+| --- | --- |
+| `total_packets` | fwd_packets + bwd_packets |
+| `total_bytes` | fwd_bytes + bwd_bytes |
+| `bytes_per_packet` | total_bytes / total_packets |
+| `fwd_bwd_packet_ratio` | fwd_packets / bwd_packets |
+| `fwd_bwd_byte_ratio` | fwd_bytes / bwd_bytes |
+| `fwd_packet_fraction` | fwd_packets / total_packets |
+
+Missing operands propagate. Ratios with zero denominators are missing; no
+arbitrary epsilon is added. Zero duration remains valid. Invalid/nonfinite or
+negative numeric values become missing before engineering; arithmetic overflow
+becomes missing. Numeric conversion occurs before sums to prevent unsigned wrap.
+
+Numeric features use training medians (default) or training means (`--streaming`)
+followed by training-fitted standard scaling. An entirely missing training column receives a placeholder zero before
+scaling; its missing indicator remains available. This does not recover an
+unmeasured quantity. Review these columns in the manifest before model training.
+Each of the 30 numeric features always has a separate unscaled missing indicator.
+Protocol uses a `missing` category and training-fitted one-hot encoding; unseen
+protocols produce all-zero protocol vectors without changing output shape.
+
+`label`, `attack_category`, `attack_technique`, `source_dataset`, raw IPs, and
+timestamps never enter model observations. Transform outputs preserve those
+columns and raw ports separately for integration, evaluation, and DRL episodes. Model consumers
+must select **only `model_features` from the artifact JSON**, rather than all
+numeric columns (which would accidentally include the label).
+
+Unknown labels are retained by profiling and transformation. Fitting rejects
+unknown/invalid binary labels, since Person 2 must retain these rows separately.
+Person 2 must keep related captures, including UNSW original and CIC
+re-extractions, within the same split. Validation and test stay real and
+unaugmented. This module does not manufacture episodes, defensive actions,
+rewards, or labels from flow records.
+
+## Verification
+
+```powershell
+python -m unittest discover -s data/preProcessing/feature_engineering/tests
+```
+
+Tests cover zero denominators, missing measurements, annotation exclusion,
+unseen protocols, training-only statistics, and artifact reload consistency.
+See `TRAINING_REVIEW.md` for the supplied training partition's verified audit.
+
+If dependencies were installed into the project-local `.local-deps` directory,
+set `$env:PYTHONPATH = Join-Path (Get-Location) '.local-deps'` before running the
+commands. This folder and generated feature outputs are ignored by Git; share
+the artifact and its JSON manifest separately with Person 2.

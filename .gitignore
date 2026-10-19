@@ -1,7 +1,8 @@
 __pycache__/
 .env
+.venv/
+.local-deps/
 *.pyc
 *.pyo
 *.parquet
-.venv/
 data/scapy/output/
