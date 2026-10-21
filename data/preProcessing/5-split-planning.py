@@ -1,3 +1,12 @@
+import sys
+from pathlib import Path
+
+if any(arg.split("=", 1)[0] == "--profile" for arg in sys.argv[1:]):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from data.preProcessing.utils.general_pool import main
+    main("plan")
+    raise SystemExit
+
 from collections import defaultdict
 from pathlib import Path
 import csv

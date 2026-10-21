@@ -121,6 +121,57 @@ Derive meaningful statistical and temporal features from network traffic, includ
 
 Split by capture/source and time where possible. Keep related captures, including original UNSW-NB15 and its CIC re-extraction, in the same partition to prevent leakage.
 
+#### Current uncapped real-data split
+
+Use the completed base master plus DAPT2020, HIKARI-2021, ToN-IoT and LITNET-2020
+Parquets. CIC-DDoS2019 and BoT-IoT remain excluded. No cleaning rerun is needed.
+There is no training-row cap, class quota or downsampling.
+
+```powershell
+python data/preProcessing/6-split-write.py --profile general-full --stage split
+```
+
+Outputs go to `data/preProcessing/outputs/general-full/`. Rerun the same command
+after an interruption to reuse completed batch checkpoints. The old `general-v1`
+profile flag is a compatibility alias for this uncapped workflow; the superseded
+5-million-row pilot is no longer the active experiment dataset.
+
+| Partition | Rows | Benign | Attack | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| Real training | 34,723,385 | 8,881,115 | 25,842,270 | 0 |
+| Validation | 7,542,463 | 5,857,428 | 1,685,035 | 0 |
+| Test | 7,913,358 | 7,024,143 | 889,215 | 0 |
+| Quarantine | 11,847 | 0 | 0 | 11,847 |
+
+The full collection is roughly 57% attack / 43% benign. The training partition is
+74.4% attack because whole CIC2017, CIC UNSW 2024 and UWF sources are held out for
+testing. CIC2018's 20 February and 1 March captures and the four new datasets form
+training; its other eight captures form validation. All original cleaned rows
+are accounted for across these partitions.
+
+Current execution is **split only**. Scapy, augmentation and feature processing
+are deferred. Keep the original full Scapy dataset under the configured
+`SCAPY_OUTPUT_DIR`; do not replace it with the small exfiltration pilot.
+`split_counts.csv` and `split_summary.md` report completed output counts.
+Source/family/provenance annotations are metadata, not predictive inputs.
+
+#### Restored normalization, validation and cleaning commands
+
+Stages 2 and 4 retain the established workflow and recognize the six new download
+folders explicitly. Their original new-dataset code was recovered from retained
+Git objects after the restore. Stage 3 additionally supports bounded validation:
+
+```powershell
+python data/preProcessing/2-nomalize.py --input-dir "NEW_RAW_FOLDER" --output-dir "NEW_NORMALIZED_FOLDER"
+python data/preProcessing/3-validation.py --input-dir "NEW_NORMALIZED_FOLDER" --output-dir "REPORT_FOLDER" --streaming
+python data/preProcessing/4-cleaning.py --input-dir "NEW_NORMALIZED_DATASET_FOLDER" --raw-dir "MATCHING_RAW_DATASET_FOLDER" --output-dir "NEW_CLEANING_OUTPUT" --streaming --resume
+```
+
+Use these only when rebuilding a dataset; the general-v1 preparation reuses the
+existing cleaned Parquets. New normalization refuses to overwrite completed
+outputs. Streaming cleaning requires matching raw records for exact deduplication
+and publishes a final Parquet only after completed source parts are merged.
+
 ### 7. Training Data Augmentation
 
 First measure class imbalance and establish a baseline. Compare class weighting or training-only undersampling with carefully constrained augmentation. Fit or generate augmented examples using training data only; never augment validation or test data. Preserve valid relationships between network features and labels. For DRL, keep episode boundaries and temporal order intact rather than treating sequential traffic as independent rows.

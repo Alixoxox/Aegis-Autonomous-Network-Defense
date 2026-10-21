@@ -1,4 +1,11 @@
 from pathlib import Path
+import sys
+
+if any(arg.split("=", 1)[0] == "--profile" for arg in sys.argv[1:]):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from data.preProcessing.utils.general_pool import main
+    main("augment")
+    raise SystemExit
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq

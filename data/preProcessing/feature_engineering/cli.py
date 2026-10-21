@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 import json
+import hashlib
 from pathlib import Path
 
 import joblib
@@ -16,15 +17,16 @@ from .pipeline import BASE_NUMERIC, NUMERIC, REQUIRED, StreamingPreprocessor, bu
 
 BATCH_SIZE = 65536
 PASSTHROUGH = ["timestamp", "src_ip", "src_port", "dst_ip", "dst_port", "label", "attack_category",
-               "attack_technique", "source_dataset"]
+               "attack_technique", "source_dataset", "attack_family", "dataset_family", "data_origin",
+               "is_synthetic", "input_row"]
 
 
-def check_file(path):
+def check_file(path, *, allow_empty=False):
     file = pq.ParquetFile(path)
     missing = set(REQUIRED) - set(file.schema_arrow.names)
     if missing:
         raise ValueError(f"Missing canonical columns: {sorted(missing)}")
-    if not file.metadata.num_rows:
+    if not allow_empty and not file.metadata.num_rows:
         raise ValueError("Input Parquet is empty")
     return file
 
@@ -126,8 +128,8 @@ def fit(train, artifact, max_fit_rows, streaming=False):
     print(f"Saved {len(names)} model features to {destination}")
 
 
-def transform(path, artifact, output):
-    file = check_file(path)
+def transform(path, artifact, output, resume=False):
+    file = check_file(path, allow_empty=True)
     destination = Path(output)
     if destination.resolve() in {Path(path).resolve(), Path(artifact).resolve()}:
         raise ValueError("Output must differ from input and artifact")
@@ -137,11 +139,34 @@ def transform(path, artifact, output):
     names = pipeline.get_feature_names_out().tolist()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
-    if temporary.exists():
+    if temporary.exists() and not resume:
         raise ValueError(f"Temporary output already exists: {temporary}")
+    schema = pa.schema([(name, pa.float64()) for name in names] +
+                       [file.schema_arrow.field(name) for name in PASSTHROUGH if name in file.schema_arrow.names])
+    parts = destination.with_name("." + destination.name + ".parts")
+    if resume:
+        source, fitted = Path(path), Path(artifact)
+        state = json.dumps(dict(input=str(source.resolve()), size=source.stat().st_size,
+            mtime=source.stat().st_mtime_ns, artifact=hashlib.sha256(fitted.read_bytes()).hexdigest(),
+            code=hashlib.sha256(Path(__file__).read_bytes() + Path(__file__).with_name("pipeline.py").read_bytes()).hexdigest(),
+            features=names, batch_size=BATCH_SIZE), sort_keys=True)
+        parts.mkdir(parents=True, exist_ok=True)
+        stamp = parts / "inputs.json"
+        if stamp.exists() and stamp.read_text(encoding="utf-8") != state:
+            raise ValueError("Feature inputs/artifact changed; choose a new output path")
+        if not stamp.exists():
+            staging = stamp.with_suffix(".tmp")
+            staging.write_text(state, encoding="utf-8")
+            staging.replace(stamp)
     writer = None
     try:
-        for batch in file.iter_batches(batch_size=BATCH_SIZE):
+        for index, batch in enumerate(file.iter_batches(batch_size=BATCH_SIZE, use_threads=False)):
+            part = parts / f"{index:06d}.parquet"
+            if resume and part.exists():
+                completed = pq.ParquetFile(part)
+                if completed.metadata.num_rows != len(batch) or completed.schema_arrow != schema:
+                    raise ValueError(f"Invalid feature checkpoint: {part}")
+                continue
             df = batch.to_pandas()
             values = pipeline.transform(df)
             if not np.isfinite(values).all():
@@ -150,12 +175,28 @@ def transform(path, artifact, output):
             for name in PASSTHROUGH:
                 if name in batch.schema.names:
                     table = table.append_column(name, batch.column(name))
-            if writer is None:
+            table = table.cast(schema)
+            if resume:
+                staging = part.with_suffix(".parquet.tmp")
+                pq.write_table(table, staging, compression="zstd")
+                staging.replace(part)
+            elif writer is None:
                 writer = pq.ParquetWriter(temporary, table.schema, compression="zstd")
-            writer.write_table(table)
+            if not resume:
+                writer.write_table(table)
+            if index % 25 == 0:
+                print(f"Transformed {min((index + 1) * BATCH_SIZE, file.metadata.num_rows):,}/{file.metadata.num_rows:,} rows", flush=True)
     finally:
         if writer is not None:
             writer.close()
+    if resume or file.metadata.num_rows == 0:
+        with pq.ParquetWriter(temporary, schema, compression="zstd") as merged:
+            if resume:
+                for part in sorted(parts.glob("*.parquet")):
+                    for batch in pq.ParquetFile(part).iter_batches(batch_size=BATCH_SIZE, use_threads=False):
+                        merged.write_batch(batch)
+    if pq.ParquetFile(temporary).metadata.num_rows != file.metadata.num_rows:
+        raise ValueError("Feature output row count differs from input")
     temporary.replace(destination)
     print(f"Transformed {file.metadata.num_rows:,} rows: {destination}")
 
@@ -175,6 +216,7 @@ def main():
     applying.add_argument("--input", required=True)
     applying.add_argument("--artifact", required=True)
     applying.add_argument("--output", required=True)
+    applying.add_argument("--resume", action="store_true", help="Reuse closed transformation batch checkpoints")
     args = parser.parse_args()
     try:
         if args.command == "profile":
@@ -182,7 +224,7 @@ def main():
         elif args.command == "fit":
             fit(args.train, args.artifact, args.max_fit_rows, args.streaming)
         else:
-            transform(args.input, args.artifact, args.output)
+            transform(args.input, args.artifact, args.output, resume=args.resume)
     except (OSError, ValueError, pa.ArrowException) as error:
         parser.exit(2, f"Error: {error}\n")
 
