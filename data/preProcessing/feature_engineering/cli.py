@@ -3,7 +3,6 @@
 import argparse
 from collections import Counter, defaultdict
 import json
-import hashlib
 from pathlib import Path
 
 import joblib
@@ -17,11 +16,10 @@ from .pipeline import BASE_NUMERIC, NUMERIC, REQUIRED, StreamingPreprocessor, bu
 
 BATCH_SIZE = 65536
 PASSTHROUGH = ["timestamp", "src_ip", "src_port", "dst_ip", "dst_port", "label", "attack_category",
-               "attack_technique", "source_dataset", "attack_family", "dataset_family", "data_origin",
-               "is_synthetic", "input_row"]
+               "attack_technique", "source_dataset", "attack_family", "is_synthetic"]
 
 
-def check_file(path, *, allow_empty=False):
+def check_file(path, allow_empty=False):
     file = pq.ParquetFile(path)
     missing = set(REQUIRED) - set(file.schema_arrow.names)
     if missing:
@@ -78,7 +76,10 @@ def profile(path, output):
 
 def fit(train, artifact, max_fit_rows, streaming=False):
     destination = Path(artifact)
-    if destination.resolve() == Path(train).resolve():
+    manifest = destination.with_suffix(".json")
+    if destination.resolve() == manifest.resolve():
+        raise ValueError("Artifact needs a non-.json extension, such as .joblib")
+    if Path(train).resolve() in {destination.resolve(), manifest.resolve()}:
         raise ValueError("Artifact must differ from training input")
     if destination.exists() or destination.with_suffix(".json").exists():
         raise ValueError("Artifact or manifest exists; choose a new artifact path")
@@ -91,11 +92,16 @@ def fit(train, artifact, max_fit_rows, streaming=False):
         raise ValueError("Training partition must include binary labels")
     def training_batches():
         rows = 0
-        for batch in file.iter_batches(batch_size=BATCH_SIZE, columns=REQUIRED + ["label"]):
+        columns = REQUIRED + ["label"] + (["is_synthetic"] if "is_synthetic" in file.schema_arrow.names else [])
+        for batch in file.iter_batches(batch_size=BATCH_SIZE, columns=columns):
             frame = batch.to_pandas()
             labels = pd.to_numeric(frame["label"], errors="coerce")
             if not labels.isin([0, 1]).all():
                 raise ValueError("Training partition contains unknown/invalid labels; Person 2 must retain these separately")
+            if "is_synthetic" in frame:
+                real = frame["is_synthetic"].astype("string").str.strip().str.lower().isin(["false", "0", "0.0"])
+                if not real.all():
+                    raise ValueError("Fit requires original real training rows; is_synthetic must be false/0 for every row")
             rows += len(frame)
             yield frame
             if rows % (BATCH_SIZE * 50) == 0:
@@ -114,10 +120,11 @@ def fit(train, artifact, max_fit_rows, streaming=False):
     names = pipeline.get_feature_names_out().tolist()
     destination.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, destination)
-    destination.with_suffix(".json").write_text(json.dumps({
+    manifest.write_text(json.dumps({
         "training_input": str(Path(train).resolve()), "training_rows": training_rows,
         "imputation": "mean" if streaming else "median",
         "fit_mode": "full-training streaming" if streaming else "in-memory",
+        "real_rows_checked": "is_synthetic" in file.schema_arrow.names,
         "sklearn_version": sklearn.__version__, "pandas_version": pd.__version__,
         "numpy_version": np.__version__, "model_features": names,
         "all_missing_training_features": all_missing,
@@ -128,10 +135,10 @@ def fit(train, artifact, max_fit_rows, streaming=False):
     print(f"Saved {len(names)} model features to {destination}")
 
 
-def transform(path, artifact, output, resume=False):
+def transform(path, artifact, output):
     file = check_file(path, allow_empty=True)
     destination = Path(output)
-    if destination.resolve() in {Path(path).resolve(), Path(artifact).resolve()}:
+    if destination.resolve() in {Path(path).resolve(), Path(artifact).resolve(), Path(artifact).with_suffix(".json").resolve()}:
         raise ValueError("Output must differ from input and artifact")
     if destination.exists():
         raise ValueError("Output exists; choose a new path")
@@ -139,66 +146,31 @@ def transform(path, artifact, output, resume=False):
     names = pipeline.get_feature_names_out().tolist()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix(destination.suffix + ".tmp")
-    if temporary.exists() and not resume:
+    if temporary.exists():
         raise ValueError(f"Temporary output already exists: {temporary}")
-    schema = pa.schema([(name, pa.float64()) for name in names] +
-                       [file.schema_arrow.field(name) for name in PASSTHROUGH if name in file.schema_arrow.names])
-    parts = destination.with_name("." + destination.name + ".parts")
-    if resume:
-        source, fitted = Path(path), Path(artifact)
-        state = json.dumps(dict(input=str(source.resolve()), size=source.stat().st_size,
-            mtime=source.stat().st_mtime_ns, artifact=hashlib.sha256(fitted.read_bytes()).hexdigest(),
-            code=hashlib.sha256(Path(__file__).read_bytes() + Path(__file__).with_name("pipeline.py").read_bytes()).hexdigest(),
-            features=names, batch_size=BATCH_SIZE), sort_keys=True)
-        parts.mkdir(parents=True, exist_ok=True)
-        stamp = parts / "inputs.json"
-        if stamp.exists() and stamp.read_text(encoding="utf-8") != state:
-            raise ValueError("Feature inputs/artifact changed; choose a new output path")
-        if not stamp.exists():
-            staging = stamp.with_suffix(".tmp")
-            staging.write_text(state, encoding="utf-8")
-            staging.replace(stamp)
-    writer = None
+    schema = pa.schema([pa.field(name, pa.float64()) for name in names]
+                       + [file.schema_arrow.field(name) for name in PASSTHROUGH if name in file.schema_arrow.names])
+    rows = 0
     try:
-        for index, batch in enumerate(file.iter_batches(batch_size=BATCH_SIZE, use_threads=False)):
-            part = parts / f"{index:06d}.parquet"
-            if resume and part.exists():
-                completed = pq.ParquetFile(part)
-                if completed.metadata.num_rows != len(batch) or completed.schema_arrow != schema:
-                    raise ValueError(f"Invalid feature checkpoint: {part}")
-                continue
-            df = batch.to_pandas()
-            values = pipeline.transform(df)
-            if not np.isfinite(values).all():
-                raise ValueError("Transformation produced non-finite values")
-            table = pa.Table.from_arrays([pa.array(values[:, i]) for i in range(len(names))], names=names)
-            for name in PASSTHROUGH:
-                if name in batch.schema.names:
-                    table = table.append_column(name, batch.column(name))
-            table = table.cast(schema)
-            if resume:
-                staging = part.with_suffix(".parquet.tmp")
-                pq.write_table(table, staging, compression="zstd")
-                staging.replace(part)
-            elif writer is None:
-                writer = pq.ParquetWriter(temporary, table.schema, compression="zstd")
-            if not resume:
-                writer.write_table(table)
-            if index % 25 == 0:
-                print(f"Transformed {min((index + 1) * BATCH_SIZE, file.metadata.num_rows):,}/{file.metadata.num_rows:,} rows", flush=True)
-    finally:
-        if writer is not None:
-            writer.close()
-    if resume or file.metadata.num_rows == 0:
-        with pq.ParquetWriter(temporary, schema, compression="zstd") as merged:
-            if resume:
-                for part in sorted(parts.glob("*.parquet")):
-                    for batch in pq.ParquetFile(part).iter_batches(batch_size=BATCH_SIZE, use_threads=False):
-                        merged.write_batch(batch)
-    if pq.ParquetFile(temporary).metadata.num_rows != file.metadata.num_rows:
-        raise ValueError("Feature output row count differs from input")
-    temporary.replace(destination)
-    print(f"Transformed {file.metadata.num_rows:,} rows: {destination}")
+        with pq.ParquetWriter(temporary, schema, compression="zstd") as writer:
+            for batch in file.iter_batches(batch_size=BATCH_SIZE):
+                df = batch.to_pandas()
+                values = pipeline.transform(df)
+                if values.shape != (len(df), len(names)) or not np.isfinite(values).all():
+                    raise ValueError("Transformation produced invalid feature shape or non-finite values")
+                arrays = [pa.array(values[:, i]) for i in range(len(names))]
+                arrays.extend(batch.column(name) for name in PASSTHROUGH if name in batch.schema.names)
+                writer.write_table(pa.Table.from_arrays(arrays, schema=schema))
+                rows += len(df)
+                if rows % (BATCH_SIZE * 50) == 0:
+                    print(f"Transformed {rows:,} rows", flush=True)
+        if rows != file.metadata.num_rows or pq.ParquetFile(temporary).metadata.num_rows != rows:
+            raise ValueError("Transformed row count differs from input")
+        temporary.replace(destination)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+    print(f"Transformed {rows:,} rows: {destination}")
 
 
 def main():
@@ -216,7 +188,6 @@ def main():
     applying.add_argument("--input", required=True)
     applying.add_argument("--artifact", required=True)
     applying.add_argument("--output", required=True)
-    applying.add_argument("--resume", action="store_true", help="Reuse closed transformation batch checkpoints")
     args = parser.parse_args()
     try:
         if args.command == "profile":
@@ -224,7 +195,7 @@ def main():
         elif args.command == "fit":
             fit(args.train, args.artifact, args.max_fit_rows, args.streaming)
         else:
-            transform(args.input, args.artifact, args.output, resume=args.resume)
+            transform(args.input, args.artifact, args.output)
     except (OSError, ValueError, pa.ArrowException) as error:
         parser.exit(2, f"Error: {error}\n")
 

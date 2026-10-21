@@ -1,16 +1,17 @@
 # Person 1: feature engineering and preprocessing
 
 This module audits cleaned canonical Parquet, defines model inputs, and provides
-one fitted transformation for real, augmented, and Scapy flow data. Person 2 owns
-splitting, resampling, and final dataset integration. Person 3 supplies canonical
-Scapy measurements, using null for measurements that were not collected.
+one fitted transformation for real and augmented flow data. Person 2 owns
+splitting, resampling, and final dataset integration. The combined master and
+DAPT2020, HIKARI-2021, ToN-IoT, and LITNET-2020 use the same canonical inputs;
+unavailable measurements must be null.
 
 ## Run from the repository root
 
 Install the repository dependencies with `python -m pip install -r requirements.txt`.
 
 ```powershell
-python data/preProcessing/5-features.py profile --input "C:\Users\moizh\Downloads\cleaned.parquet" --output data/preProcessing/outputs/features/profile
+python data/preProcessing/5-features.py profile --input "PATH_TO_CLEANED.parquet" --output data/preProcessing/outputs/general/features/profile
 ```
 
 The profile scans every row in batches and writes `inspection.json`,
@@ -22,21 +23,17 @@ model performance must use training data only.
 After Person 2 supplies the **original training partition**:
 
 ```powershell
-python data/preProcessing/5-features.py fit --train "PATH_TO_ORIGINAL_TRAIN.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib
-python data/preProcessing/5-features.py transform --input "PATH_TO_VALIDATION.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib --output data/preProcessing/outputs/features/validation.parquet
+python data/preProcessing/5-features.py fit --train data/preProcessing/outputs/general/splits_labeled/train.parquet --artifact data/preProcessing/outputs/general/features/preprocessor.joblib --streaming
+python data/preProcessing/5-features.py transform --input data/preProcessing/outputs/general/splits_labeled/validation.parquet --artifact data/preProcessing/outputs/general/features/preprocessor.joblib --output data/preProcessing/outputs/general/features/validation.parquet
 ```
 
-Repeat `transform` for original train, augmented train, test, and Scapy files.
+Repeat `transform` for original train, `train_augmented`, test, and unseen_test.
+The synthetic output remains a separate training supplement. Empty augmentation
+inputs produce valid zero-row output with the same feature and metadata schema.
 Never refit on these additional files. The artifact's JSON manifest lists the
 exact ordered model columns, dependency versions, training file and row count,
 and measurements that were entirely missing in training. Keep the same package
 versions when loading; load joblib artifacts only from trusted teammates.
-
-For the supplied 18.8-million-row training file, use the full-training option:
-
-```powershell
-python data/preProcessing/5-features.py fit --train "C:\Users\moizh\Downloads\train.parquet" --artifact data/preProcessing/outputs/features/preprocessor.joblib --streaming
-```
 
 `--streaming` fits **mean imputation** and standard scaling on every training row
 in batches. It collects the complete training protocol vocabulary and merges
@@ -93,10 +90,11 @@ followed by training-fitted standard scaling. An entirely missing training colum
 scaling; its missing indicator remains available. This does not recover an
 unmeasured quantity. Review these columns in the manifest before model training.
 Each of the 30 numeric features always has a separate unscaled missing indicator.
-Protocol uses a `missing` category and training-fitted one-hot encoding; unseen
+Protocol uses a `missing` category and training-fitted one-hot encoding; numeric
+IDs also accept floating representations such as `6.0`. Unseen
 protocols produce all-zero protocol vectors without changing output shape.
 
-`label`, `attack_category`, `attack_technique`, `source_dataset`, raw IPs, and
+`label`, `attack_category`, `attack_technique`, `attack_family`, `is_synthetic`, `source_dataset`, raw IPs, and
 timestamps never enter model observations. Transform outputs preserve those
 columns and raw ports separately for integration, evaluation, and DRL episodes. Model consumers
 must select **only `model_features` from the artifact JSON**, rather than all
@@ -104,6 +102,10 @@ numeric columns (which would accidentally include the label).
 
 Unknown labels are retained by profiling and transformation. Fitting rejects
 unknown/invalid binary labels, since Person 2 must retain these rows separately.
+When `is_synthetic` exists, fitting requires every row to be explicitly false/0;
+synthetic or unknown provenance is rejected. The manifest records whether this
+check was possible. This check does not establish that the input is the correct
+training split; supply only the original real training partition.
 Person 2 must keep related captures, including UNSW original and CIC
 re-extractions, within the same split. Validation and test stay real and
 unaugmented. This module does not manufacture episodes, defensive actions,
@@ -117,7 +119,11 @@ python -m unittest discover -s data/preProcessing/feature_engineering/tests
 
 Tests cover zero denominators, missing measurements, annotation exclusion,
 unseen protocols, training-only statistics, and artifact reload consistency.
-See `TRAINING_REVIEW.md` for the supplied training partition's verified audit.
+`TRAINING_REVIEW.md` records an older supplied partition; it does not establish
+counts or vocabulary for the current combined pool. Read the current artifact
+manifest for its training row count and ordered feature columns. Output has 60
+numeric and missing-indicator columns plus the training protocol vocabulary;
+the final width can change when the training pool changes.
 
 If dependencies were installed into the project-local `.local-deps` directory,
 set `$env:PYTHONPATH = Join-Path (Get-Location) '.local-deps'` before running the

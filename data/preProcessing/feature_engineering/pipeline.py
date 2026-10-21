@@ -53,7 +53,8 @@ class FlowFeatures(TransformerMixin, BaseEstimator):
             data[name] = data[numerator] / data[denominator].where(data[denominator] > 0)
         data = data.where(np.isfinite(data))
         protocol = X["protocol"].astype("string").str.strip().str.lower()
-        protocol = protocol.replace({"6": "tcp", "17": "udp", "1": "icmp", "58": "icmpv6"})
+        protocol = protocol.replace({"6": "tcp", "6.0": "tcp", "17": "udp", "17.0": "udp",
+                                     "1": "icmp", "1.0": "icmp", "58": "icmpv6", "58.0": "icmpv6"})
         protocol = protocol.mask(protocol.isin(["", "-", "?", "nan", "null", "none"]))
         data["protocol"] = protocol.astype(object).where(protocol.notna(), np.nan)
         return data
@@ -133,6 +134,8 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
     def transform(self, X):
         check_is_fitted(self, "mean_")
         data = FlowFeatures().transform(X)
+        if data.empty:
+            return np.empty((0, len(self.get_feature_names_out())), dtype=np.float64)
         values = data[NUMERIC].to_numpy()
         missing = np.isnan(values)
         filled = np.where(missing, self.mean_, values)

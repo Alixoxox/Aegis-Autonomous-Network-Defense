@@ -1,0 +1,89 @@
+Inputs: [WindowsPath('C:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/data/preProcessing/outputs/cleaning/cleaned.parquet'), WindowsPath('C:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/data/preProcessing/outputs/cleaning-new/DAPT2020/DAPT2020.parquet'), WindowsPath('C:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/data/preProcessing/outputs/cleaning-new/HIKARI-2021/HIKARI-2021.parquet'), WindowsPath('C:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/data/preProcessing/outputs/cleaning-new/ToN-IoT/ToN-IoT.parquet'), WindowsPath('C:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/data/preProcessing/outputs/cleaning-new/LITNET-2020/LITNET-2020.parquet')]
+Rows: 50,191,053
+Sources: 72
+Legacy inputs: 40 ordered blocks/source. New inputs: 40 ordered blocks per (source, attack_category, label).
+Both retain source CRC32 offsets, 70/15/15 pattern and 1% boundary gaps; no row shuffle.
+UNSW and its CIC re-extraction stay in train; legacy unseen capture overrides apply.
+Extra exact unseen sources: []
+
+label               0         1  unknown     total
+split                                             
+gap            194200    296879        0    491079
+test          2674217   4028503        0   6702720
+train        15527801  19638525        0  35166326
+unknown             0         0    11847     11847
+unseen_test    871577    245430        0   1117007
+validation    2494891   4207183        0   6702074
+
+Missing category coverage (including deliberate unseen-only categories):
+cic:brute_force_web: no rows in validation
+cic:brute_force_xss: no rows in validation
+cic:ddos: no rows in train, validation, test
+cic:ddos_attack_loic_udp: no rows in validation, test
+cic:ddos_attacks_loic_http: no rows in test
+cic:dos_attacks_goldeneye: no rows in validation, test
+cic:dos_attacks_slowhttptest: no rows in validation, test
+cic:dos_attacks_slowloris: no rows in validation, test
+cic:dos_slowhttptest: no rows in validation, test
+cic:ftp_bruteforce: no rows in validation, test
+cic:heartbleed: no rows in validation, test
+cic:sql_injection: no rows in validation
+cic:web_attack_sql_injection: no rows in validation, test
+mitre:collection: no rows in train, test
+mitre:collection;mitre:credential_access;mitre:defense_evasion: no rows in test
+mitre:collection;mitre:credential_access;mitre:defense_evasion;mitre:persistence: no rows in train, test
+mitre:collection;mitre:credential_access;mitre:defense_evasion;mitre:persistence;mitre:privilege_escalation: no rows in test
+mitre:collection;mitre:credential_access;mitre:defense_evasion;mitre:privilege_escalation: no rows in test
+mitre:collection;mitre:credential_access;mitre:persistence: no rows in test
+mitre:collection;mitre:credential_access;mitre:persistence;mitre:privilege_escalation: no rows in test
+mitre:collection;mitre:credential_access;mitre:privilege_escalation: no rows in test
+mitre:collection;mitre:defense_evasion: no rows in train, test
+mitre:collection;mitre:defense_evasion;mitre:persistence: no rows in train, test
+mitre:collection;mitre:persistence: no rows in train, test
+mitre:collection;mitre:persistence;mitre:privilege_escalation: no rows in train, test
+mitre:collection;mitre:privilege_escalation: no rows in train, test
+mitre:command_and_control: no rows in validation
+mitre:command_and_control;mitre:execution: no rows in validation, test
+mitre:command_and_control;mitre:lateral_movement: no rows in validation, test
+mitre:credential_access;mitre:defense_evasion: no rows in train, validation
+mitre:credential_access;mitre:defense_evasion;mitre:persistence: no rows in train, validation
+mitre:credential_access;mitre:defense_evasion;mitre:persistence;mitre:privilege_escalation: no rows in train, validation
+mitre:credential_access;mitre:defense_evasion;mitre:privilege_escalation: no rows in train, validation
+mitre:credential_access;mitre:persistence: no rows in train, validation
+mitre:credential_access;mitre:privilege_escalation: no rows in train, validation, test
+mitre:defense_evasion: no rows in validation
+mitre:defense_evasion;mitre:execution: no rows in validation
+mitre:defense_evasion;mitre:execution;mitre:persistence: no rows in validation
+mitre:defense_evasion;mitre:execution;mitre:persistence;mitre:privilege_escalation: no rows in validation
+mitre:defense_evasion;mitre:execution;mitre:privilege_escalation: no rows in validation
+mitre:defense_evasion;mitre:exfiltration;mitre:persistence;mitre:privilege_escalation: no rows in train, validation
+mitre:defense_evasion;mitre:initial_access;mitre:persistence;mitre:privilege_escalation: no rows in train, validation
+mitre:defense_evasion;mitre:persistence: no rows in validation
+mitre:defense_evasion;mitre:persistence;mitre:privilege_escalation: no rows in validation
+mitre:defense_evasion;mitre:privilege_escalation: no rows in validation
+mitre:execution: no rows in test
+mitre:execution;mitre:persistence: no rows in test
+mitre:execution;mitre:persistence;mitre:privilege_escalation: no rows in test
+mitre:execution;mitre:privilege_escalation: no rows in test
+mitre:exfiltration: no rows in train, validation
+mitre:exfiltration;mitre:initial_access: no rows in train, validation
+mitre:initial_access;mitre:persistence: no rows in train, test
+mitre:lateral_movement: no rows in test
+mitre:persistence;mitre:privilege_escalation: no rows in validation
+mitre:privilege_escalation: no rows in train, validation, test
+unsw:analysis: no rows in validation, test
+unsw:backdoor: no rows in validation, test
+unsw:dos: no rows in validation, test
+unsw:exploits: no rows in validation, test
+unsw:fuzzers: no rows in validation, test
+unsw:generic: no rows in validation, test
+unsw:reconnaissance: no rows in validation, test
+unsw:shellcode: no rows in validation, test
+unsw:worms: no rows in validation, test
+
+Source is an export identifier, not proof of independent capture.
+DAPT interfaces may share captures; ToN numbered exports may share sessions.
+HIKARI has one export; LITNET inputs are attack-only with distinct categories per file.
+New whole-source unseen overrides require provenance review; no dataset is automatically held out.
+Coverage counts do not establish event/session independence or chronological ordering.
+Gap rows are counted but not written by stage 6; unknown rows go to unknown.parquet.

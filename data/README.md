@@ -121,39 +121,59 @@ Derive meaningful statistical and temporal features from network traffic, includ
 
 Split by capture/source and time where possible. Keep related captures, including original UNSW-NB15 and its CIC re-extraction, in the same partition to prevent leakage.
 
-#### Current uncapped real-data split
+#### Combined pool using the established workflow
 
-Use the completed base master plus DAPT2020, HIKARI-2021, ToN-IoT and LITNET-2020
-Parquets. CIC-DDoS2019 and BoT-IoT remain excluded. No cleaning rerun is needed.
-There is no training-row cap, class quota or downsampling.
+Stages 5-8 use commit `b091f3b0423efe8712299219b2555dfb1bf581e5` as their
+base. The shared input/split helper is `utils/dataset_pool.py`: it reads the
+base master plus DAPT2020, HIKARI-2021, ToN-IoT and LITNET-2020 in bounded
+batches, reconciles their canonical column types, and keeps planning and writing
+on the same split rules. No new merged input copy
+is needed. CIC-DDoS2019, BoT-IoT and Scapy remain excluded; there is no row cap.
 
 ```powershell
-python data/preProcessing/6-split-write.py --profile general-full --stage split
+python data/preProcessing/5-split-planning.py
+python data/preProcessing/6-split-write.py
+python data/preProcessing/7-label-merge.py
+python data/preProcessing/8-augment-train.py
+python data/preProcessing/5-features.py fit --train data/preProcessing/outputs/general/splits_labeled/train.parquet --artifact data/preProcessing/outputs/general/features/preprocessor.joblib --streaming
 ```
 
-Outputs go to `data/preProcessing/outputs/general-full/`. Rerun the same command
-after an interruption to reuse completed batch checkpoints. The old `general-v1`
-profile flag is a compatibility alias for this uncapped workflow; the superseded
-5-million-row pilot is no longer the active experiment dataset.
+Use `5-features.py transform --input INPUT --artifact ARTIFACT --output OUTPUT`
+for train, validation, test, unseen_test and train_augmented separately. All
+reuse the preprocessor fitted only on real training rows. Use the manifest's
+ordered `model_features` as predictors and retain other columns as metadata.
 
-| Partition | Rows | Benign | Attack | Unknown |
-| --- | ---: | ---: | ---: | ---: |
-| Real training | 34,723,385 | 8,881,115 | 25,842,270 | 0 |
-| Validation | 7,542,463 | 5,857,428 | 1,685,035 | 0 |
-| Test | 7,913,358 | 7,024,143 | 889,215 | 0 |
-| Quarantine | 11,847 | 0 | 0 | 11,847 |
+Outputs are under `data/preProcessing/outputs/general/`:
 
-The full collection is roughly 57% attack / 43% benign. The training partition is
-74.4% attack because whole CIC2017, CIC UNSW 2024 and UWF sources are held out for
-testing. CIC2018's 20 February and 1 March captures and the four new datasets form
-training; its other eight captures form validation. All original cleaned rows
-are accounted for across these partitions.
+- `split_plan/`: counts from the same block/override rules used by the split
+  writer, including `category_split_counts.csv` for attack coverage by source.
+- `splits/`: train, validation, test, unseen_test and unknown Parquets, with actual
+  counts in `split_counts.csv`.
+- `splits_labeled/`: the same splits with attack families; training augmentation
+  is a separate `train_augmented.parquet` and `augmentation_report.csv`.
+- `features/`: fitted preprocessor, its feature manifest and transformed splits.
 
-Current execution is **split only**. Scapy, augmentation and feature processing
-are deferred. Keep the original full Scapy dataset under the configured
-`SCAPY_OUTPUT_DIR`; do not replace it with the small exfiltration pilot.
-`split_counts.csv` and `split_summary.md` report completed output counts.
-Source/family/provenance annotations are metadata, not predictive inputs.
+The original datasets retain their source-order split: 40 blocks, source-specific
+CRC32 offsets, 1% boundary gaps, UNSW-in-training override and four reserved
+unseen capture names. The four new datasets apply the same pattern within each
+`(source_dataset, attack_category, label)` group in stored row order. This avoids
+putting an entire class-sorted attack category into only one partition. Labels
+are used for partition stratification and retained as metadata, never predictors.
+Additional verified whole-source holdouts can be supplied through
+`FYDP_UNSEEN_SOURCES` as semicolon-separated exact `source_dataset` values;
+unmatched selectors are rejected. New-dataset files are not automatically
+treated as independent captures: HIKARI has one source file, ToN exports are
+numbered chunks, and LITNET files each represent an attack category.
+Boundary gap rows are excluded and counted in the split report. Exact overall
+ratios can differ from 70/15/15 because of the original overrides. Blocks follow
+stored row order; chronological/session independence is not established by
+this pattern alone. The augmentation policy remains MIN_N=30, CAP=5000,
+MULT=20; that cap applies only to sparse-family augmentation, not real training.
+Within-category blocks still do not prove event/session independence, especially
+when timestamps or capture provenance are missing. Very small categories can
+remain absent from a partition; inspect the coverage report. Completed outputs
+are not overwritten. Normalization and cleaning are unchanged.
+The abandoned custom profile outputs and helpers have been removed.
 
 #### Restored normalization, validation and cleaning commands
 
@@ -167,7 +187,7 @@ python data/preProcessing/3-validation.py --input-dir "NEW_NORMALIZED_FOLDER" --
 python data/preProcessing/4-cleaning.py --input-dir "NEW_NORMALIZED_DATASET_FOLDER" --raw-dir "MATCHING_RAW_DATASET_FOLDER" --output-dir "NEW_CLEANING_OUTPUT" --streaming --resume
 ```
 
-Use these only when rebuilding a dataset; the general-v1 preparation reuses the
+Use these only when rebuilding a dataset; this workflow reuses the
 existing cleaned Parquets. New normalization refuses to overwrite completed
 outputs. Streaming cleaning requires matching raw records for exact deduplication
 and publishes a final Parquet only after completed source parts are merged.

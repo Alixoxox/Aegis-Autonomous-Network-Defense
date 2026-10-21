@@ -1,178 +1,81 @@
+"""Audit actual block assignments before writing any split Parquet files."""
+
+from collections import Counter
 import sys
 from pathlib import Path
 
-if any(arg.split("=", 1)[0] == "--profile" for arg in sys.argv[1:]):
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from data.preProcessing.utils.general_pool import main
-    main("plan")
-    raise SystemExit
+import numpy as np
+import pandas as pd
 
-from collections import defaultdict
-from pathlib import Path
-import csv
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from data.preProcessing.utils.dataset_pool import (
+    INPUTS, OUTPUT, EXTRA_UNSEEN, batches, totals, source_totals, split_labels,
+)
 
-import pyarrow as pa
-import pyarrow.parquet as pq
-
-DATA_PATH = Path("/mnt/c/Materials/FYDP - Datasets/raw/cleaned.parquet")
-OUTPUT_DIR = Path(__file__).resolve().parent / "reports" / "split_plan"
+OUTPUT_DIR = OUTPUT / "split_plan"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 ASSIGNMENT_PATH = OUTPUT_DIR / "source_split_assignment.csv"
+COVERAGE_PATH = OUTPUT_DIR / "category_split_counts.csv"
 REPORT_PATH = OUTPUT_DIR / "split_plan_summary.txt"
 
-SPLIT_RATIOS = {
-    "train": 0.70,
-    "validation": 0.15,
-    "test": 0.15,
-}
+total_rows, batch_count = totals()
+total, new_sources = source_totals()
+seen = {source: 0 for source in total}
+counts = Counter()
+for i, table in enumerate(batches(columns=["source_dataset", "label", "attack_category"])):
+    meta = table.to_pandas()
+    meta["split"] = split_labels(meta, total, seen, new_sources)
+    # Preserve null labels/categories as explicit report values.
+    meta["label"] = meta["label"].astype("float64").map(
+        lambda label: "unknown" if np.isnan(label) else str(int(label)))
+    meta["attack_category"] = meta["attack_category"].astype("string").fillna("<missing>")
+    counts.update(meta.groupby(["source_dataset", "split", "label", "attack_category"],
+                               observed=True).size().to_dict())
+    if i % 100 == 0 or i + 1 == batch_count:
+        print(f"planning batch {i + 1}/{batch_count}", flush=True)
 
-if not DATA_PATH.exists():
-    raise FileNotFoundError(f"Dataset not found: {DATA_PATH}")
+if sum(counts.values()) != total_rows or seen != total:
+    raise ValueError("Split plan does not account for every input row")
+coverage = pd.DataFrame([(*key, count) for key, count in sorted(counts.items())],
+                       columns=["source_dataset", "split", "label", "attack_category", "rows"])
+coverage.to_csv(COVERAGE_PATH, index=False)
+assignment = coverage.groupby(["source_dataset", "split", "label"], observed=True)["rows"].sum().unstack(fill_value=0)
+assignment = assignment.reindex(columns=["0", "1", "unknown"], fill_value=0)
+assignment.columns = ["label_0_rows", "label_1_rows", "unknown_label_rows"]
+assignment["labelled_rows"] = assignment["label_0_rows"] + assignment["label_1_rows"]
+assignment["total_rows"] = assignment["labelled_rows"] + assignment["unknown_label_rows"]
+assignment.to_csv(ASSIGNMENT_PATH)
+summary = coverage.groupby(["split", "label"], observed=True)["rows"].sum().unstack(fill_value=0)
+summary["total"] = summary.sum(axis=1)
+# Categories unique to a source can disappear from evaluation in an ordered
+# export. Report this explicitly; random row stratification would change policy.
+category_counts = coverage.groupby(["attack_category", "split"], observed=True)["rows"].sum().unstack(fill_value=0)
+missing = []
+for category, row in category_counts.iterrows():
+    if category == "<missing>":
+        continue
+    absent = [name for name in ("train", "validation", "test") if row.get(name, 0) == 0]
+    if absent:
+        missing.append(f"{category}: no rows in {', '.join(absent)}")
 
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-parquet = pq.ParquetFile(DATA_PATH)
+with REPORT_PATH.open("w", encoding="utf-8") as report:
+    report.write(f"Inputs: {INPUTS}\nRows: {total_rows:,}\nSources: {coverage['source_dataset'].nunique()}\n")
+    report.write("Legacy inputs: 40 ordered blocks/source. New inputs: 40 ordered blocks per (source, attack_category, label).\n")
+    report.write("Both retain source CRC32 offsets, 70/15/15 pattern and 1% boundary gaps; no row shuffle.\n")
+    report.write("UNSW and its CIC re-extraction stay in train; legacy unseen capture overrides apply.\n")
+    report.write(f"Extra exact unseen sources: {EXTRA_UNSEEN}\n\n{summary.to_string()}\n\n")
+    report.write("Missing category coverage (including deliberate unseen-only categories):\n")
+    report.write("\n".join(missing) if missing else "None")
+    report.write("\n\nSource is an export identifier, not proof of independent capture.\n")
+    report.write("DAPT interfaces may share captures; ToN numbered exports may share sessions.\n")
+    report.write("HIKARI has one export; LITNET inputs are attack-only with distinct categories per file.\n")
+    report.write("New whole-source unseen overrides require provenance review; no dataset is automatically held out.\n")
+    report.write("Coverage counts do not establish event/session independence or chronological ordering.\n")
+    report.write("Gap rows are counted but not written by stage 6; unknown rows go to unknown.parquet.\n")
 
-# Count labels per source one row group at a time.
-source_counts = defaultdict(lambda: {"label_0": 0, "label_1": 0, "unknown": 0})
-
-for i in range(parquet.num_row_groups):
-    table = parquet.read_row_group(
-        i, columns=["source_dataset", "label"]
-    )
-
-    grouped = table.group_by(
-        ["source_dataset", "label"]
-    ).aggregate([("source_dataset", "count")])
-
-    for item in grouped.to_pylist():
-        source = item["source_dataset"]
-        label = item["label"]
-        count = int(item["source_dataset_count"])
-
-        if source is None:
-            raise ValueError("Found rows with missing source_dataset.")
-
-        if label is None:
-            source_counts[source]["unknown"] += count
-        elif label == 0:
-            source_counts[source]["label_0"] += count
-        elif label == 1:
-            source_counts[source]["label_1"] += count
-        else:
-            raise ValueError(f"Unexpected label {label!r} in {source!r}")
-
-# Keep original UNSW-NB15 and its CIC re-extraction in the same split.
-def group_key(source):
-    normalized = source.lower()
-    if "unsw-nb15" in normalized or "usnw-nb15" in normalized:
-        return "RELATED_UNSW_NB15"
-    return source
-
-groups = defaultdict(list)
-
-for source, counts in source_counts.items():
-    groups[group_key(source)].append(source)
-
-group_sizes = {}
-for key, sources in groups.items():
-    group_sizes[key] = sum(
-        source_counts[s]["label_0"] + source_counts[s]["label_1"]
-        for s in sources
-    )
-
-total_labelled = sum(group_sizes.values())
-if total_labelled == 0:
-    raise ValueError("No labelled rows found.")
-
-targets = {
-    split: total_labelled * ratio
-    for split, ratio in SPLIT_RATIOS.items()
-}
-assigned = {split: 0 for split in SPLIT_RATIOS}
-group_assignment = {}
-
-# Greedy, size-balanced assignment. Each source group stays intact.
-ordered_groups = sorted(
-    group_sizes,
-    key=lambda key: group_sizes[key],
-    reverse=True,
-)
-
-for key in ordered_groups:
-    split = min(
-        SPLIT_RATIOS,
-        key=lambda name: assigned[name] / targets[name],
-    )
-    group_assignment[key] = split
-    assigned[split] += group_sizes[key]
-
-# One CSV row per original source.
-with ASSIGNMENT_PATH.open("w", newline="", encoding="utf-8") as f:
-    writer = csv.DictWriter(
-        f,
-        fieldnames=[
-            "source_dataset",
-            "group_key",
-            "split",
-            "label_0_rows",
-            "label_1_rows",
-            "unknown_label_rows",
-            "labelled_rows",
-            "total_rows",
-        ],
-    )
-    writer.writeheader()
-
-    for source in sorted(source_counts):
-        c = source_counts[source]
-        labelled = c["label_0"] + c["label_1"]
-        writer.writerow({
-            "source_dataset": source,
-            "group_key": group_key(source),
-            "split": group_assignment[group_key(source)],
-            "label_0_rows": c["label_0"],
-            "label_1_rows": c["label_1"],
-            "unknown_label_rows": c["unknown"],
-            "labelled_rows": labelled,
-            "total_rows": labelled + c["unknown"],
-        })
-
-# Write a small human-readable summary.
-with REPORT_PATH.open("w", encoding="utf-8") as f:
-    f.write(f"Input dataset: {DATA_PATH}\n")
-    f.write(f"Total rows: {parquet.metadata.num_rows:,}\n")
-    f.write(f"Row groups: {parquet.num_row_groups}\n")
-    f.write(f"Unique sources: {len(source_counts)}\n")
-    f.write(f"Source groups assigned: {len(groups)}\n")
-    f.write(f"Labelled rows: {total_labelled:,}\n")
-    f.write(
-        "Unknown-label rows: "
-        f"{sum(c['unknown'] for c in source_counts.values()):,}\n\n"
-    )
-    f.write("Requested ratios apply to labelled rows.\n")
-    for split in SPLIT_RATIOS:
-        actual_pct = assigned[split] / total_labelled * 100
-        f.write(
-            f"{split}: {assigned[split]:,} labelled rows "
-            f"({actual_pct:.2f}%; target {SPLIT_RATIOS[split] * 100:.0f}%)\n"
-        )
-
-    f.write(
-        "\nNOTE: This is a source-level plan only. No Parquet split files "
-        "or augmented data have been created.\n"
-    )
-
-print("Split plan created successfully.")
-print(f"Assignment CSV: {ASSIGNMENT_PATH}")
-print(f"Summary report: {REPORT_PATH}")
-print("\nLabelled-row split estimates:")
-for split in SPLIT_RATIOS:
-    actual_pct = assigned[split] / total_labelled * 100
-    print(
-        f"  {split}: {assigned[split]:,} "
-        f"({actual_pct:.2f}%; target {SPLIT_RATIOS[split] * 100:.0f}%)"
-    )
-
-print(
-    "\nUnknown-label rows preserved in the assignment report for planning; "
-    "they have NOT been written to a separate Parquet file yet."
-)
+print(summary.to_string())
+print(f"\nActual source assignments: {ASSIGNMENT_PATH}")
+print(f"Category coverage: {COVERAGE_PATH}")
+print(f"Summary: {REPORT_PATH}")
+for warning in missing:
+    print(f"COVERAGE: {warning}")
