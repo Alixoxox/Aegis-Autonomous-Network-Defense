@@ -1,3 +1,5 @@
+import re
+
 # CANONICAL SCHEMA
 CANONICAL_COLUMNS = [
     "timestamp", "src_ip", "src_port", "dst_ip", "dst_port", "protocol", "duration",
@@ -78,3 +80,90 @@ useful_columns = {
     "src_ip", "src_port", "dst_ip", "dst_port", "protocol", 
     "duration", "fwd_packets", "bwd_packets", "fwd_bytes", "bwd_bytes"
 }
+
+# Stage 2 selects these only for the explicitly named new dataset files.
+# Keep ALIASES above unchanged for the established datasets and later stages.
+NEW_DATASET_ALIASES = {
+    "bot-iot": {
+        "timestamp": ["stime"],
+        "src_ip": ["saddr"],
+        "dst_ip": ["daddr"],
+        "flow_packets_per_sec": ["rate"],
+        "label": ["attack"],
+        "attack_category": ["category"],
+        "attack_technique": ["subcategory"],
+    },
+    "ton-iot": {
+        "src_ip": ["src_ip"],
+        "src_port": ["src_port"],
+        "dst_ip": ["dst_ip"],
+        "dst_port": ["dst_port"],
+        "fwd_packets": ["src_pkts"],
+        "bwd_packets": ["dst_pkts"],
+        "fwd_bytes": ["src_bytes"],
+        "bwd_bytes": ["dst_bytes"],
+        "attack_category": ["type"],
+    },
+    "dapt2020": {
+        "label": ["Activity"],
+        "attack_category": ["Stage"],
+        "attack_technique": ["Activity"],
+    },
+    "hikari2021": {
+        "src_ip": ["originh"],
+        "src_port": ["originp"],
+        "dst_ip": ["responh"],
+        "dst_port": ["responp"],
+        "duration": ["flow_duration"],
+        "fwd_packets": ["fwd_pkts_tot"],
+        "bwd_packets": ["bwd_pkts_tot"],
+        "flow_packets_per_sec": ["flow_pkts_per_sec"],
+        "flow_iat_mean": ["flow_iat.avg"],
+        "flow_iat_std": ["flow_iat.std"],
+        "flow_iat_max": ["flow_iat.max"],
+        "flow_iat_min": ["flow_iat.min"],
+        "syn_flag": ["flow_SYN_flag_count"],
+        "ack_flag": ["flow_ACK_flag_count"],
+        "rst_flag": ["flow_RST_flag_count"],
+        "fin_flag": ["flow_FIN_flag_count"],
+        "attack_category": ["traffic_category"],
+        # Payload sizes and directional PSH counts are different measurements.
+        "fwd_bytes": [], "bwd_bytes": [], "flow_bytes_per_sec": [],
+        "fwd_packet_len_mean": [], "bwd_packet_len_mean": [],
+        "packet_len_min": [], "packet_len_max": [],
+        "packet_len_mean": [], "packet_len_std": [], "psh_flag": [],
+    },
+}
+
+BOT_IOT_FEATURE_FILE = "UNSW_2018_IoT_Botnet_Dataset_Feature_Names.csv"
+
+# Zero-based positions in the downloaded headerless LITNET 85-field export:
+# ID, six start-time fields, six end-time fields, td, sa, da, sp, dp, pr, ...
+# ipkt/ibyt describe this flow; opkt/obyt are not proven reverse-flow counts.
+# The symbolic TCP flags report presence, not canonical packet flag counts.
+# Reference: https://medium.com/@iduser/flow-based-attacks-characteristics-9cb101e07368
+LITNET_COLUMN_POSITIONS = {
+    "duration": 13, "src_ip": 14, "dst_ip": 15,
+    "src_port": 16, "dst_port": 17, "protocol": 18,
+    "fwd_packets": 27, "fwd_bytes": 28,
+    "attack_category": 83, "label": 84,
+}
+
+
+def new_dataset_type(path):
+    """Select extensions by dataset folder and file name, not generic columns."""
+    folders = {part.lower() for part in path.parts[:-1]}
+    name = path.name.lower()
+    if "bot-iot" in folders and re.fullmatch(r"unsw_2018_iot_botnet_dataset_\d+\.csv", name):
+        return "bot-iot"
+    if "ton_iot" in folders and re.fullmatch(r"network_dataset_\d+\.csv", name):
+        return "ton-iot"
+    if "dapt2020" in folders and re.fullmatch(r"enp0s3-.*\.pcap_flow\.csv", name):
+        return "dapt2020"
+    if "hikari2021.csv" in folders and name == "allflowmeter_hikari2021.csv":
+        return "hikari2021"
+    if "litnet-2020" in folders and name.endswith("_flows.csv"):
+        return "litnet-2020"
+    if "cicddos2019" in folders and name.endswith(".csv"):
+        return "cicddos2019"
+    return None

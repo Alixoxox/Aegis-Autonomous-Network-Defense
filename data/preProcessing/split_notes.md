@@ -1,5 +1,26 @@
 # Train / Validation / Test Split Notes
 
+## Current combined workflow
+
+The active workflow adapts commit `b091f3b0423efe8712299219b2555dfb1bf581e5`
+to the base master plus DAPT2020, HIKARI-2021, ToN-IoT and LITNET-2020.
+It reads the five cleaned inputs in batches without a real-row cap. Current
+outputs and reports are under `outputs/general/`; see [the data workflow](../README.md)
+for commands. Scapy, BoT-IoT and CIC-DDoS2019 are excluded.
+
+The original inputs keep the established source-order block pattern, gap handling
+and capture overrides. The four new datasets use that same pattern within each
+source/category/label group to handle class-sorted exports. This uses stored row
+order and does not prove event/session independence. Missing family coverage is
+reported explicitly. Labels retain the
+new dataset namespaces, augmentation uses real training parents only, and the
+feature preprocessor is fitted on the full real training partition.
+
+## Historical base-only results
+
+The counts and paths below describe the earlier run, before the four new
+datasets were added and original UNSW was excluded. They are not current stats.
+
 Script: `6-split-write.py`. Input: `cleaned.parquet` (25,806,855 rows). Output (not in Git, shared on Drive): `train`, `validation`, `test`, `unseen_test`, `unknown` parquet files.
 
 ## Method
@@ -52,10 +73,10 @@ Total equals the original row count.
 - Only 22 numeric flow-statistic features are interpolated. IP, port, protocol, timestamp and labels are copied from one parent row, so this is flow-statistics augmentation, not full synthetic flows.
 - Families augmented: web_attack, analysis, backdoor, shellcode, worms, mitre_defense_evasion, mitre_multi, mitre_execution, mitre_lateral_movement, mitre_initial_access.
 - `mitre_command_and_control` (8 train rows) was skipped as too small.
-- Output: `train_synthetic.parquet` (21,933 rows, `is_synthetic = True`), kept separate from `train.parquet`. Before/after counts: `reports/split_plan/augmentation_report.csv`.
+- Output: `train_augmented.parquet` (formerly named `train_synthetic.parquet`; this historical run had 21,933 rows, `is_synthetic = True`), kept separate from `train.parquet`. Before/after counts: `reports/split_plan/augmentation_report.csv`.
 
 ### Additional limitations
 - `mitre_collection` (118 rows, validation) and `mitre_exfiltration` (20 rows, test) have no train rows, so they cannot be learned and are effectively unseen tactics.
-- Heavily multiplied families (`worms`, `mitre_execution`, `mitre_initial_access`, `mitre_lateral_movement`) may overfit. Run one baseline with and without `train_synthetic` and filter on `is_synthetic`.
+- Heavily multiplied families (`worms`, `mitre_execution`, `mitre_initial_access`, `mitre_lateral_movement`) may overfit. Run one baseline with and without `train_augmented` and filter on `is_synthetic`.
 - Scores on very small families in validation/test are not reliable.
 - UNSW families appear in train only.

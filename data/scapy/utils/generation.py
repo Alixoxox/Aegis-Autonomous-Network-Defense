@@ -4,12 +4,15 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
+from functools import partial
 from ipaddress import IPv4Address, IPv4Network
+import json
 from time import perf_counter
 from urllib.parse import urlencode
+from xmlrpc.client import Fault, dumps as xmlrpc_dumps
 
 import numpy as np
-from scapy.all import DNS, DNSQR, DNSRR, Ether, IP, Raw, TCP, UDP
+from scapy.all import ARP, ICMP, DNS, DNSQR, DNSRR, Ether, IP, Raw, TCP, UDP, fragment
 
 HOSTS_PER_SUBNET = 200
 PRIVATE_NETWORKS = tuple(IPv4Network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
@@ -50,11 +53,66 @@ SCENARIO_PAIRS = {
     "exfiltration": "benign_backup",
     "multi_stage": "benign_admin",
 }
+# Append only: scenario indices are part of the reproducible capture seed.
+_TARGETED_PAIRS = {
+    "mining": "benign_mining",
+    "arp_interception": "benign_arp_failover",
+    "lateral_access": "benign_lateral_admin",
+    "ransomware_proxy": "benign_file_maintenance",
+    "worm_proxy": "benign_software_rollout",
+    "smtp_abuse": "benign_smtp",
+    "xmlrpc_abuse": "benign_xmlrpc",
+    "icmp_flood": "benign_icmp",
+    "land_pattern": "benign_loopback_diagnostic",
+    "fragment_overlap": "benign_fragmentation",
+    "https_auth": "benign_https_auth",
+    "https_xmlrpc": "benign_https_xmlrpc",
+    "fragmented_udp": "benign_fragmented_udp",
+    "reaper_scan": "benign_reaper_monitoring",
+    "windows_service_scan": "benign_windows_discovery",
+    "smtp_connections": "benign_mail_connections",
+}
+SCENARIO_PAIRS.update(_TARGETED_PAIRS)
 for attack, benign in SCENARIO_PAIRS.items():
     SCENARIOS[attack] = (1, f"synthetic:{attack}")
     SCENARIOS[benign] = (0, "benign")
 SCENARIO_FAMILIES = {name: attack for attack, benign in SCENARIO_PAIRS.items()
                      for name in (attack, benign)}
+TARGETED_SCENARIOS = tuple(name for pair in _TARGETED_PAIRS.items() for name in pair)
+
+_TECHNIQUES = {
+    "mining": "dummy_stratum_json_rpc_no_computation",
+    "arp_interception": "conflicting_arp_binding_and_observed_frame_relay",
+    "lateral_access": "discovery_authentication_access_with_host_handoff_proxy",
+    "ransomware_proxy": "webdav_file_rewrite_and_rename_network_proxy_no_encryption",
+    "worm_proxy": "causal_multihost_propagation_proxy_no_exploitation",
+    "smtp_abuse": "smtp_recipient_repetition_protocol_fixture",
+    "xmlrpc_abuse": "xmlrpc_repeated_authentication_protocol_fixture",
+    "icmp_flood": "icmp_echo_request_volume_pattern",
+    "land_pattern": "same_source_destination_tcp_syn_diagnostic",
+    "fragment_overlap": "overlapping_ipv4_fragments_diagnostic",
+    "https_auth": "actual_tls12_encrypted_http_authentication_fixture",
+    "https_xmlrpc": "actual_tls12_encrypted_xmlrpc_authentication_fixture",
+    "fragmented_udp": "experimental_valid_udp_fragment_volume_pattern",
+    "reaper_scan": "experimental_tcp_port81_probe_pattern_no_compromise",
+    "windows_service_scan": "experimental_tcp_ports445_139_discovery_pattern",
+    "smtp_connections": "experimental_tcp_port25_connection_pattern_no_spam_claim",
+}
+SCENARIO_INFO = {}
+for name, (label, _) in SCENARIOS.items():
+    family = SCENARIO_FAMILIES.get(name, name)
+    proxy = family in {"arp_interception", "lateral_access", "ransomware_proxy", "worm_proxy"}
+    ambiguous = family in {"beaconing", "exfiltration", "multi_stage", "mining", "smtp_abuse"}
+    SCENARIO_INFO[name] = {
+        "attack_family": f"scapy_{family}" if label else "benign",
+        "attack_technique": _TECHNIQUES.get(family, f"offline_{family}_fixture"),
+        "coverage_level": "network_proxy" if proxy else (
+            "protocol_simulation" if family in {"mining", "smtp_abuse", "xmlrpc_abuse", "https_auth", "https_xmlrpc", "http_abuse",
+                                                "credential_attempts", "web_attempts", "protocol_fuzzing"}
+            else "flow_pattern"),
+        "requires_context": proxy or ambiguous,
+        "training_eligible": not (proxy or ambiguous or family in {"land_pattern", "fragment_overlap"}),
+    }
 
 
 @dataclass
@@ -527,6 +585,413 @@ def extended_conversation(flow, start, family, attack, variant, stage=None, *, r
     return behavior, tcp_session(flow, start, exchanges)
 
 
+def finalize_packets(packets, hosts, noise, config, *, preserve_ids=False):
+    """Apply capture loss without corrupting fragment IDs or assuming TCP/IP."""
+    if len(packets) > config.packet_limit:
+        raise ValueError(f"Capture has {len(packets)} packets; lower config.flows_per_capture or raise config.packet_limit.")
+    packets.sort(key=lambda packet: packet.time)
+    kept = []
+    fragment_ids = {}
+    for packet in packets:
+        if IP in packet:
+            ip = packet[IP]
+            host = hosts[ip.src]
+            fragmented = bool(ip.frag or int(ip.flags) & 1)
+            if fragmented:
+                key = (ip.src, ip.dst, ip.proto, ip.id)
+                if key not in fragment_ids:
+                    fragment_ids[key] = host.ipid
+                    host.ipid = (host.ipid + 1) & 0xFFFF
+                ip.id = fragment_ids[key]
+            elif not preserve_ids:
+                ip.id = host.ipid
+                host.ipid = (host.ipid + 1) & 0xFFFF
+        # Materialize once: validate the same wire bytes that extraction reads.
+        # Keeping the parsed packet avoids serializing all layers a second time.
+        observed_time = packet.time
+        packet = packet.__class__(bytes(packet), stop_dissection_after=(TCP, UDP, ICMP, ARP))
+        packet.time = observed_time
+        if IP in packet and int(packet[IP].len) > config.mtu:
+            raise ValueError("A generated IPv4 packet exceeds config.mtu.")
+        # Keep complete fragment groups and ARP/ICMP diagnostic evidence. Loss of
+        # ordinary data packets still represents loss at the capture interface.
+        eligible = IP in packet and not (packet[IP].frag or int(packet[IP].flags) & 1) and (
+            UDP in packet or (TCP in packet and not (int(packet[TCP].flags) & (1 | 2 | 4))))
+        if not eligible or noise.random() >= config.impairments["capture_loss_rate"]:
+            kept.append(packet)
+    if not kept:
+        raise ValueError("Capture loss removed every packet; reduce capture_loss_rate.")
+    return kept, len(packets) - len(kept)
+
+
+def json_line(value):
+    return json.dumps(value, separators=(",", ":")).encode() + b"\n"
+
+
+def mining_exchanges(rng):
+    """XMRig-style Stratum JSON-RPC shapes; blobs/hashes are inert dummy bytes.
+
+    Field/state reference: github.com/xmrig/xmrig-proxy/blob/master/doc/STRATUM.md
+    This fixture accepts dummy shares without computing or validating any work.
+    """
+    session = f"lab-session-{int(rng.integers(1, 2**31))}"
+
+    def new_job():
+        return {"blob": rng.bytes(76).hex(), "job_id": f"lab-job-{int(rng.integers(1, 2**31))}",
+                "target": "b88d0600"}
+
+    job = new_job()
+    exchanges = [(json_line({"id": 1, "jsonrpc": "2.0", "method": "login", "params":
+                             {"login": "offline-lab-worker", "pass": "dummy", "agent": "lab-fixture/1"}}),
+                  json_line({"id": 1, "jsonrpc": "2.0", "error": None, "result":
+                             {"id": session, "job": job, "status": "OK"}}), float(rng.uniform(2, 8)))]
+    for request_id in range(2, int(rng.integers(4, 7))):
+        request = json_line({"id": request_id, "jsonrpc": "2.0", "method": "submit", "params":
+                             {"id": session, "job_id": job["job_id"], "nonce": rng.bytes(4).hex(),
+                              "result": rng.bytes(32).hex()}})
+        job = new_job()
+        response = json_line({"id": request_id, "jsonrpc": "2.0", "error": None,
+                              "result": {"status": "OK"}}) + json_line({"jsonrpc": "2.0", "method": "job", "params": job})
+        exchanges.append((request, response, float(rng.uniform(2, 8))))
+    return exchanges
+
+
+def smtp_session(flow, start, *, recipients=None):
+    """Native SMTP greeting, command/reply sequence and dot-terminated DATA."""
+    flow.open(start)
+    flow.transfer(1, flow.last + flow.delay(1), b"220 mail.example.test ESMTP lab\r\n")
+    exchanges = [(b"EHLO client.example.test\r\n", b"250-mail.example.test\r\n250 SIZE 1048576\r\n"),
+                 (b"MAIL FROM:<sender@example.test>\r\n", b"250 2.1.0 Sender OK\r\n")]
+    # Broad overlap: recipient count alone does not prove unsolicited mail.
+    recipient_count = int(flow.rng.integers(2, 9)) if recipients is None else recipients
+    for index in range(recipient_count):
+        exchanges.append((f"RCPT TO:<user{index}@example.test>\r\n".encode(), b"250 2.1.5 Recipient OK\r\n"))
+    exchanges += [(b"DATA\r\n", b"354 End data with <CRLF>.<CRLF>\r\n"),
+                  (b"From: sender@example.test\r\nTo: list@example.test\r\nSubject: Offline fixture\r\n"
+                   b"\r\nInert lab message.\r\n.\r\n", b"250 2.0.0 Message queued\r\n"),
+                  (b"QUIT\r\n", b"221 2.0.0 Bye\r\n")]
+    for request, response in exchanges:
+        flow.transfer(0, flow.last + 0.002, request, piggyback=True)
+        flow.transfer(1, flow.last + flow.delay(1), response)
+    return flow.close(flow.last)
+
+
+def auth_exchanges(rng, attack, *, xmlrpc=False):
+    """Overlapping login retry counts and outcomes; all credentials are dummy."""
+    exchanges = []
+    for attempt in range(int(rng.integers(3, 9) if attack else rng.integers(1, 7))):
+        success = rng.random() < (0.08 if attack else 0.65)
+        username = f"lab-user-{int(rng.integers(1, 9))}"
+        password = f"dummy-password-{attempt}-{int(rng.integers(1000))}"
+        if xmlrpc:
+            body = xmlrpc_dumps((username, password), methodname="wp.getUsersBlogs").encode()
+            result = ([{"isAdmin": False, "url": "http://svc.local/", "blogid": "1",
+                        "blogName": "Offline lab", "xmlrpc": "http://svc.local/xmlrpc.php"}],)
+            response = xmlrpc_dumps(result if success else Fault(403, "Incorrect username or password."),
+                                    methodresponse=True).encode()
+            request = http_request("POST", "/xmlrpc.php", body, {"Content-Type": "text/xml"})
+            response = http_response(200, response, content_type="text/xml")
+        else:
+            body = urlencode({"log": username, "pwd": password, "wp-submit": "Log In"}).encode()
+            request = http_request("POST", "/wp-login.php", body, {"Content-Type": "application/x-www-form-urlencoded"})
+            response = http_response(200 if success else 401, b"session issued" if success else b"retry login")
+        exchanges.append((request, response, float(rng.uniform(0.01, 0.3))))
+    return exchanges
+
+
+def generate_litnet_capture(scenario, start, config, rng, noise, hosts, sources, destinations, network, details):
+    """Experimental packet patterns; no exploitation or real service execution."""
+    family = SCENARIO_FAMILIES[scenario]
+    attack = bool(SCENARIOS[scenario][0])
+    # Choose the whole endpoint/schedule plan before label-dependent draws.
+    # Unique directed host pairs preserve separate grouped fragment flows.
+    pairs = rng.choice(len(sources) * len(destinations), config.flows_per_capture, replace=False)
+    sports = rng.choice(np.arange(32768, 61000), config.flows_per_capture, replace=False)
+    starts = float(start) + np.cumsum(rng.uniform(0.01, 0.3, config.flows_per_capture))
+    ports = rng.choice([445, 139], config.flows_per_capture, p=[0.8, 0.2])
+    udp_port = int(rng.choice([8000, 9000]))
+    flow_rngs = [np.random.default_rng(int(value)) for value in rng.integers(0, 2**32, config.flows_per_capture)]
+    packets, annotations = [], []
+    for index, (pair, sport, when, frng) in enumerate(zip(pairs, sports, starts, flow_rngs)):
+        src, dst = sources[int(pair) // len(destinations)], destinations[int(pair) % len(destinations)]
+        src_port, dst_port, protocol = int(sport), 81, "TCP"
+        if family == "fragmented_udp":
+            protocol, src_port, dst_port = "UDP", 0, 0
+            # Several complete, nonoverlapping datagrams per conversation.
+            # Transfer and flood controls intentionally overlap in volume/rate.
+            count = int(frng.integers(8, 25) if attack else frng.integers(4, 19))
+            gap = float(frng.uniform(0.001, 0.025) if attack else frng.uniform(0.003, 0.04))
+            part = []
+            for datagram_index in range(count):
+                body = frng.bytes(int(frng.integers(config.mtu, 2 * config.mtu)))
+                datagram = IP(src=src, dst=dst, id=datagram_index + 1) / UDP(sport=int(sport), dport=udp_port) / Raw(body)
+                # Serialize first so the UDP length/checksum cover the complete payload.
+                datagram = IP(bytes(datagram))
+                for offset, piece in enumerate(fragment(datagram, fragsize=((config.mtu - 20) // 8) * 8)):
+                    packet = Ether(src=hosts[src].mac, dst=hosts[dst].mac) / piece
+                    packet.time = config.base_time + Decimal(f"{when + datagram_index * gap + offset * 0.0001:.6f}")
+                    part.append(packet)
+        else:
+            dst_port = 25 if family == "smtp_connections" else int(ports[index]) if family == "windows_service_scan" else 81
+            flow = TCPFlow(frng, hosts, src, dst, src_port, dst_port, config.network_profiles[network], config)
+            if family == "smtp_connections" and frng.random() < (0.8 if attack else 0.6):
+                # Proper SMTP fixtures with overlapping list sizes. These model
+                # connection/session patterns, not proof of unsolicited mail.
+                recipients = int(frng.choice([1, 2, 4, 6], p=[0.1, 0.2, 0.4, 0.3]
+                                             if attack else [0.4, 0.3, 0.2, 0.1]))
+                smtp_session(flow, float(when), recipients=recipients)
+            else:
+                # Repeated SYNs retain the original sequence in one connection.
+                # Both labels include retries and failed service connections;
+                # their mixtures differ in observable per-flow count/duration.
+                windows = family == "windows_service_scan"
+                counts = [1, 5, 10, 15] if windows else [1, 2, 3, 4]
+                probabilities = ([0.1, 0.55, 0.25, 0.1] if attack else [0.35, 0.45, 0.15, 0.05]) if windows else (
+                    [0.1, 0.6, 0.2, 0.1] if attack else [0.5, 0.3, 0.15, 0.05])
+                count = int(frng.choice(counts, p=probabilities))
+                gap = float(frng.choice([0.0, 0.02, 0.1, 0.2], p=[0.4, 0.3, 0.2, 0.1]
+                                        if attack else [0.2, 0.3, 0.3, 0.2]))
+                initial_seq = flow.nxt[0]
+                flow.timestamps = False
+                for retry in range(count):
+                    flow.emit(0, float(when) + retry * gap, "S", seq=initial_seq, advance=retry == 0,
+                              delivered=False)
+                    if not windows:
+                        # Bare SYNs match the 40-byte IPv4 probes in the local
+                        # port81 reference; port445/139 retains MSS/SACK/scale.
+                        flow.packets[-1][TCP].options = []
+                if frng.random() < 0.55:
+                    flow.emit(1, flow.last + flow.delay(1), "RA", seq=0,
+                              ack=(initial_seq + 1) & MASK, advance=False)
+            part = flow.packets
+        annotations.append({"protocol": protocol, "src_ip": src, "dst_ip": dst,
+                            "src_port": src_port, "dst_port": dst_port,
+                            "label": int(attack), "attack_category": SCENARIOS[scenario][1],
+                            "attack_family": SCENARIO_INFO[scenario]["attack_family"],
+                            "attack_technique": _TECHNIQUES[family], "stage": family,
+                            "start": float(min(packet.time for packet in part)),
+                            "end": float(max(packet.time for packet in part))})
+        packets.extend(part)
+    kept, dropped = finalize_packets(packets, hosts, noise, config)
+    details.update(SCENARIO_INFO[scenario])
+    if family == "fragmented_udp":
+        details.update(wire_udp_destination_port=udp_port,
+                       fragment_port_convention="LITNET grouped fragment rows export ports zero; wire UDP ports are nonzero")
+    details.update(family=family, variant="experimental_packet_pattern", measurement_profile="litnet",
+                   capture_dropped_packets=dropped, flow_annotations=annotations,
+                   stage_counts={family: config.flows_per_capture}, behavior_counts={family: config.flows_per_capture},
+                   outcome_counts={"offline_fixture_constructed": config.flows_per_capture})
+    return kept, details
+
+
+def generate_targeted_capture(scenario, start, config, rng, noise, hosts, sources, destinations, network, details):
+    """Bounded offline protocol fixtures and explicitly labelled network proxies."""
+    family = SCENARIO_FAMILIES[scenario]
+    if family in {"fragmented_udp", "reaper_scan", "windows_service_scan", "smtp_connections"}:
+        return generate_litnet_capture(scenario, start, config, rng, noise, hosts,
+                                      sources, destinations, network, details)
+    attack = bool(SCENARIOS[scenario][0])
+    if family in {"lateral_access", "worm_proxy"} and config.flows_per_capture < 7:
+        raise ValueError("Lateral/propagation proxies require at least seven conversations for two host stages and a benign control.")
+    if family in {"arp_interception", "ransomware_proxy"} and config.flows_per_capture < 2:
+        raise ValueError("ARP/file-service proxies require at least two conversations including a benign control.")
+    packets, annotations, stages = [], [], Counter()
+    rtt = config.network_profiles[network]
+    actor, target = str(rng.choice(sources)), str(rng.choice(destinations))
+    relay = str(rng.choice([ip for ip in sources if ip != actor]))
+    if family == "arp_interception":
+        # ARP neighbors share a broadcast domain. Other scenario destinations
+        # retain the independent server subnet used by the original generator.
+        target = str(rng.choice([ip for ip in sources if ip not in {actor, relay}]))
+    t = float(start)
+    sport_pool = rng.choice(np.arange(32768, 61000), size=config.flows_per_capture, replace=False)
+    # Identical endpoint, port and schedule distributions for each pair.
+    service = int(rng.choice([80, 8000, 8080]))
+    next_target = target
+    token = None
+    for index, sport in enumerate(sport_pool):
+        src, dst = actor, target
+        stage, label = family, int(attack)
+        background = family in {"lateral_access", "worm_proxy", "ransomware_proxy", "arp_interception"} and index == len(sport_pool) - 1
+        if background:
+            src, dst, stage, label = str(rng.choice(sources)), str(rng.choice(destinations)), "background_http", 0
+        elif family in {"lateral_access", "worm_proxy"}:
+            stage = ("discovery", "authentication", "access" if family == "lateral_access" else "artifact_transfer")[index % 3]
+            dst = next_target
+        elif family not in {"arp_interception", "ransomware_proxy", "land_pattern"}:
+            src, dst = str(rng.choice(sources)), str(rng.choice(destinations))
+
+        protocol, src_port, dst_port = "TCP", int(sport), service
+        part = []
+        if background:
+            flow = TCPFlow(rng, hosts, src, dst, src_port, dst_port, rtt, config)
+            tcp_session(flow, t, [(http_request("GET", "/health"), http_response(200, b"healthy"), 0)])
+            part = flow.packets
+            if family == "arp_interception":
+                for packet in part:
+                    sender = hosts[packet[IP].src]
+                    packet[IP].id = sender.ipid
+                    sender.ipid = (sender.ipid + 1) & 0xFFFF
+        elif family == "arp_interception":
+            protocol, src_port, dst_port = "ARP", None, None
+            victim, gateway, intermediary = hosts[actor], hosts[target], hosts[relay]
+            # Both paths announce an alternate binding. The attack additionally
+            # conflicts with the live owner; legitimate failover withdraws it.
+            for owner_ip, recipient in ((gateway, victim), (victim, gateway)):
+                for offset, owner_mac in ((0.0, owner_ip.mac), (0.015, intermediary.mac)):
+                    arp = Ether(src=owner_mac, dst=recipient.mac) / ARP(
+                        op=2, hwsrc=owner_mac, psrc=owner_ip.ip, hwdst=recipient.mac, pdst=recipient.ip)
+                    arp.time = config.base_time + Decimal(f"{t + offset:.6f}")
+                    part.append(arp)
+                if attack:
+                    conflict = part[-2].copy()
+                    conflict.time = config.base_time + Decimal(f"{t + 0.03:.6f}")
+                    part.append(conflict)
+            src, dst = gateway.ip, victim.ip
+            flow = TCPFlow(rng, hosts, victim.ip, gateway.ip, int(sport), service, rtt, config)
+            tcp_session(flow, t + 0.04, [(http_request("GET", "/health"), http_response(200, b"healthy"), 0)])
+            # Capture sees ingress and egress at the forwarding bridge. TCP/IP
+            # bytes are retained; only link addresses and capture time change.
+            for original in flow.packets:
+                sender = hosts[original[IP].src]
+                original[IP].id = sender.ipid
+                sender.ipid = (sender.ipid + 1) & 0xFFFF
+                ingress, egress = original.copy(), original.copy()
+                forward = original[IP].src == victim.ip
+                ingress[Ether].dst = intermediary.mac
+                egress[Ether].src = intermediary.mac
+                if forward:
+                    egress[Ether].dst = gateway.mac
+                egress.time += Decimal("0.000050")
+                if not forward:
+                    ingress[Ether].src = gateway.mac
+                    egress[Ether].dst = victim.mac
+                part.extend((ingress, egress))
+            annotations.append({"protocol": "TCP", "src_ip": victim.ip, "dst_ip": gateway.ip,
+                                "src_port": int(sport), "dst_port": service, "label": int(attack),
+                                "attack_category": SCENARIOS[scenario][1],
+                                "attack_family": SCENARIO_INFO[scenario]["attack_family"],
+                                "attack_technique": _TECHNIQUES[family], "stage": "frame_relay"})
+        elif family == "icmp_flood":
+            protocol, src_port, dst_port = "ICMP", None, None
+            identifier = int(rng.integers(1, 65536))
+            count = int(rng.integers(24, 65) if attack else rng.integers(4, 33))
+            gap = float(rng.uniform(0.0005, 0.025) if attack else rng.uniform(0.002, 0.08))
+            for seq in range(count):
+                body = rng.bytes(int(rng.integers(24, min(config.mtu - 28, 256))))
+                when = t + seq * gap
+                part.append(frame(hosts[src], hosts[dst], ICMP(type=8, id=identifier, seq=seq), when, body, base_time=config.base_time))
+                if rng.random() < 0.85:
+                    part.append(frame(hosts[dst], hosts[src], ICMP(type=0, id=identifier, seq=seq), when + rtt, body, base_time=config.base_time))
+        elif family == "land_pattern":
+            # Diagnostic packet fixture, never transmitted. A same-host control
+            # is inherently overlapping; this pair is excluded from training.
+            src = dst = actor
+            src_port = dst_port = int(sport)
+            flow = TCPFlow(rng, hosts, src, dst, src_port, dst_port, rtt, config)
+            flow.emit(0, t, "S")
+            if not attack:
+                flow.emit(1, t + rtt, "RA", seq=0, advance=False)
+            part = flow.packets
+        elif family == "fragment_overlap":
+            protocol, dst_port = "ipv4_fragment", int(rng.choice(UDP_PORTS))
+            body = rng.bytes(int(rng.integers(config.mtu, config.mtu * 2)))
+            datagram = IP(src=src, dst=dst, id=index + 1) / UDP(sport=src_port, dport=dst_port) / Raw(body)
+            pieces = fragment(datagram, fragsize=max(8, ((config.mtu - 20) // 16) * 8))
+            for offset, piece in enumerate(pieces):
+                packet = Ether(src=hosts[src].mac, dst=hosts[dst].mac) / piece
+                packet.time = config.base_time + Decimal(f"{t + offset * 0.0002:.6f}")
+                part.append(packet)
+                if attack and offset == 0:
+                    overlap = piece.copy()
+                    overlap.frag = 1
+                    overlap.remove_payload()
+                    overlap /= Raw(b"conflicting-fragment-fixture".ljust(32, b"x"))
+                    overlap.len = overlap.chksum = None
+                    packet = Ether(src=hosts[src].mac, dst=hosts[dst].mac) / overlap
+                    packet.time = config.base_time + Decimal(f"{t + 0.0001:.6f}")
+                    part.append(packet)
+            # Transport ports are unavailable on noninitial fragments; export
+            # the complete group as fragment evidence rather than invent UDP flows.
+            src_port = dst_port = None
+        else:
+            dst_port = (int(rng.choice([3333, 4444, 8332])) if family == "mining" else
+                        25 if family == "smtp_abuse" else int(rng.choice([443, 8443]))
+                        if family in {"https_auth", "https_xmlrpc"} else service)
+            flow = TCPFlow(rng, hosts, src, dst, src_port, dst_port, rtt, config)
+            if family == "mining":
+                tcp_session(flow, t, mining_exchanges(rng))
+            elif family == "smtp_abuse":
+                smtp_session(flow, t)
+            elif family in {"xmlrpc_abuse", "https_auth", "https_xmlrpc"}:
+                exchanges = auth_exchanges(rng, attack, xmlrpc=family != "https_auth")
+                if family == "xmlrpc_abuse":
+                    tcp_session(flow, t, exchanges)
+                else:
+                    from .tls import tls_session
+                    details.update(tls_session(flow, t, exchanges))
+            elif family in {"lateral_access", "worm_proxy"}:
+                if stage == "discovery":
+                    tcp_probe(flow, t, "open")
+                    token = None
+                elif stage == "authentication":
+                    token = f"lab-session-{int(rng.integers(1, 2**31))}"
+                    tcp_session(flow, t, [(http_request("POST", "/lab/session", b"user=lab&password=dummy"),
+                                           http_response(200, token.encode()), 0)])
+                else:
+                    if token is None:
+                        raise ValueError("Access proxy has no completed authentication stage.")
+                    body = b"Inert deployment artifact; no executable code.\n" * int(rng.integers(10, 50))
+                    tcp_session(flow, t, [(http_request("PUT", "/lab/share/artifact.txt", body,
+                                                       {"Cookie": f"session={token}"}), http_response(200, b"stored"), 0)])
+                    # A completed transfer enables the next synthetic host to
+                    # initiate discovery, making propagation causally ordered.
+                    actor = dst
+                    choices = [ip for ip in destinations if ip != actor]
+                    next_target = str(rng.choice(choices))
+                    token = None
+            elif family == "ransomware_proxy":
+                path = f"/lab/share/document-{index}.txt"
+                body = (b"Offline document fixture.\n" * int(rng.integers(20, 100)))
+                exchanges = [(http_request("GET", path), http_response(200, body), 0),
+                             (http_request("PUT", path, body, {"Content-Type": "application/octet-stream"}),
+                              http_response(200, b"stored"), 0),
+                             (http_request("MOVE", path, headers={"Destination": f"http://svc.local{path}.processed"}),
+                              http_response(200, b"renamed"), 0)]
+                tcp_session(flow, t, exchanges)
+                stage = "read_write_rename_proxy"
+            part = flow.packets
+
+        annotation = {"protocol": protocol, "src_ip": src, "dst_ip": dst,
+                      "src_port": src_port, "dst_port": dst_port, "label": label,
+                      "attack_category": SCENARIOS[scenario][1] if label else "benign",
+                      "attack_family": SCENARIO_INFO[scenario]["attack_family"] if label else "benign",
+                      "attack_technique": _TECHNIQUES[family] if not background else "ordinary_http_health",
+                      "stage": stage,
+                      "start": float(min(packet.time for packet in part)),
+                      "end": float(max(packet.time for packet in part))}
+        # ARP events share a bidirectional host pair across the capture. One
+        # annotation below labels that pair without overlapping time windows.
+        if protocol != "ARP":
+            annotations.append(annotation)
+        packets.extend(part)
+        stages[stage] += 1
+        t = max(float(packet.time - config.base_time) for packet in part) + skewed(rng, 0.05, high=0.5)
+    if family == "arp_interception":
+        annotations.append({"protocol": "ARP", "src_ip": actor, "dst_ip": target,
+                            "src_port": None, "dst_port": None, "label": int(attack),
+                            "attack_category": SCENARIOS[scenario][1],
+                            "attack_family": SCENARIO_INFO[scenario]["attack_family"],
+                            "attack_technique": _TECHNIQUES[family], "stage": "arp_binding_sequence"})
+    kept, dropped = finalize_packets(packets, hosts, noise, config, preserve_ids=family == "arp_interception")
+    details.update(SCENARIO_INFO[scenario])
+    details.update(family=family, variant="offline_fixture", capture_dropped_packets=dropped,
+                   stage_counts=dict(stages), behavior_counts=dict(stages),
+                   outcome_counts={"offline_fixture_constructed": config.flows_per_capture},
+                   flow_annotations=annotations)
+    return kept, details
+
+
 def generate_capture(scenario, seed, start, config=None):
     """Return timestamped packets and a compact capture summary; never sends traffic."""
     config = config or GenerationConfig()
@@ -554,15 +1019,18 @@ def generate_capture(scenario, seed, start, config=None):
     rng, noise = np.random.default_rng(capture_seed), np.random.default_rng(noise_seed)
     (sources, destinations), subnets = endpoint_pools(address_seed)
     hosts = Hosts(host_seed)
-    flow_seeds = flow_seed.spawn(config.flows_per_capture)
     network = str(rng.choice(list(config.network_profiles)))
-    probabilities = [0.5, 0.3, 0.2] if scenario in ("normal_tcp", "normal_udp") or (family and not attack) else [0.05, 0.35, 0.6]
+    probabilities = [0.5, 0.3, 0.2] if scenario in TARGETED_SCENARIOS or scenario in ("normal_tcp", "normal_udp") or (family and not attack) else [0.05, 0.35, 0.6]
     load = str(rng.choice(list(config.load_profiles), p=probabilities))
     lo, hi = config.load_profiles[load]
     mean_gap = float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
     details = {"network_profile": network, "load_profile": load,
                "client_subnet": subnets[0], "server_subnet": subnets[1]}
+    if scenario in TARGETED_SCENARIOS:
+        return generate_targeted_capture(scenario, start, config, rng, noise, hosts,
+                                         sources, destinations, network, details)
 
+    flow_seeds = flow_seed.spawn(config.flows_per_capture)
     scan_ports = rng.choice(SCAN_PORTS, size=config.flows_per_capture, replace=False)
     if scenario == "port_scan":
         order = str(rng.choice(["sequential", "shuffled"]))
@@ -668,60 +1136,51 @@ def generate_capture(scenario, seed, start, config=None):
         else:
             t = (flow.last if family == "multi_stage" else t) + float(rng.exponential(mean_gap))
 
-    if len(packets) > config.packet_limit:
-        raise ValueError(f"Capture has {len(packets)} packets; lower config.flows_per_capture or raise config.packet_limit.")
-    packets.sort(key=lambda packet: packet.time)
-    kept = []
-    for packet in packets:
-        host = hosts[packet[IP].src]
-        packet[IP].id = host.ipid
-        host.ipid = (host.ipid + 1) & 0xFFFF
-        if len(bytes(packet[IP])) > config.mtu:
-            raise ValueError("A generated IPv4 packet exceeds config.mtu.")
-        eligible = UDP in packet or not (int(packet[TCP].flags) & (1 | 2 | 4))
-        if not eligible or noise.random() >= config.impairments["capture_loss_rate"]:
-            kept.append(packet)
-    if not kept:
-        raise ValueError("Capture loss removed every packet; reduce capture_loss_rate.")
-    details.update(mean_start_gap_seconds=mean_gap, capture_dropped_packets=len(packets)-len(kept),
+    kept, dropped = finalize_packets(packets, hosts, noise, config)
+    details.update(SCENARIO_INFO[scenario])
+    details.update(mean_start_gap_seconds=mean_gap, capture_dropped_packets=dropped,
                    behavior_counts=dict(behaviors), outcome_counts=dict(outcomes))
     if stage_counts:
         details["stage_counts"] = dict(stage_counts)
     return kept, details
 
 
-def generate_captures(*, seed=42, captures_per_scenario=3, config=None, scenarios=None, progress=False):
-    """Yield one capture's packets and label metadata at a time, without writing files."""
+def generate_captures(*, seed=42, captures_per_scenario=3, config=None, scenarios=None,
+                      progress=False, deferred=False):
+    """Yield captures without saving packets; deferred jobs build inside export workers."""
     config = config or GenerationConfig()
     if captures_per_scenario < 1:
         raise ValueError("Use at least one capture per scenario.")
     selected = list(SCENARIOS) if scenarios is None else list(scenarios)
     if not selected or len(selected) != len(set(selected)) or any(name not in SCENARIOS for name in selected):
         raise ValueError("Choose a nonempty list of unique scenario names from SCENARIOS.")
-    jobs = []
-    for scenario in selected:
-        scenario_index = list(SCENARIOS).index(scenario)
-        for run in range(captures_per_scenario):
-            capture_seed = int(np.random.SeedSequence([seed, scenario_index, run]).generate_state(1)[0])
-            jobs.append((scenario, run, capture_seed))
+    scenario_indices = {name: index for index, name in enumerate(SCENARIOS)}
+    capture_count = len(selected) * captures_per_scenario
     scheduler = np.random.default_rng(seed)
     started = perf_counter()
     if progress:
-        print(f"Generating {len(jobs):,} captures ({len(selected)} scenarios); dataset files are saved at the end.", flush=True)
-    for completed, position in enumerate(scheduler.permutation(len(jobs)), 1):
-        scenario, run, capture_seed = jobs[int(position)]
+        print(f"Generating {capture_count:,} captures ({len(selected)} scenarios); streaming export publishes completed files at the end.", flush=True)
+    for completed, position in enumerate(scheduler.permutation(capture_count), 1):
+        scenario_position, run = divmod(int(position), captures_per_scenario)
+        scenario = selected[scenario_position]
+        capture_seed = int(np.random.SeedSequence([seed, scenario_indices[scenario], run]).generate_state(1)[0])
         label, category = SCENARIOS[scenario]
         capture_id = f"{scenario}-seed{seed}-run{run + 1:02d}"
-        packets, details = generate_capture(scenario, capture_seed, float(scheduler.uniform(0, 86400)), config=config)
-        yield packets, {
-            "capture_id": capture_id, "scenario": scenario, "seed": capture_seed, "packet_count": len(packets),
+        build = partial(generate_capture, scenario, capture_seed, float(scheduler.uniform(0, 86400)), config=config)
+        metadata = {
+            "capture_id": capture_id, "scenario": scenario, "seed": capture_seed,
             "label": label, "attack_category": category,
             "source_dataset": f"scapy/{scenario}/{capture_id}",
-            "start_utc": datetime.fromtimestamp(float(packets[0].time), timezone.utc).isoformat(),
-            "end_utc": datetime.fromtimestamp(float(packets[-1].time), timezone.utc).isoformat(),
-            **details,
         }
-        # This runs after the caller has extracted the yielded capture's flows.
-        if progress and (completed == 1 or completed % 25 == 0 or completed == len(jobs)):
-            print(f"\rProcessed {completed:,}/{len(jobs):,} captures | {(perf_counter() - started) / 60:.1f} min",
-                  end="\n" if completed == len(jobs) else "", flush=True)
+        if deferred:
+            yield build, metadata
+        else:
+            packets, details = build()
+            yield packets, dict(metadata, packet_count=len(packets),
+                                start_utc=datetime.fromtimestamp(float(packets[0].time), timezone.utc).isoformat(),
+                                end_utc=datetime.fromtimestamp(float(packets[-1].time), timezone.utc).isoformat(),
+                                **details)
+        if progress and (completed == 1 or completed % 25 == 0 or completed == capture_count):
+            action = "Queued" if deferred else "Processed"
+            print(f"\r{action} {completed:,}/{capture_count:,} captures | {(perf_counter() - started) / 60:.1f} min",
+                  end="\n" if completed == capture_count else "", flush=True)

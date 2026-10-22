@@ -1,14 +1,22 @@
 
-"""Stage 3: load normalized data into RAM and write CSV validation reports."""
+"""Stage 3: validate normalized CSVs, optionally in bounded batches."""
+import argparse
+import csv
 import sys
-from collections import defaultdict
+from pathlib import Path
+from collections import Counter, defaultdict
 from datetime import datetime
 from functools import lru_cache
 import ipaddress
 import math
+import re
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+from pyarrow import csv as arrow_csv
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from config import NORMALIZED_DIR, VALIDATION_OUTPUT_DIR
 from data.preProcessing.utils.data_loader import load_dataframe
@@ -147,20 +155,121 @@ def validate_dataframe(data, *, date_order="day-first"):
     }
 
 
+def validate_streaming(root, *, batch_size=65536, date_order=DATE_ORDER):
+    """Reuse the same checks per batch and aggregate complete-file reports."""
+    paths = [root] if root.is_file() else sorted(root.rglob("*.csv"))
+    if not paths:
+        raise FileNotFoundError(f"No CSV files found in {root}")
+    summaries, column_rows, value_counts = [], [], Counter()
+    problems = ("invalid_numeric", "non_finite", "negative", "non_integer", "out_of_range",
+                "invalid_ip", "invalid_timestamp")
+    for file in paths:
+        name = file.name if root.is_file() else str(file.relative_to(root))
+        stats, findings, messages, rows, header_ok = {}, Counter(), set(), 0, False
+        load_error = ""
+        try:
+            with file.open(encoding="utf-8-sig", newline="") as stream:
+                header = next(csv.reader(stream), [])
+            header_ok = header == CANONICAL_COLUMNS
+            if not header or len(set(header)) != len(header):
+                raise ValueError("Missing or duplicate CSV column names")
+            reader = arrow_csv.open_csv(str(file),
+                read_options=arrow_csv.ReadOptions(block_size=4 * 1024 * 1024, use_threads=False),
+                convert_options=arrow_csv.ConvertOptions(
+                    column_types={column: pa.string() for column in header}, strings_can_be_null=False))
+            with reader:
+                for record in reader:
+                    for offset in range(0, len(record), batch_size):
+                        frame = record.slice(offset, batch_size).to_pandas(types_mapper=pd.ArrowDtype)
+                        frame = frame.reindex(columns=CANONICAL_COLUMNS, fill_value="")
+                        frame.attrs["files"] = [dict(file=name, start=0, stop=len(frame),
+                                                    header_ok=header_ok, error="")]
+                        reports = validate_dataframe(frame, date_order=date_order)
+                        rows += len(frame)
+                        for item in reports["columns"].to_dict("records"):
+                            column = item["column"]
+                            if column not in stats:
+                                stats[column] = item
+                            else:
+                                current = stats[column]
+                                for key in ("rows", "missing", *problems):
+                                    current[key] += item[key]
+                                for key, reduce in (("min", min), ("max", max)):
+                                    values = [value for value in (current[key], item[key]) if pd.notna(value)]
+                                    current[key] = reduce(values) if values else None
+                        for item in reports["values"].to_dict("records"):
+                            value_counts[(name, item["column"], item["value"])] += item["count"]
+                        for message in reports["summary"].iloc[0]["findings"].split("; "):
+                            if not message:
+                                continue
+                            numbers = re.findall(r"\b\d+\b", message)
+                            if len(numbers) == 1:
+                                findings[re.sub(r"\b\d+\b", "{}", message)] += int(numbers[0])
+                            else:
+                                messages.add(message)
+        except (OSError, ValueError, pa.ArrowException, csv.Error) as error:
+            load_error = f"File could not be fully loaded: {error}"
+        messages.update(template.format(count) for template, count in findings.items())
+        if load_error:
+            messages.add(load_error)
+        if not header_ok:
+            messages.add("Header differs from the canonical 32 columns")
+        if not rows:
+            messages.add("No data rows")
+        invalid = any(item[key] for item in stats.values() for key in problems if key != "non_finite")
+        invalid |= any(item["missing"] == rows and rows > 0 for column, item in stats.items()
+                       if column in {"label", "source_dataset"})
+        invalid |= any("Repeated header rows" in text or "minimum exceeds maximum" in text for text in messages)
+        invalid |= bool(load_error) or not header_ok or not rows
+        summaries.append(dict(file=name, rows=rows, header_ok=header_ok,
+            status="error" if invalid else "warning" if messages else "ok",
+            empty_columns="; ".join(column for column, item in stats.items() if rows and item["missing"] == rows),
+            findings="; ".join(sorted(messages))))
+        column_rows.extend(stats.values())
+        print(f"Validated {name}: {rows:,} rows", flush=True)
+    # Detect provenance collisions across files, rather than across batches of one file.
+    sources = defaultdict(set)
+    for (file, column, value), count in value_counts.items():
+        if column == "source_dataset":
+            sources[value].add(file)
+    for row in summaries:
+        duplicates = sorted(value for value, files in sources.items() if row["file"] in files and len(files) > 1)
+        if duplicates:
+            row["findings"] += "; source_dataset also occurs in another file: " + ", ".join(duplicates)
+            if row["status"] == "ok":
+                row["status"] = "warning"
+    return {"summary": pd.DataFrame(summaries), "columns": pd.DataFrame(column_rows),
+            "values": pd.DataFrame([dict(file=file, column=column, value=value, count=count)
+                for (file, column, value), count in sorted(value_counts.items())],
+                columns=["file", "column", "value", "count"])}
+
+
 def main():
-    root, output = NORMALIZED_DIR, VALIDATION_OUTPUT_DIR
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, default=NORMALIZED_DIR)
+    parser.add_argument("--output-dir", type=Path, default=VALIDATION_OUTPUT_DIR)
+    parser.add_argument("--streaming", action="store_true", help="Validate one bounded CSV batch at a time")
+    parser.add_argument("--batch-size", type=int, default=65536)
+    args = parser.parse_args()
+    if args.batch_size < 1:
+        parser.error("--batch-size must be positive")
+    root, output = args.input_dir.resolve(), args.output_dir.resolve()
     try:
         if output.is_relative_to(root):
             raise ValueError("Report directory must be outside the input directory")
-        print(f"Loading all data from {root} ...", flush=True)
-        data = load_dataframe(root)
-        print(f"Loaded {len(data):,} rows. Validating ...", flush=True)
-        reports = validate_dataframe(data, date_order=DATE_ORDER)
+        if args.streaming:
+            reports = validate_streaming(root, batch_size=args.batch_size)
+        else:
+            print(f"Loading all data from {root} ...", flush=True)
+            data = load_dataframe(root)
+            print(f"Loaded {len(data):,} rows. Validating ...", flush=True)
+            reports = validate_dataframe(data, date_order=DATE_ORDER)
+        total_rows = int(reports["summary"]["rows"].sum())
         output.mkdir(parents=True, exist_ok=True)
         for name, report in reports.items():
             report.to_csv(output / f"validation_{name}.csv", index=False)
         lines = ["# Stage 3 validation", "", f"Input: {root}", "",
-                 f"Loaded rows: {len(data):,}. Files inspected: {len(reports['summary'])}.", "",
+                 f"Loaded rows: {total_rows:,}. Files inspected: {len(reports['summary'])}.", "",
                  "Empty feature columns are listed because source schemas differ. "
                  "Timestamp parsing checks syntax; timezones and measurement units remain unchanged.", "",
                  "| File | Rows | Status | Findings |", "| --- | ---: | --- | --- |"]

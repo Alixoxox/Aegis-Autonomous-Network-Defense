@@ -1,7 +1,10 @@
-"""Stage 4: build a clean master DataFrame and save it as Parquet."""
+"""Stage 4: build a clean master Parquet, in memory or streaming new datasets."""
 
+import argparse
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import pandas as pd
 import pyarrow as pa
@@ -9,7 +12,7 @@ from pyarrow import compute as pc
 from pyarrow import parquet as pq
 
 from config import CLEANING_OUTPUT_DIR, NORMALIZED_DIR, RAW_DIR
-from data.preProcessing.utils.cleaning import TEXT_COLUMNS, load_clean_dataframe
+from data.preProcessing.utils.cleaning import TEXT_COLUMNS, load_clean_dataframe, write_clean_streaming
 from data.preProcessing.utils.schema import CANONICAL_COLUMNS
 
 
@@ -69,22 +72,44 @@ def save_clean_dataframe(data, output_dir):
 
 
 def main():
-    output = CLEANING_OUTPUT_DIR
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", type=Path, default=NORMALIZED_DIR)
+    parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
+    parser.add_argument("--output-dir", type=Path, default=CLEANING_OUTPUT_DIR)
+    parser.add_argument("--streaming", action="store_true",
+                        help="Clean the six new dataset families in bounded batches")
+    parser.add_argument("--base-parquet", type=Path,
+                        help="Reuse an existing clean master, excluding Original UNSW (requires --streaming)")
+    parser.add_argument("--resume", action="store_true",
+                        help="Save and reuse each completed source file (requires --streaming)")
+    args = parser.parse_args()
+    if args.resume and not args.streaming:
+        parser.error("--resume requires --streaming")
+    if args.base_parquet is not None and not args.streaming:
+        parser.error("--base-parquet requires --streaming")
+    root, raw, output = args.input_dir.resolve(), args.raw_dir.resolve(), args.output_dir.resolve()
     try:
-        if any(output.is_relative_to(path) for path in (NORMALIZED_DIR, RAW_DIR)):
+        if any(output.is_relative_to(path) for path in (root, raw)):
             raise ValueError("Output directory must be outside the source directories")
-        data = load_clean_dataframe(NORMALIZED_DIR, RAW_DIR)
-        print(f"Combined: {len(data):,} rows, {len(data.columns)} columns. "
-              f"DataFrame memory: {data.memory_usage(deep=True).sum() / 1024**3:.2f} GiB.", flush=True)
-        save_clean_dataframe(data, output)
+        if args.streaming:
+            info = write_clean_streaming(root, raw, output, base_parquet=args.base_parquet, resume=args.resume)
+            unknown = info["unknown"]
+            print(f"Combined: {info['rows']:,} rows, 32 columns. "
+                  f"Benign: {info['benign']:,}; attack: {info['attack']:,}; unknown: {unknown:,}.", flush=True)
+        else:
+            data = load_clean_dataframe(root, raw)
+            print(f"Combined: {len(data):,} rows, {len(data.columns)} columns. "
+                  f"DataFrame memory: {data.memory_usage(deep=True).sum() / 1024**3:.2f} GiB.", flush=True)
+            save_clean_dataframe(data, output)
+            unknown = int(data['label'].isna().sum())
     except (OSError, ValueError, pa.ArrowException) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 2
     except MemoryError as error:
-        print(f"Insufficient memory to build the combined DataFrame: {error}", file=sys.stderr)
+        print(f"Insufficient memory during cleaning: {error}", file=sys.stderr)
         return 2
     print(f"Dataset: {output / 'cleaned.parquet'}")
-    print(f"Unknown labels retained: {int(data['label'].isna().sum()):,}")
+    print(f"Unknown labels retained: {unknown:,}")
     return 0
 
 
