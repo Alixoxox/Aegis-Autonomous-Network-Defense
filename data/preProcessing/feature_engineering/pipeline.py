@@ -9,6 +9,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
+from data.scapy.utils.context import CONTEXT_COLUMNS
+
 BASE_NUMERIC = [
     "src_port", "dst_port", "duration", "fwd_packets", "bwd_packets",
     "fwd_bytes", "bwd_bytes", "flow_bytes_per_sec", "flow_packets_per_sec",
@@ -26,13 +28,17 @@ REQUIRED = BASE_NUMERIC + ["protocol"]
 class FlowFeatures(TransformerMixin, BaseEstimator):
     """Stateless engineering; annotations and identifiers never enter output."""
 
+    def __init__(self, include_context=False):
+        self.include_context = include_context
+
     def fit(self, X, y=None):
         self.transform(X)
         self.n_features_in_ = len(X.columns)
         return self
 
     def transform(self, X):
-        missing = sorted(set(REQUIRED) - set(X.columns))
+        context = list(CONTEXT_COLUMNS) if getattr(self, "include_context", False) else []
+        missing = sorted(set(REQUIRED + context) - set(X.columns))
         if missing:
             raise ValueError(f"Missing canonical inputs: {missing}. Supply unavailable measurements as null.")
         if X.columns.duplicated().any():
@@ -52,6 +58,9 @@ class FlowFeatures(TransformerMixin, BaseEstimator):
         ):
             data[name] = data[numerator] / data[denominator].where(data[denominator] > 0)
         data = data.where(np.isfinite(data))
+        for name in context:
+            values = pd.to_numeric(X[name], errors="coerce").astype("float64")
+            data[name] = values.where(np.isfinite(values) & (values >= 0))
         protocol = X["protocol"].astype("string").str.strip().str.lower()
         protocol = protocol.replace({"6": "tcp", "6.0": "tcp", "17": "udp", "17.0": "udp",
                                      "1": "icmp", "1.0": "icmp", "58": "icmpv6", "58.0": "icmpv6"})
@@ -60,11 +69,13 @@ class FlowFeatures(TransformerMixin, BaseEstimator):
         return data
 
     def get_feature_names_out(self, input_features=None):
-        return np.array(NUMERIC + ["protocol"], dtype=object)
+        context = list(CONTEXT_COLUMNS) if getattr(self, "include_context", False) else []
+        return np.array(NUMERIC + context + ["protocol"], dtype=object)
 
 
-def build_pipeline():
+def build_pipeline(include_context=False):
     """Call fit only with Person 2's original training partition."""
+    columns = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])
     numeric = Pipeline([
         ("imputer", SimpleImputer(strategy="median", keep_empty_features=True)),
         ("scaler", StandardScaler()),
@@ -74,10 +85,10 @@ def build_pipeline():
         ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
     ])
     return Pipeline([
-        ("features", FlowFeatures()),
+        ("features", FlowFeatures(include_context=include_context)),
         ("preprocess", ColumnTransformer([
-            ("numeric", numeric, NUMERIC),
-            ("missing", MissingIndicator(features="all"), NUMERIC),
+            ("numeric", numeric, columns),
+            ("missing", MissingIndicator(features="all"), columns),
             ("protocol", categorical, ["protocol"]),
         ], remainder="drop", verbose_feature_names_out=True)),
     ])
@@ -90,28 +101,33 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
     centered deviation, so their variance is observed M2 / total training rows.
     """
 
+    def __init__(self, include_context=False):
+        self.include_context = include_context
+
     def fit(self, X, y=None):
         return self.fit_batches([X])
 
     def fit_batches(self, batches):
-        count = np.zeros(len(NUMERIC), dtype=np.int64)
-        mean = np.zeros(len(NUMERIC), dtype=np.float64)
-        m2 = np.zeros(len(NUMERIC), dtype=np.float64)
+        include_context = getattr(self, "include_context", False)
+        columns = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])
+        count = np.zeros(len(columns), dtype=np.int64)
+        mean = np.zeros(len(columns), dtype=np.float64)
+        m2 = np.zeros(len(columns), dtype=np.float64)
         rows = 0
         protocols = set()
         for frame in batches:
-            data = FlowFeatures().transform(frame)
+            data = FlowFeatures(include_context=include_context).transform(frame)
             if not len(data):
                 continue
-            values = data[NUMERIC].to_numpy()
+            values = data[columns].to_numpy()
             valid = ~np.isnan(values)
             batch_count = valid.sum(axis=0)
             batch_mean = np.divide(np.where(valid, values, 0).sum(axis=0),
-                                   batch_count, out=np.zeros(len(NUMERIC)), where=batch_count > 0)
+                                   batch_count, out=np.zeros(len(columns)), where=batch_count > 0)
             batch_m2 = np.square(np.where(valid, values - batch_mean, 0)).sum(axis=0)
             combined = count + batch_count
             delta = batch_mean - mean
-            weight = np.divide(batch_count, combined, out=np.zeros(len(NUMERIC)), where=combined > 0)
+            weight = np.divide(batch_count, combined, out=np.zeros(len(columns)), where=combined > 0)
             m2 += batch_m2 + delta ** 2 * count * weight
             mean += delta * weight
             count = combined
@@ -133,10 +149,12 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
 
     def transform(self, X):
         check_is_fitted(self, "mean_")
-        data = FlowFeatures().transform(X)
+        include_context = getattr(self, "include_context", False)
+        data = FlowFeatures(include_context=include_context).transform(X)
         if data.empty:
             return np.empty((0, len(self.get_feature_names_out())), dtype=np.float64)
-        values = data[NUMERIC].to_numpy()
+        columns = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])
+        values = data[columns].to_numpy()
         missing = np.isnan(values)
         filled = np.where(missing, self.mean_, values)
         scaled = (filled - self.mean_) / self.scale_
@@ -145,6 +163,7 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
 
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "mean_")
-        return np.array([f"numeric__{name}" for name in NUMERIC]
-                        + [f"missing__missingindicator_{name}" for name in NUMERIC]
+        columns = NUMERIC + (list(CONTEXT_COLUMNS) if getattr(self, "include_context", False) else [])
+        return np.array([f"numeric__{name}" for name in columns]
+                        + [f"missing__missingindicator_{name}" for name in columns]
                         + [f"protocol__{name}" for name in self.encoder_.get_feature_names_out()], dtype=object)

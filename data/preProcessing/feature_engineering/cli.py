@@ -12,11 +12,13 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import sklearn
 
-from .pipeline import BASE_NUMERIC, NUMERIC, REQUIRED, StreamingPreprocessor, build_pipeline
+from .pipeline import BASE_NUMERIC, CONTEXT_COLUMNS, NUMERIC, REQUIRED, StreamingPreprocessor, build_pipeline
 
 BATCH_SIZE = 65536
 PASSTHROUGH = ["timestamp", "src_ip", "src_port", "dst_ip", "dst_port", "label", "attack_category",
-               "attack_technique", "source_dataset", "attack_family", "is_synthetic"]
+               "attack_technique", "source_dataset", "attack_family", "is_synthetic",
+               "capture_id", "parent_capture_id", "scenario", "coverage_level", "requires_context",
+               "training_eligible", "stage", "reference_dataset", "target_attack_family", *CONTEXT_COLUMNS]
 
 
 def check_file(path, allow_empty=False):
@@ -74,7 +76,7 @@ def profile(path, output):
     print(f"Reports: {output.resolve()}")
 
 
-def fit(train, artifact, max_fit_rows, streaming=False):
+def fit(train, artifact, max_fit_rows, streaming=False, include_context=False):
     destination = Path(artifact)
     manifest = destination.with_suffix(".json")
     if destination.resolve() == manifest.resolve():
@@ -84,6 +86,9 @@ def fit(train, artifact, max_fit_rows, streaming=False):
     if destination.exists() or destination.with_suffix(".json").exists():
         raise ValueError("Artifact or manifest exists; choose a new artifact path")
     file = check_file(train)
+    numeric = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])
+    if include_context and not set(CONTEXT_COLUMNS).issubset(file.schema_arrow.names):
+        raise ValueError("Context fitting requires matching context measurements on real training data")
     if not streaming and file.metadata.num_rows > max_fit_rows:
         raise ValueError(f"Training file has {file.metadata.num_rows:,} rows; memory guard is {max_fit_rows:,}. "
                          "Supply a documented representative training-only sample, or explicitly increase "
@@ -92,12 +97,15 @@ def fit(train, artifact, max_fit_rows, streaming=False):
         raise ValueError("Training partition must include binary labels")
     def training_batches():
         rows = 0
-        columns = REQUIRED + ["label"] + (["is_synthetic"] if "is_synthetic" in file.schema_arrow.names else [])
+        columns = REQUIRED + ["label"] + (list(CONTEXT_COLUMNS) if include_context else [])
+        columns += [name for name in ("is_synthetic", "source_dataset") if name in file.schema_arrow.names]
         for batch in file.iter_batches(batch_size=BATCH_SIZE, columns=columns):
             frame = batch.to_pandas()
             labels = pd.to_numeric(frame["label"], errors="coerce")
             if not labels.isin([0, 1]).all():
                 raise ValueError("Training partition contains unknown/invalid labels; Person 2 must retain these separately")
+            if "source_dataset" in frame and frame["source_dataset"].astype("string").str.strip().str.lower().str.startswith("scapy/").any():
+                raise ValueError("Scapy supplements must be transformed with the real-training artifact, never used to fit it")
             if "is_synthetic" in frame:
                 real = frame["is_synthetic"].astype("string").str.strip().str.lower().isin(["false", "0", "0.0"])
                 if not real.all():
@@ -108,15 +116,17 @@ def fit(train, artifact, max_fit_rows, streaming=False):
                 print(f"Fitted {rows:,} training rows", flush=True)
 
     if streaming:
-        pipeline = StreamingPreprocessor().fit_batches(training_batches())
-        all_missing = [name for name, count in zip(NUMERIC, pipeline.observed_counts_) if count == 0]
+        pipeline = StreamingPreprocessor(include_context=include_context).fit_batches(training_batches())
+        all_missing = [name for name, count in zip(numeric, pipeline.observed_counts_) if count == 0]
         training_rows = pipeline.training_rows_
     else:
         df = pd.concat(training_batches(), ignore_index=True)
-        pipeline = build_pipeline().fit(df)
+        pipeline = build_pipeline(include_context=include_context).fit(df)
         engineered = pipeline.named_steps["features"].transform(df)
-        all_missing = [name for name in NUMERIC if engineered[name].isna().all()]
+        all_missing = [name for name in numeric if engineered[name].isna().all()]
         training_rows = len(df)
+    if include_context and "ctx_recent_connections" in all_missing:
+        raise ValueError("Context fitting needs observed real-training context, not all-null placeholder columns")
     names = pipeline.get_feature_names_out().tolist()
     destination.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(pipeline, destination)
@@ -124,12 +134,14 @@ def fit(train, artifact, max_fit_rows, streaming=False):
         "training_input": str(Path(train).resolve()), "training_rows": training_rows,
         "imputation": "mean" if streaming else "median",
         "fit_mode": "full-training streaming" if streaming else "in-memory",
+        "include_context": include_context,
         "real_rows_checked": "is_synthetic" in file.schema_arrow.names,
         "sklearn_version": sklearn.__version__, "pandas_version": pd.__version__,
         "numpy_version": np.__version__, "model_features": names,
         "all_missing_training_features": all_missing,
         "passthrough_columns": PASSTHROUGH,
-        "excluded_from_model": [name for name in PASSTHROUGH if name not in BASE_NUMERIC],
+        "excluded_from_model": [name for name in PASSTHROUGH if name not in BASE_NUMERIC
+                                and name not in (CONTEXT_COLUMNS if include_context else ())],
         "policy": "Fit on original training rows only; transform all other partitions without refitting.",
     }, indent=2), encoding="utf-8")
     print(f"Saved {len(names)} model features to {destination}")
@@ -184,6 +196,8 @@ def main():
     fitting.add_argument("--artifact", required=True)
     fitting.add_argument("--max-fit-rows", type=int, default=500000)
     fitting.add_argument("--streaming", action="store_true", help="Fit means and scaling on all training rows in batches")
+    fitting.add_argument("--include-context", action="store_true",
+                         help="Include measured context columns; real train/evaluation inputs must supply them")
     applying = sub.add_parser("transform")
     applying.add_argument("--input", required=True)
     applying.add_argument("--artifact", required=True)
@@ -193,7 +207,7 @@ def main():
         if args.command == "profile":
             profile(args.input, args.output)
         elif args.command == "fit":
-            fit(args.train, args.artifact, args.max_fit_rows, args.streaming)
+            fit(args.train, args.artifact, args.max_fit_rows, args.streaming, args.include_context)
         else:
             transform(args.input, args.artifact, args.output)
     except (OSError, ValueError, pa.ArrowException) as error:

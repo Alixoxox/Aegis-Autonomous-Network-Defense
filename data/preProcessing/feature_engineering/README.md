@@ -129,3 +129,18 @@ If dependencies were installed into the project-local `.local-deps` directory,
 set `$env:PYTHONPATH = Join-Path (Get-Location) '.local-deps'` before running the
 commands. This folder and generated feature outputs are ignored by Git; share
 the artifact and its JSON manifest separately with Person 2.
+
+## Optional network context
+
+Scapy exports nine causal `ctx_*` measurements plus capture, stage, coverage and
+eligibility metadata. `transform` preserves these beside the existing model
+observations; it does not silently add predictors to an existing artifact.
+
+`fit --include-context --streaming` enables context inputs and missing indicators
+in a new artifact. Supply matching observed real training/evaluation context
+first. All-null placeholder context is rejected. Scapy source paths are rejected
+during fitting even for older exports without `is_synthetic`. The existing
+65-feature artifact remains usable through the default path.
+
+See [the Scapy workflow](../../scapy/README.md) for generation, reference-PCAP
+import, and fidelity limits. Coverage and annotation fields remain metadata.
