@@ -9,6 +9,7 @@ from sklearn.metrics import roc_auc_score
 D = Path("/mnt/c/Materials/FYDP - Datasets/v2/features")
 NO_PORTS = "--no-ports" in sys.argv
 USE_AUG = "--aug" in sys.argv
+NO_MISS = "--no-missing" in sys.argv
 rng = np.random.default_rng(42)
 
 KEEP = {"ToN": 0.08, "CIC2018": 0.10, "LITNET": 0.15, "UNSW": 0.15}
@@ -26,6 +27,8 @@ names = pq.ParquetFile(D / "train.parquet").schema_arrow.names
 feats = [c for c in names if c.startswith(("numeric__", "missing__"))]
 if NO_PORTS:
     feats = [c for c in feats if "src_port" not in c and "dst_port" not in c]
+if NO_MISS:
+    feats = [c for c in feats if not c.startswith("missing__")]
 print("features:", len(feats), "| no_ports:", NO_PORTS, "| aug:", USE_AUG, flush=True)
 meta = ["label", "source_dataset", "attack_family"]
 
