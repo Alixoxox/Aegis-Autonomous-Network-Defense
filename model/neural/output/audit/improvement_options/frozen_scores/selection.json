@@ -1,0 +1,10 @@
+{
+  "alpha": 0.0,
+  "threshold": 0.9900007655645078,
+  "validation_macro_recall": 0.5224415607791185,
+  "validation_fpr": 0.009999234435492372,
+  "raw_baseline_validation_macro_recall": 0.5224423401383075,
+  "delta_macro_recall": -7.793591889626583e-07,
+  "validation_improved": false,
+  "selected_before_opening_test_unseen": true
+}

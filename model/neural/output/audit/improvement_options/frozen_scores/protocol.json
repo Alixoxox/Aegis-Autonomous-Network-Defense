@@ -1,0 +1,19 @@
+{
+  "alphas": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0
+  ],
+  "pooled_validation_benign_fpr_budget": 0.01,
+  "selector": "max validation macro dataset attack recall; ties lower alpha",
+  "formula": "(1-alpha)*benign_validation_ECDF(MLP_logit) + alpha*benign_validation_ECDF(AE_error)",
+  "cdf": "searchsorted(side=right) / benign validation count; float64",
+  "threshold": "strictly exceed first disallowed benign score, matching training.py",
+  "dataset_id_role": "report macro recall only; never a score/threshold input",
+  "holdouts_opened_after_selection": true,
+  "training_or_inference_performed": false,
+  "production_export_changed": false,
+  "script_sha256": "4be67aa12c78e02f66155ed3a3c0aa13ba3e76ade529fa61bd526618fafb04cc"
+}

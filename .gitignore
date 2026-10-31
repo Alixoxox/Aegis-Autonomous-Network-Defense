@@ -6,3 +6,9 @@ __pycache__/
 *.pyo
 *.parquet
 data/scapy/output/
+model/base/output/
+model/neural/output/main
+model/neural/output/*.log
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/

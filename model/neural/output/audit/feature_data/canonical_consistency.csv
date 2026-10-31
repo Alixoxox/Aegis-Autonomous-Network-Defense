@@ -1,0 +1,3 @@
+dataset,rows,positive_duration,rate_checkable,rate_times_duration_equals_packets_rtol_1e-4,iat_checkable,mean_iat_times_nminus1_equals_duration_rtol_1e-3,iat_max_gt_duration_plus_1ms
+HIKARI-2021,555278,494293,494293,424204,494293,474607,139
+DAPT2020,86691,86691,86691,86691,86691,86691,0

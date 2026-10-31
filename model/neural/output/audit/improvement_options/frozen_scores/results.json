@@ -1,0 +1,882 @@
+{
+  "protocol": {
+    "alphas": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "pooled_validation_benign_fpr_budget": 0.01,
+    "selector": "max validation macro dataset attack recall; ties lower alpha",
+    "formula": "(1-alpha)*benign_validation_ECDF(MLP_logit) + alpha*benign_validation_ECDF(AE_error)",
+    "cdf": "searchsorted(side=right) / benign validation count; float64",
+    "threshold": "strictly exceed first disallowed benign score, matching training.py",
+    "dataset_id_role": "report macro recall only; never a score/threshold input",
+    "holdouts_opened_after_selection": true,
+    "training_or_inference_performed": false,
+    "production_export_changed": false,
+    "script_sha256": "4be67aa12c78e02f66155ed3a3c0aa13ba3e76ade529fa61bd526618fafb04cc"
+  },
+  "selection": {
+    "alpha": 0.0,
+    "threshold": 0.9900007655645078,
+    "validation_macro_recall": 0.5224415607791185,
+    "validation_fpr": 0.009999234435492372,
+    "raw_baseline_validation_macro_recall": 0.5224423401383075,
+    "delta_macro_recall": -7.793591889626583e-07,
+    "validation_improved": false,
+    "selected_before_opening_test_unseen": true
+  },
+  "validation": {
+    "raw_baseline": {
+      "rows": 6702074,
+      "benign_rows": 2494891,
+      "attack_rows": 4207183,
+      "tp": 3619168,
+      "fp": 24947,
+      "fn": 588015,
+      "tn": 2469944,
+      "accuracy": 0.9085414455286528,
+      "recall": 0.8602354592134452,
+      "fpr": 0.009999234435492372,
+      "precision": 0.9931541677471759,
+      "f1": 0.9219285779243126,
+      "macro_dataset_recall": 0.5224423401383075,
+      "datasets": [
+        {
+          "dataset_id": 0,
+          "dataset": "CIC-IDS2017",
+          "benign_rows": 298595,
+          "attack_rows": 56471,
+          "tp": 25520,
+          "fp": 992,
+          "recall": 0.4519133714649997,
+          "fpr": 0.0033222257572966727
+        },
+        {
+          "dataset_id": 1,
+          "dataset": "CSE-CIC-IDS2018",
+          "benign_rows": 1817934,
+          "attack_rows": 419231,
+          "tp": 114763,
+          "fp": 5734,
+          "recall": 0.2737464548184652,
+          "fpr": 0.003154129907906448
+        },
+        {
+          "dataset_id": 2,
+          "dataset": "UWF-Zeek",
+          "benign_rows": 191562,
+          "attack_rows": 29893,
+          "tp": 23431,
+          "fp": 6911,
+          "recall": 0.7838289900645636,
+          "fpr": 0.036077092534009876
+        },
+        {
+          "dataset_id": 3,
+          "dataset": "DAPT2020",
+          "benign_rows": 9365,
+          "attack_rows": 3374,
+          "tp": 773,
+          "fp": 69,
+          "recall": 0.22910491997628926,
+          "fpr": 0.007367859049652963
+        },
+        {
+          "dataset_id": 4,
+          "dataset": "HIKARI-2021",
+          "benign_rows": 76086,
+          "attack_rows": 5541,
+          "tp": 0,
+          "fp": 0,
+          "recall": 0.0,
+          "fpr": 0.0
+        },
+        {
+          "dataset_id": 5,
+          "dataset": "ToN-IoT",
+          "benign_rows": 101349,
+          "attack_rows": 2920242,
+          "tp": 2682250,
+          "fp": 11241,
+          "recall": 0.9185026446438344,
+          "fpr": 0.11091377319953823
+        },
+        {
+          "dataset_id": 6,
+          "dataset": "LITNET-2020",
+          "benign_rows": 0,
+          "attack_rows": 772431,
+          "tp": 772431,
+          "fp": 0,
+          "recall": 1.0,
+          "fpr": null
+        }
+      ]
+    },
+    "grid": [
+      {
+        "rows": 6702074,
+        "benign_rows": 2494891,
+        "attack_rows": 4207183,
+        "tp": 3619164,
+        "fp": 24947,
+        "fn": 588019,
+        "tn": 2469944,
+        "accuracy": 0.9085408486984775,
+        "recall": 0.8602345084585101,
+        "fpr": 0.009999234435492372,
+        "precision": 0.99315416023277,
+        "f1": 0.9219280286790942,
+        "macro_dataset_recall": 0.5224415607791185,
+        "datasets": [
+          {
+            "dataset_id": 0,
+            "dataset": "CIC-IDS2017",
+            "benign_rows": 298595,
+            "attack_rows": 56471,
+            "tp": 25520,
+            "fp": 992,
+            "recall": 0.4519133714649997,
+            "fpr": 0.0033222257572966727
+          },
+          {
+            "dataset_id": 1,
+            "dataset": "CSE-CIC-IDS2018",
+            "benign_rows": 1817934,
+            "attack_rows": 419231,
+            "tp": 114761,
+            "fp": 5734,
+            "recall": 0.27374168417888944,
+            "fpr": 0.003154129907906448
+          },
+          {
+            "dataset_id": 2,
+            "dataset": "UWF-Zeek",
+            "benign_rows": 191562,
+            "attack_rows": 29893,
+            "tp": 23431,
+            "fp": 6911,
+            "recall": 0.7838289900645636,
+            "fpr": 0.036077092534009876
+          },
+          {
+            "dataset_id": 3,
+            "dataset": "DAPT2020",
+            "benign_rows": 9365,
+            "attack_rows": 3374,
+            "tp": 773,
+            "fp": 69,
+            "recall": 0.22910491997628926,
+            "fpr": 0.007367859049652963
+          },
+          {
+            "dataset_id": 4,
+            "dataset": "HIKARI-2021",
+            "benign_rows": 76086,
+            "attack_rows": 5541,
+            "tp": 0,
+            "fp": 0,
+            "recall": 0.0,
+            "fpr": 0.0
+          },
+          {
+            "dataset_id": 5,
+            "dataset": "ToN-IoT",
+            "benign_rows": 101349,
+            "attack_rows": 2920242,
+            "tp": 2682248,
+            "fp": 11241,
+            "recall": 0.9185019597690877,
+            "fpr": 0.11091377319953823
+          },
+          {
+            "dataset_id": 6,
+            "dataset": "LITNET-2020",
+            "benign_rows": 0,
+            "attack_rows": 772431,
+            "tp": 772431,
+            "fp": 0,
+            "recall": 1.0,
+            "fpr": null
+          }
+        ],
+        "alpha": 0.0,
+        "threshold": 0.9900007655645078
+      },
+      {
+        "rows": 6702074,
+        "benign_rows": 2494891,
+        "attack_rows": 4207183,
+        "tp": 1235177,
+        "fp": 24948,
+        "fn": 2972006,
+        "tn": 2469943,
+        "accuracy": 0.55283185473631,
+        "recall": 0.2935876571092819,
+        "fpr": 0.009999635254606313,
+        "precision": 0.980201964090864,
+        "f1": 0.45184101572474056,
+        "macro_dataset_recall": 0.4003702331347681,
+        "datasets": [
+          {
+            "dataset_id": 0,
+            "dataset": "CIC-IDS2017",
+            "benign_rows": 298595,
+            "attack_rows": 56471,
+            "tp": 23414,
+            "fp": 4223,
+            "recall": 0.41461989339661065,
+            "fpr": 0.014142902593814365
+          },
+          {
+            "dataset_id": 1,
+            "dataset": "CSE-CIC-IDS2018",
+            "benign_rows": 1817934,
+            "attack_rows": 419231,
+            "tp": 55770,
+            "fp": 6697,
+            "recall": 0.13302928457103602,
+            "fpr": 0.0036838521090424626
+          },
+          {
+            "dataset_id": 2,
+            "dataset": "UWF-Zeek",
+            "benign_rows": 191562,
+            "attack_rows": 29893,
+            "tp": 14612,
+            "fp": 7768,
+            "recall": 0.48881008931856956,
+            "fpr": 0.040550839936939476
+          },
+          {
+            "dataset_id": 3,
+            "dataset": "DAPT2020",
+            "benign_rows": 9365,
+            "attack_rows": 3374,
+            "tp": 1072,
+            "fp": 151,
+            "recall": 0.31772377000592766,
+            "fpr": 0.01612386545648692
+          },
+          {
+            "dataset_id": 4,
+            "dataset": "HIKARI-2021",
+            "benign_rows": 76086,
+            "attack_rows": 5541,
+            "tp": 1790,
+            "fp": 3195,
+            "recall": 0.3230463815195813,
+            "fpr": 0.04199195647030991
+          },
+          {
+            "dataset_id": 5,
+            "dataset": "ToN-IoT",
+            "benign_rows": 101349,
+            "attack_rows": 2920242,
+            "tp": 366088,
+            "fp": 2914,
+            "recall": 0.1253622131316514,
+            "fpr": 0.02875213371616888
+          },
+          {
+            "dataset_id": 6,
+            "dataset": "LITNET-2020",
+            "benign_rows": 0,
+            "attack_rows": 772431,
+            "tp": 772431,
+            "fp": 0,
+            "recall": 1.0,
+            "fpr": null
+          }
+        ],
+        "alpha": 0.25,
+        "threshold": 0.9529565620301649
+      },
+      {
+        "rows": 6702074,
+        "benign_rows": 2494891,
+        "attack_rows": 4207183,
+        "tp": 889832,
+        "fp": 24948,
+        "fn": 3317351,
+        "tn": 2469943,
+        "accuracy": 0.5013037755178472,
+        "recall": 0.21150304134619294,
+        "fpr": 0.009999635254606313,
+        "precision": 0.9727278689958241,
+        "f1": 0.3474574103717657,
+        "macro_dataset_recall": 0.3578713010439508,
+        "datasets": [
+          {
+            "dataset_id": 0,
+            "dataset": "CIC-IDS2017",
+            "benign_rows": 298595,
+            "attack_rows": 56471,
+            "tp": 23570,
+            "fp": 2427,
+            "recall": 0.41738237325352834,
+            "fpr": 0.008128066444515147
+          },
+          {
+            "dataset_id": 1,
+            "dataset": "CSE-CIC-IDS2018",
+            "benign_rows": 1817934,
+            "attack_rows": 419231,
+            "tp": 29372,
+            "fp": 8561,
+            "recall": 0.0700616128101214,
+            "fpr": 0.004709191862850907
+          },
+          {
+            "dataset_id": 2,
+            "dataset": "UWF-Zeek",
+            "benign_rows": 191562,
+            "attack_rows": 29893,
+            "tp": 10799,
+            "fp": 7337,
+            "recall": 0.36125514334459574,
+            "fpr": 0.03830091563044863
+          },
+          {
+            "dataset_id": 3,
+            "dataset": "DAPT2020",
+            "benign_rows": 9365,
+            "attack_rows": 3374,
+            "tp": 1049,
+            "fp": 177,
+            "recall": 0.3109069353882632,
+            "fpr": 0.018900160170848907
+          },
+          {
+            "dataset_id": 4,
+            "dataset": "HIKARI-2021",
+            "benign_rows": 76086,
+            "attack_rows": 5541,
+            "tp": 1818,
+            "fp": 3522,
+            "recall": 0.32809962100703843,
+            "fpr": 0.046289724785111584
+          },
+          {
+            "dataset_id": 5,
+            "dataset": "ToN-IoT",
+            "benign_rows": 101349,
+            "attack_rows": 2920242,
+            "tp": 50793,
+            "fp": 2924,
+            "recall": 0.01739342150410822,
+            "fpr": 0.028850802671955323
+          },
+          {
+            "dataset_id": 6,
+            "dataset": "LITNET-2020",
+            "benign_rows": 0,
+            "attack_rows": 772431,
+            "tp": 772431,
+            "fp": 0,
+            "recall": 1.0,
+            "fpr": null
+          }
+        ],
+        "alpha": 0.5,
+        "threshold": 0.9548745816951524
+      },
+      {
+        "rows": 6702074,
+        "benign_rows": 2494891,
+        "attack_rows": 4207183,
+        "tp": 881923,
+        "fp": 24948,
+        "fn": 3325260,
+        "tn": 2469943,
+        "accuracy": 0.5001236930538219,
+        "recall": 0.2096231611508223,
+        "fpr": 0.009999635254606313,
+        "precision": 0.9724900233881114,
+        "f1": 0.34490171593807967,
+        "macro_dataset_recall": 0.358048091505117,
+        "datasets": [
+          {
+            "dataset_id": 0,
+            "dataset": "CIC-IDS2017",
+            "benign_rows": 298595,
+            "attack_rows": 56471,
+            "tp": 24030,
+            "fp": 2254,
+            "recall": 0.4255281471905934,
+            "fpr": 0.007548686347728529
+          },
+          {
+            "dataset_id": 1,
+            "dataset": "CSE-CIC-IDS2018",
+            "benign_rows": 1817934,
+            "attack_rows": 419231,
+            "tp": 30412,
+            "fp": 8956,
+            "recall": 0.07254234538953465,
+            "fpr": 0.00492647147806246
+          },
+          {
+            "dataset_id": 2,
+            "dataset": "UWF-Zeek",
+            "benign_rows": 191562,
+            "attack_rows": 29893,
+            "tp": 10769,
+            "fp": 5994,
+            "recall": 0.3602515639112836,
+            "fpr": 0.0312901306104551
+          },
+          {
+            "dataset_id": 3,
+            "dataset": "DAPT2020",
+            "benign_rows": 9365,
+            "attack_rows": 3374,
+            "tp": 1037,
+            "fp": 175,
+            "recall": 0.3073503260225252,
+            "fpr": 0.01868659903897491
+          },
+          {
+            "dataset_id": 4,
+            "dataset": "HIKARI-2021",
+            "benign_rows": 76086,
+            "attack_rows": 5541,
+            "tp": 1809,
+            "fp": 4290,
+            "recall": 0.32647536545749867,
+            "fpr": 0.056383565964829276
+          },
+          {
+            "dataset_id": 5,
+            "dataset": "ToN-IoT",
+            "benign_rows": 101349,
+            "attack_rows": 2920242,
+            "tp": 41435,
+            "fp": 3279,
+            "recall": 0.014188892564383363,
+            "fpr": 0.03235355060237397
+          },
+          {
+            "dataset_id": 6,
+            "dataset": "LITNET-2020",
+            "benign_rows": 0,
+            "attack_rows": 772431,
+            "tp": 772431,
+            "fp": 0,
+            "recall": 1.0,
+            "fpr": null
+          }
+        ],
+        "alpha": 0.75,
+        "threshold": 0.9584265404781213
+      },
+      {
+        "rows": 6702074,
+        "benign_rows": 2494891,
+        "attack_rows": 4207183,
+        "tp": 803089,
+        "fp": 24948,
+        "fn": 3404094,
+        "tn": 2469943,
+        "accuracy": 0.4883610655447851,
+        "recall": 0.19088520751296056,
+        "fpr": 0.009999635254606313,
+        "precision": 0.969870911565546,
+        "f1": 0.31898864399172233,
+        "macro_dataset_recall": 0.2407225384879777,
+        "datasets": [
+          {
+            "dataset_id": 0,
+            "dataset": "CIC-IDS2017",
+            "benign_rows": 298595,
+            "attack_rows": 56471,
+            "tp": 11368,
+            "fp": 3981,
+            "recall": 0.20130686547077262,
+            "fpr": 0.013332440261893199
+          },
+          {
+            "dataset_id": 1,
+            "dataset": "CSE-CIC-IDS2018",
+            "benign_rows": 1817934,
+            "attack_rows": 419231,
+            "tp": 2064,
+            "fp": 9590,
+            "recall": 0.00492330004222016,
+            "fpr": 0.005275219012351383
+          },
+          {
+            "dataset_id": 2,
+            "dataset": "UWF-Zeek",
+            "benign_rows": 191562,
+            "attack_rows": 29893,
+            "tp": 7931,
+            "fp": 5354,
+            "recall": 0.2653129495199545,
+            "fpr": 0.027949175723786555
+          },
+          {
+            "dataset_id": 3,
+            "dataset": "DAPT2020",
+            "benign_rows": 9365,
+            "attack_rows": 3374,
+            "tp": 374,
+            "fp": 1319,
+            "recall": 0.11084765856550088,
+            "fpr": 0.1408435664709023
+          },
+          {
+            "dataset_id": 4,
+            "dataset": "HIKARI-2021",
+            "benign_rows": 76086,
+            "attack_rows": 5541,
+            "tp": 553,
+            "fp": 3683,
+            "recall": 0.09980147987727847,
+            "fpr": 0.04840575138658886
+          },
+          {
+            "dataset_id": 5,
+            "dataset": "ToN-IoT",
+            "benign_rows": 101349,
+            "attack_rows": 2920242,
+            "tp": 8368,
+            "fp": 1021,
+            "recall": 0.0028655159401172916,
+            "fpr": 0.010074100385795617
+          },
+          {
+            "dataset_id": 6,
+            "dataset": "LITNET-2020",
+            "benign_rows": 0,
+            "attack_rows": 772431,
+            "tp": 772431,
+            "fp": 0,
+            "recall": 1.0,
+            "fpr": null
+          }
+        ],
+        "alpha": 1.0,
+        "threshold": 0.9900003647453938
+      }
+    ],
+    "tails": {
+      "score": {
+        "cdf_zero_rows": 0,
+        "cdf_one_rows": 826517,
+        "cdf_one_attacks": 826516,
+        "cdf_one_benign": 1
+      },
+      "error": {
+        "cdf_zero_rows": 0,
+        "cdf_one_rows": 3534,
+        "cdf_one_attacks": 3533,
+        "cdf_one_benign": 1
+      }
+    }
+  },
+  "test": {
+    "raw_baseline": {
+      "rows": 6702720,
+      "benign_rows": 2674217,
+      "attack_rows": 4028503,
+      "tp": 3567298,
+      "fp": 22527,
+      "fn": 461205,
+      "tn": 2651690,
+      "accuracy": 0.9278304926955028,
+      "recall": 0.8855145447328697,
+      "fpr": 0.008423774136504256,
+      "precision": 0.9937247637419652,
+      "f1": 0.936504177819595,
+      "macro_dataset_recall": 0.5322908447012161,
+      "datasets": [
+        {
+          "dataset_id": 0,
+          "dataset": "CIC-IDS2017",
+          "benign_rows": 301321,
+          "attack_rows": 53730,
+          "tp": 27357,
+          "fp": 1055,
+          "recall": 0.5091568955890564,
+          "fpr": 0.0035012494980436147
+        },
+        {
+          "dataset_id": 1,
+          "dataset": "CSE-CIC-IDS2018",
+          "benign_rows": 1994098,
+          "attack_rows": 242803,
+          "tp": 69214,
+          "fp": 965,
+          "recall": 0.28506237567081133,
+          "fpr": 0.00048392807173970386
+        },
+        {
+          "dataset_id": 2,
+          "dataset": "UWF-Zeek",
+          "benign_rows": 191996,
+          "attack_rows": 28765,
+          "tp": 22513,
+          "fp": 9779,
+          "recall": 0.7826525291152442,
+          "fpr": 0.05093335277818288
+        },
+        {
+          "dataset_id": 3,
+          "dataset": "DAPT2020",
+          "benign_rows": 9369,
+          "attack_rows": 3372,
+          "tp": 788,
+          "fp": 1,
+          "recall": 0.23368920521945433,
+          "fpr": 0.00010673497705197993
+        },
+        {
+          "dataset_id": 4,
+          "dataset": "HIKARI-2021",
+          "benign_rows": 76084,
+          "attack_rows": 5542,
+          "tp": 0,
+          "fp": 0,
+          "recall": 0.0,
+          "fpr": 0.0
+        },
+        {
+          "dataset_id": 5,
+          "dataset": "ToN-IoT",
+          "benign_rows": 101349,
+          "attack_rows": 2920612,
+          "tp": 2673747,
+          "fp": 10727,
+          "recall": 0.9154749073139465,
+          "fpr": 0.10584218887211516
+        },
+        {
+          "dataset_id": 6,
+          "dataset": "LITNET-2020",
+          "benign_rows": 0,
+          "attack_rows": 773679,
+          "tp": 773679,
+          "fp": 0,
+          "recall": 1.0,
+          "fpr": null
+        }
+      ]
+    },
+    "selected_fusion": {
+      "rows": 6702720,
+      "benign_rows": 2674217,
+      "attack_rows": 4028503,
+      "tp": 3567295,
+      "fp": 22527,
+      "fn": 461208,
+      "tn": 2651690,
+      "accuracy": 0.9278300451160126,
+      "recall": 0.8855138000393694,
+      "fpr": 0.008423774136504256,
+      "precision": 0.9937247584977751,
+      "f1": 0.9365037590283953,
+      "macro_dataset_recall": 0.5322906979609341,
+      "datasets": [
+        {
+          "dataset_id": 0,
+          "dataset": "CIC-IDS2017",
+          "benign_rows": 301321,
+          "attack_rows": 53730,
+          "tp": 27357,
+          "fp": 1055,
+          "recall": 0.5091568955890564,
+          "fpr": 0.0035012494980436147
+        },
+        {
+          "dataset_id": 1,
+          "dataset": "CSE-CIC-IDS2018",
+          "benign_rows": 1994098,
+          "attack_rows": 242803,
+          "tp": 69214,
+          "fp": 965,
+          "recall": 0.28506237567081133,
+          "fpr": 0.00048392807173970386
+        },
+        {
+          "dataset_id": 2,
+          "dataset": "UWF-Zeek",
+          "benign_rows": 191996,
+          "attack_rows": 28765,
+          "tp": 22513,
+          "fp": 9779,
+          "recall": 0.7826525291152442,
+          "fpr": 0.05093335277818288
+        },
+        {
+          "dataset_id": 3,
+          "dataset": "DAPT2020",
+          "benign_rows": 9369,
+          "attack_rows": 3372,
+          "tp": 788,
+          "fp": 1,
+          "recall": 0.23368920521945433,
+          "fpr": 0.00010673497705197993
+        },
+        {
+          "dataset_id": 4,
+          "dataset": "HIKARI-2021",
+          "benign_rows": 76084,
+          "attack_rows": 5542,
+          "tp": 0,
+          "fp": 0,
+          "recall": 0.0,
+          "fpr": 0.0
+        },
+        {
+          "dataset_id": 5,
+          "dataset": "ToN-IoT",
+          "benign_rows": 101349,
+          "attack_rows": 2920612,
+          "tp": 2673744,
+          "fp": 10727,
+          "recall": 0.9154738801319724,
+          "fpr": 0.10584218887211516
+        },
+        {
+          "dataset_id": 6,
+          "dataset": "LITNET-2020",
+          "benign_rows": 0,
+          "attack_rows": 773679,
+          "tp": 773679,
+          "fp": 0,
+          "recall": 1.0,
+          "fpr": null
+        }
+      ]
+    },
+    "tails": {
+      "score": {
+        "cdf_zero_rows": 1,
+        "cdf_one_rows": 824598,
+        "cdf_one_attacks": 824597,
+        "cdf_one_benign": 1
+      },
+      "error": {
+        "cdf_zero_rows": 1,
+        "cdf_one_rows": 4452,
+        "cdf_one_attacks": 4448,
+        "cdf_one_benign": 4
+      }
+    }
+  },
+  "unseen_test": {
+    "raw_baseline": {
+      "rows": 1117007,
+      "benign_rows": 871577,
+      "attack_rows": 245430,
+      "tp": 71061,
+      "fp": 21810,
+      "fn": 174369,
+      "tn": 849767,
+      "accuracy": 0.8243708410063679,
+      "recall": 0.28953673145092285,
+      "fpr": 0.025023606634869897,
+      "precision": 0.7651581225570954,
+      "f1": 0.4201051726125551,
+      "macro_dataset_recall": 0.4057310186813885,
+      "datasets": [
+        {
+          "dataset_id": 0,
+          "dataset": "CIC-IDS2017",
+          "benign_rows": 286781,
+          "attack_rows": 129993,
+          "tp": 20104,
+          "fp": 277,
+          "recall": 0.15465448139515206,
+          "fpr": 0.0009658938353656623
+        },
+        {
+          "dataset_id": 1,
+          "dataset": "CSE-CIC-IDS2018",
+          "benign_rows": 538125,
+          "attack_rows": 68857,
+          "tp": 4525,
+          "fp": 21430,
+          "recall": 0.06571590397490451,
+          "fpr": 0.039823461091753776
+        },
+        {
+          "dataset_id": 2,
+          "dataset": "UWF-Zeek",
+          "benign_rows": 46671,
+          "attack_rows": 46580,
+          "tp": 46432,
+          "fp": 103,
+          "recall": 0.996822670674109,
+          "fpr": 0.002206937927192475
+        }
+      ]
+    },
+    "selected_fusion": {
+      "rows": 1117007,
+      "benign_rows": 871577,
+      "attack_rows": 245430,
+      "tp": 71061,
+      "fp": 21810,
+      "fn": 174369,
+      "tn": 849767,
+      "accuracy": 0.8243708410063679,
+      "recall": 0.28953673145092285,
+      "fpr": 0.025023606634869897,
+      "precision": 0.7651581225570954,
+      "f1": 0.4201051726125551,
+      "macro_dataset_recall": 0.4057310186813885,
+      "datasets": [
+        {
+          "dataset_id": 0,
+          "dataset": "CIC-IDS2017",
+          "benign_rows": 286781,
+          "attack_rows": 129993,
+          "tp": 20104,
+          "fp": 277,
+          "recall": 0.15465448139515206,
+          "fpr": 0.0009658938353656623
+        },
+        {
+          "dataset_id": 1,
+          "dataset": "CSE-CIC-IDS2018",
+          "benign_rows": 538125,
+          "attack_rows": 68857,
+          "tp": 4525,
+          "fp": 21430,
+          "recall": 0.06571590397490451,
+          "fpr": 0.039823461091753776
+        },
+        {
+          "dataset_id": 2,
+          "dataset": "UWF-Zeek",
+          "benign_rows": 46671,
+          "attack_rows": 46580,
+          "tp": 46432,
+          "fp": 103,
+          "recall": 0.996822670674109,
+          "fpr": 0.002206937927192475
+        }
+      ]
+    },
+    "tails": {
+      "score": {
+        "cdf_zero_rows": 1,
+        "cdf_one_rows": 0,
+        "cdf_one_attacks": 0,
+        "cdf_one_benign": 0
+      },
+      "error": {
+        "cdf_zero_rows": 0,
+        "cdf_one_rows": 0,
+        "cdf_one_attacks": 0,
+        "cdf_one_benign": 0
+      }
+    }
+  },
+  "elapsed_seconds": 25.354325532913208
+}

@@ -1,53 +1,84 @@
-# Pre-processing Utilities & Schema
+# Preprocessing utilities and canonical schema
 
-This directory contains the foundational configuration files and helper functions for the Aegis normalization pipeline. 
+These helpers prepare heterogeneous flow exports for the Aegis IDS pipeline.
+They support CIC-IDS2017/2018, UNSW, UWF-Zeek and the newer DAPT2020,
+HIKARI-2021, ToN-IoT and LITNET-2020 inputs. Canonical flow records are data
+inputs; this module does not implement a DRL state, environment or mitigator.
 
-The primary component is `schema.py`, which defines the 32-column canonical format used to unify disparate network flow datasets (CIC-IDS, UNSW-NB15, UWF-Zeek) into a single, standardized state representation for Deep Reinforcement Learning.
+| Module | Responsibility |
+| --- | --- |
+| `schema.py` | Ordered canonical columns, aliases and source recognition |
+| `data_loader.py` | CSV loading, header matching and source boundaries for validation |
+| `cleaning.py` | Source-aware cleaning, nullable values, unit conversion and streaming resume |
+| `dataset_pool.py` | Five cleaned input files, bounded batches and shared split rules |
 
-## The Canonical Schema (32 Columns)
+Project paths live in [config.py](../../../config.py). See the
+[data workflow](../../README.md) for setup and execution order. The in-memory
+CSV loader reads complete inputs; use the validation/cleaning streaming entry
+points for large folders.
 
-### Identifiers & Time
-* **`timestamp`**: Standardized date and time the network flow began.
-* **`src_ip`**: IPv4 or IPv6 address of the machine initiating the connection.
-* **`src_port`**: Transport layer port used by the source machine.
-* **`dst_ip`**: IP address of the receiving machine.
-* **`dst_port`**: Transport layer port of the receiving machine.
-* **`protocol`**: Transport protocol used (e.g., TCP, UDP, ICMP).
-* **`duration`**: Total lifespan of the flow. Stage 4 standardizes this to seconds.
+## Canonical schema: 32 columns
 
-### Volume & Throughput Metrics
-* **`fwd_packets`**: Total number of packets sent from source to destination.
-* **`bwd_packets`**: Total number of packets sent from destination back to source.
-* **`fwd_bytes`**: Total payload size (in bytes) sent in the forward direction.
-* **`bwd_bytes`**: Total payload size (in bytes) sent in the backward direction.
-* **`flow_bytes_per_sec`**: Overall throughput of the connection in bytes per second.
-* **`flow_packets_per_sec`**: Overall packet rate of the connection in packets per second.
+| Column | Meaning after cleaning |
+| --- | --- |
+| `timestamp` | Source flow-start time; source offsets are retained and missing timezones are not invented |
+| `src_ip` | Initiating/source IP address |
+| `src_port` | Source transport port |
+| `dst_ip` | Receiving/destination IP address |
+| `dst_port` | Destination transport port |
+| `protocol` | Source-supported protocol, normalized where recognized |
+| `duration` | Flow duration in seconds |
+| `fwd_packets` | Source-to-destination packet count |
+| `bwd_packets` | Destination-to-source packet count |
+| `fwd_bytes` | Forward source byte counter; accounting depends on the source |
+| `bwd_bytes` | Backward source byte counter; accounting depends on the source |
+| `flow_bytes_per_sec` | Source-supported or derived byte rate, bytes/second |
+| `flow_packets_per_sec` | Source-supported or derived packet rate, packets/second |
+| `fwd_packet_len_mean` | Mean forward packet length, bytes |
+| `bwd_packet_len_mean` | Mean backward packet length, bytes |
+| `packet_len_min` | Minimum recorded packet length, bytes |
+| `packet_len_max` | Maximum recorded packet length, bytes |
+| `packet_len_mean` | Mean recorded packet length, bytes |
+| `packet_len_std` | Packet-length standard deviation, bytes; distinct from variance |
+| `flow_iat_mean` | Mean interarrival time, seconds |
+| `flow_iat_std` | Interarrival-time standard deviation, seconds |
+| `flow_iat_max` | Maximum interarrival time, seconds |
+| `flow_iat_min` | Minimum interarrival time, seconds |
+| `syn_flag` | Source-supported SYN flag count |
+| `ack_flag` | Source-supported ACK flag count |
+| `rst_flag` | Source-supported RST flag count |
+| `fin_flag` | Source-supported FIN flag count |
+| `psh_flag` | Source-supported PSH flag count |
+| `label` | `0` benign, `1` attack, null unknown |
+| `attack_category` | Source-taxonomy attack category or MITRE tactic annotation |
+| `attack_technique` | Source technique/behavior annotation where available; not always a MITRE identifier |
+| `source_dataset` | Source export/capture path used for provenance and evaluation |
 
-### Packet Length Statistics
-* **`fwd_packet_len_mean`**: Average size of the packets sent in the forward direction.
-* **`bwd_packet_len_mean`**: Average size of the packets sent in the backward direction.
-* **`packet_len_min`**: Size of the smallest packet in the entire flow.
-* **`packet_len_max`**: Size of the largest packet in the entire flow.
-* **`packet_len_mean`**: Average size of all packets in the flow.
-* **`packet_len_std`**: Standard deviation of packet sizes, distinct from variance.
+Cleaning preserves every canonical column with nullable types. Absent or invalid
+measurements remain missing; zero is retained only when supported by the source.
+Do not replace missing values globally with zero. Statistical imputation and
+scaling are fitted later on real training rows only.
 
-### Inter-Arrival Time (IAT) Statistics
-* **`flow_iat_mean`**: Average time gap between consecutive packets in the flow.
-* **`flow_iat_std`**: Standard deviation of the time gaps, distinct from variance.
-* **`flow_iat_max`**: Longest delay between any two consecutive packets.
-* **`flow_iat_min`**: Shortest delay between any two consecutive packets.
+Shared names do not guarantee identical measurement semantics. Some sources
+provide payload counters, others IP-byte totals, and some only directional IAT
+statistics. Preserve source identity when auditing those differences. A TCP flag
+count is not a Boolean; unsupported flags remain null. Equal projected feature
+vectors do not prove two raw records are duplicates.
 
-### TCP Flags
-* **`syn_flag`**: Count of packets with the Synchronize flag set (initiates connections).
-* **`ack_flag`**: Count of packets with the Acknowledgment flag set.
-* **`rst_flag`**: Count of packets with the Reset flag set (abruptly closes connections).
-* **`fin_flag`**: Count of packets with the Finish flag set (gracefully closes connections).
-* **`psh_flag`**: Count of packets with the Push flag set (bypasses buffering).
+Category namespaces include `cic:`, `unsw:`, `mitre:`, `dapt2020:`, `hikari2021:`,
+`ton_iot:` and `litnet_2020:`. Multiple verified tactics/techniques may use
+semicolon separators. Later label merging adds `attack_family`; that field and
+synthetic provenance are not part of the original 32-column schema.
 
-### Labels & Metadata
-* **`label`**: Binary classification target indicating if the flow is normal or malicious.
-* **`attack_category`**: Broad classification of the attack (e.g., "Reconnaissance", "Exploits").
-* **`attack_technique`**: Specific MITRE ATT&CK identifier or granular vulnerability name.
-* **`source_dataset`**: Source path or capture/release identity used to track data provenance.
+## Modeling boundary
 
-Stage 4 retains all 32 columns with nullable types. Duration and flow IAT use seconds; cleaned binary labels are `0` (benign), `1` (attack), or missing (unknown). Category prefixes preserve CIC attack types, UNSW families, and MITRE tactics. Multiple tactics/techniques are separated by semicolons. Fields absent from a source remain missing until a later modeling policy is defined.
+[Feature engineering](../feature_engineering/README.md) derives and transforms
+numeric measurements, records missingness and encodes protocol. Consumers select
+only the saved manifest's ordered `model_features`. Labels, categories, techniques,
+families, source identity, raw IPs and timestamps remain metadata. The current
+model includes ports numerically; raw port metadata is preserved separately.
+
+The original UNSW-NB15 export is excluded from the current pool. Its retained
+CIC2024 re-extraction is training-only. The shared splitter keeps related UNSW
+sources in training if supplied, but that guard does not reintroduce an excluded
+input or prove independence for other sources.

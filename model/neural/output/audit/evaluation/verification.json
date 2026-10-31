@@ -1,0 +1,18 @@
+{
+  "recomputed_validation_1pct_threshold": 3.6002852916717534,
+  "matches_saved_threshold_exactly": true,
+  "splits": {
+    "validation": {
+      "rows": 6702074,
+      "max_abs_metric_difference": 0
+    },
+    "test": {
+      "rows": 6702720,
+      "max_abs_metric_difference": 0
+    },
+    "unseen_test": {
+      "rows": 1117007,
+      "max_abs_metric_difference": 0
+    }
+  }
+}

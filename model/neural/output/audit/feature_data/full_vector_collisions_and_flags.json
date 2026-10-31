@@ -1,0 +1,516 @@
+[
+  {
+    "dataset": "HIKARI-2021",
+    "rows": 555278,
+    "flag_counts": {
+      "syn_flag_valid": 555278,
+      "syn_flag_gt1": 205890,
+      "syn_flag_positive": 289238,
+      "ack_flag_valid": 555278,
+      "ack_flag_gt1": 199495,
+      "ack_flag_positive": 269664,
+      "rst_flag_valid": 555278,
+      "rst_flag_gt1": 58222,
+      "rst_flag_positive": 201462,
+      "fin_flag_valid": 555278,
+      "fin_flag_gt1": 113371,
+      "fin_flag_positive": 195817,
+      "psh_flag_valid": 0,
+      "psh_flag_gt1": 0,
+      "psh_flag_positive": 0,
+      "gt20_packets": 153371,
+      "gt20_packets_ack_eq1": 0,
+      "gt20_packets_ack_gt1": 153235
+    },
+    "flag_category_counts": [
+      {
+        "category": "benign",
+        "feature": "syn_flag",
+        "valid": 517582,
+        "positive": 254823,
+        "gt1": 171475
+      },
+      {
+        "category": "hikari2021:bruteforce",
+        "feature": "syn_flag",
+        "valid": 5884,
+        "positive": 5882,
+        "gt1": 5882
+      },
+      {
+        "category": "hikari2021:bruteforce_xml",
+        "feature": "syn_flag",
+        "valid": 5145,
+        "positive": 5145,
+        "gt1": 5145
+      },
+      {
+        "category": "benign",
+        "feature": "ack_flag",
+        "valid": 517582,
+        "positive": 235247,
+        "gt1": 165080
+      },
+      {
+        "category": "hikari2021:bruteforce",
+        "feature": "ack_flag",
+        "valid": 5884,
+        "positive": 5884,
+        "gt1": 5882
+      },
+      {
+        "category": "hikari2021:bruteforce_xml",
+        "feature": "ack_flag",
+        "valid": 5145,
+        "positive": 5145,
+        "gt1": 5145
+      },
+      {
+        "category": "benign",
+        "feature": "rst_flag",
+        "valid": 517582,
+        "positive": 167065,
+        "gt1": 44993
+      },
+      {
+        "category": "hikari2021:bruteforce",
+        "feature": "rst_flag",
+        "valid": 5884,
+        "positive": 5869,
+        "gt1": 5832
+      },
+      {
+        "category": "hikari2021:bruteforce_xml",
+        "feature": "rst_flag",
+        "valid": 5145,
+        "positive": 5145,
+        "gt1": 5099
+      },
+      {
+        "category": "benign",
+        "feature": "fin_flag",
+        "valid": 517582,
+        "positive": 161407,
+        "gt1": 100162
+      },
+      {
+        "category": "hikari2021:bruteforce",
+        "feature": "fin_flag",
+        "valid": 5884,
+        "positive": 5882,
+        "gt1": 5857
+      },
+      {
+        "category": "hikari2021:bruteforce_xml",
+        "feature": "fin_flag",
+        "valid": 5145,
+        "positive": 5145,
+        "gt1": 5131
+      },
+      {
+        "category": "benign",
+        "feature": "psh_flag",
+        "valid": 0,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:bruteforce",
+        "feature": "psh_flag",
+        "valid": 0,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:bruteforce_xml",
+        "feature": "psh_flag",
+        "valid": 0,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:probing",
+        "feature": "syn_flag",
+        "valid": 23388,
+        "positive": 23388,
+        "gt1": 23388
+      },
+      {
+        "category": "hikari2021:xmrigcc_cryptominer",
+        "feature": "syn_flag",
+        "valid": 3279,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:probing",
+        "feature": "ack_flag",
+        "valid": 23388,
+        "positive": 23388,
+        "gt1": 23388
+      },
+      {
+        "category": "hikari2021:xmrigcc_cryptominer",
+        "feature": "ack_flag",
+        "valid": 3279,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:probing",
+        "feature": "rst_flag",
+        "valid": 23388,
+        "positive": 23383,
+        "gt1": 2298
+      },
+      {
+        "category": "hikari2021:xmrigcc_cryptominer",
+        "feature": "rst_flag",
+        "valid": 3279,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:probing",
+        "feature": "fin_flag",
+        "valid": 23388,
+        "positive": 23383,
+        "gt1": 2221
+      },
+      {
+        "category": "hikari2021:xmrigcc_cryptominer",
+        "feature": "fin_flag",
+        "valid": 3279,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:probing",
+        "feature": "psh_flag",
+        "valid": 0,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "hikari2021:xmrigcc_cryptominer",
+        "feature": "psh_flag",
+        "valid": 0,
+        "positive": 0,
+        "gt1": 0
+      }
+    ],
+    "variants": {
+      "float64_before_clipping": {
+        "unique_vectors": 483211,
+        "duplicate_rows": 72067,
+        "mixed_label_vector_groups": 34246,
+        "mixed_label_rows": 69436,
+        "attack_rows_in_mixed_groups": 34341,
+        "benign_rows_in_mixed_groups": 35095,
+        "minimum_errors_from_mixed_groups": 34336,
+        "caution": "64-bit vector hashes; exact mixed-group row equality is checked separately when groups exist",
+        "full_pool_fractional_oracle_at_1pct_benign_fpr": {
+          "benign_budget": 5175.82,
+          "pure_attack_rows_free": 3355,
+          "fractional_attack_rows_upper_bound": 8535.82,
+          "recall_upper_bound": 0.22643834889643463,
+          "scope": "Full cleaned source pool, not a held-out estimate; even fractional last-group selection allowed"
+        },
+        "exact_all_mixed_group_check": {
+          "groups": 34246,
+          "rows_checked": 69436,
+          "unequal_vectors_in_same_hash_group": 0,
+          "method": "Every full 65-value float64 vector in every mixed-label hash group compared to its group representative"
+        }
+      },
+      "float32_before_clipping": {
+        "unique_vectors": 482234,
+        "duplicate_rows": 73044,
+        "mixed_label_vector_groups": 34246,
+        "mixed_label_rows": 69436,
+        "attack_rows_in_mixed_groups": 34341,
+        "benign_rows_in_mixed_groups": 35095,
+        "minimum_errors_from_mixed_groups": 34336,
+        "caution": "64-bit vector hashes; exact mixed-group row equality is checked separately when groups exist",
+        "full_pool_fractional_oracle_at_1pct_benign_fpr": {
+          "benign_budget": 5175.82,
+          "pure_attack_rows_free": 3355,
+          "fractional_attack_rows_upper_bound": 8535.82,
+          "recall_upper_bound": 0.22643834889643463,
+          "scope": "Full cleaned source pool, not a held-out estimate; even fractional last-group selection allowed"
+        }
+      },
+      "float32_after_clipping": {
+        "unique_vectors": 482234,
+        "duplicate_rows": 73044,
+        "mixed_label_vector_groups": 34246,
+        "mixed_label_rows": 69436,
+        "attack_rows_in_mixed_groups": 34341,
+        "benign_rows_in_mixed_groups": 35095,
+        "minimum_errors_from_mixed_groups": 34336,
+        "caution": "64-bit vector hashes; exact mixed-group row equality is checked separately when groups exist",
+        "full_pool_fractional_oracle_at_1pct_benign_fpr": {
+          "benign_budget": 5175.82,
+          "pure_attack_rows_free": 3355,
+          "fractional_attack_rows_upper_bound": 8535.82,
+          "recall_upper_bound": 0.22643834889643463,
+          "scope": "Full cleaned source pool, not a held-out estimate; even fractional last-group selection allowed"
+        }
+      }
+    }
+  },
+  {
+    "dataset": "DAPT2020",
+    "rows": 86691,
+    "flag_counts": {
+      "syn_flag_valid": 86691,
+      "syn_flag_gt1": 0,
+      "syn_flag_positive": 27115,
+      "ack_flag_valid": 86691,
+      "ack_flag_gt1": 0,
+      "ack_flag_positive": 26512,
+      "rst_flag_valid": 86691,
+      "rst_flag_gt1": 0,
+      "rst_flag_positive": 1996,
+      "fin_flag_valid": 86691,
+      "fin_flag_gt1": 0,
+      "fin_flag_positive": 11767,
+      "psh_flag_valid": 86691,
+      "psh_flag_gt1": 0,
+      "psh_flag_positive": 6751,
+      "gt20_packets": 20934,
+      "gt20_packets_ack_eq1": 2496,
+      "gt20_packets_ack_gt1": 0
+    },
+    "flag_category_counts": [
+      {
+        "category": "benign",
+        "feature": "syn_flag",
+        "valid": 63712,
+        "positive": 14433,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:lateral_movement",
+        "feature": "syn_flag",
+        "valid": 2451,
+        "positive": 1928,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:reconnaissance",
+        "feature": "syn_flag",
+        "valid": 11909,
+        "positive": 6345,
+        "gt1": 0
+      },
+      {
+        "category": "benign",
+        "feature": "ack_flag",
+        "valid": 63712,
+        "positive": 16227,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:lateral_movement",
+        "feature": "ack_flag",
+        "valid": 2451,
+        "positive": 511,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:reconnaissance",
+        "feature": "ack_flag",
+        "valid": 11909,
+        "positive": 5564,
+        "gt1": 0
+      },
+      {
+        "category": "benign",
+        "feature": "rst_flag",
+        "valid": 63712,
+        "positive": 1816,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:lateral_movement",
+        "feature": "rst_flag",
+        "valid": 2451,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:reconnaissance",
+        "feature": "rst_flag",
+        "valid": 11909,
+        "positive": 180,
+        "gt1": 0
+      },
+      {
+        "category": "benign",
+        "feature": "fin_flag",
+        "valid": 63712,
+        "positive": 5845,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:lateral_movement",
+        "feature": "fin_flag",
+        "valid": 2451,
+        "positive": 442,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:reconnaissance",
+        "feature": "fin_flag",
+        "valid": 11909,
+        "positive": 1381,
+        "gt1": 0
+      },
+      {
+        "category": "benign",
+        "feature": "psh_flag",
+        "valid": 63712,
+        "positive": 6456,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:lateral_movement",
+        "feature": "psh_flag",
+        "valid": 2451,
+        "positive": 26,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:reconnaissance",
+        "feature": "psh_flag",
+        "valid": 11909,
+        "positive": 266,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:establish_foothold",
+        "feature": "syn_flag",
+        "valid": 8604,
+        "positive": 4409,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:establish_foothold",
+        "feature": "ack_flag",
+        "valid": 8604,
+        "positive": 4195,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:establish_foothold",
+        "feature": "rst_flag",
+        "valid": 8604,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:establish_foothold",
+        "feature": "fin_flag",
+        "valid": 8604,
+        "positive": 4097,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:establish_foothold",
+        "feature": "psh_flag",
+        "valid": 8604,
+        "positive": 2,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:data_exfiltration",
+        "feature": "syn_flag",
+        "valid": 15,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:data_exfiltration",
+        "feature": "ack_flag",
+        "valid": 15,
+        "positive": 15,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:data_exfiltration",
+        "feature": "rst_flag",
+        "valid": 15,
+        "positive": 0,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:data_exfiltration",
+        "feature": "fin_flag",
+        "valid": 15,
+        "positive": 2,
+        "gt1": 0
+      },
+      {
+        "category": "dapt2020:data_exfiltration",
+        "feature": "psh_flag",
+        "valid": 15,
+        "positive": 1,
+        "gt1": 0
+      }
+    ],
+    "variants": {
+      "float64_before_clipping": {
+        "unique_vectors": 86583,
+        "duplicate_rows": 108,
+        "mixed_label_vector_groups": 0,
+        "mixed_label_rows": 0,
+        "attack_rows_in_mixed_groups": 0,
+        "benign_rows_in_mixed_groups": 0,
+        "minimum_errors_from_mixed_groups": 0,
+        "caution": "64-bit vector hashes; exact mixed-group row equality is checked separately when groups exist",
+        "full_pool_fractional_oracle_at_1pct_benign_fpr": {
+          "benign_budget": 637.12,
+          "pure_attack_rows_free": 22979,
+          "fractional_attack_rows_upper_bound": 22979.0,
+          "recall_upper_bound": 1.0,
+          "scope": "Full cleaned source pool, not a held-out estimate; even fractional last-group selection allowed"
+        }
+      },
+      "float32_before_clipping": {
+        "unique_vectors": 86532,
+        "duplicate_rows": 159,
+        "mixed_label_vector_groups": 0,
+        "mixed_label_rows": 0,
+        "attack_rows_in_mixed_groups": 0,
+        "benign_rows_in_mixed_groups": 0,
+        "minimum_errors_from_mixed_groups": 0,
+        "caution": "64-bit vector hashes; exact mixed-group row equality is checked separately when groups exist",
+        "full_pool_fractional_oracle_at_1pct_benign_fpr": {
+          "benign_budget": 637.12,
+          "pure_attack_rows_free": 22979,
+          "fractional_attack_rows_upper_bound": 22979.0,
+          "recall_upper_bound": 1.0,
+          "scope": "Full cleaned source pool, not a held-out estimate; even fractional last-group selection allowed"
+        }
+      },
+      "float32_after_clipping": {
+        "unique_vectors": 86532,
+        "duplicate_rows": 159,
+        "mixed_label_vector_groups": 0,
+        "mixed_label_rows": 0,
+        "attack_rows_in_mixed_groups": 0,
+        "benign_rows_in_mixed_groups": 0,
+        "minimum_errors_from_mixed_groups": 0,
+        "caution": "64-bit vector hashes; exact mixed-group row equality is checked separately when groups exist",
+        "full_pool_fractional_oracle_at_1pct_benign_fpr": {
+          "benign_budget": 637.12,
+          "pure_attack_rows_free": 22979,
+          "fractional_attack_rows_upper_bound": 22979.0,
+          "recall_upper_bound": 1.0,
+          "scope": "Full cleaned source pool, not a held-out estimate; even fractional last-group selection allowed"
+        }
+      }
+    }
+  }
+]

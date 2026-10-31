@@ -1,0 +1,5 @@
+split,rows,invalid_binary_label,benign_family_not_benign,attack_family_benign_or_unknown,missing_source,score_label_mismatch,score_dataset_id_mismatch
+validation,6702074,0,0,0,0,0.0,0.0
+test,6702720,0,0,0,0,0.0,0.0
+unseen_test,1117007,0,0,0,0,0.0,0.0
+train,35166326,0,0,0,0,,

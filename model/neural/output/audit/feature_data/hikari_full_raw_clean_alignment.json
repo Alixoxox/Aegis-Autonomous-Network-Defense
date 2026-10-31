@@ -1,0 +1,94 @@
+{
+  "raw_rows": 555278,
+  "clean_rows": 555278,
+  "columns": [
+    {
+      "raw": "Label",
+      "canonical": "label",
+      "scaling": 1,
+      "checked": 555278,
+      "mismatches": 0
+    },
+    {
+      "raw": "flow_duration",
+      "canonical": "duration",
+      "scaling": 1,
+      "checked": 555278,
+      "mismatches": 0
+    },
+    {
+      "raw": "fwd_pkts_tot",
+      "canonical": "fwd_packets",
+      "scaling": 1,
+      "checked": 555278,
+      "mismatches": 0
+    },
+    {
+      "raw": "bwd_pkts_tot",
+      "canonical": "bwd_packets",
+      "scaling": 1,
+      "checked": 555278,
+      "mismatches": 0
+    },
+    {
+      "raw": "flow_iat.avg",
+      "canonical": "flow_iat_mean",
+      "scaling": 1e-06,
+      "checked": 555278,
+      "mismatches": 0
+    },
+    {
+      "raw": "flow_iat.std",
+      "canonical": "flow_iat_std",
+      "scaling": 1e-06,
+      "checked": 555278,
+      "mismatches": 0
+    },
+    {
+      "raw": "flow_iat.max",
+      "canonical": "flow_iat_max",
+      "scaling": 1e-06,
+      "checked": 555278,
+      "mismatches": 0
+    },
+    {
+      "raw": "flow_iat.min",
+      "canonical": "flow_iat_min",
+      "scaling": 1e-06,
+      "checked": 555278,
+      "mismatches": 0
+    }
+  ],
+  "raw_label_category_counts": [
+    {
+      "Label": 1,
+      "traffic_category": "Bruteforce-XML",
+      "Label_count": 5145
+    },
+    {
+      "Label": 0,
+      "traffic_category": "Background",
+      "Label_count": 170151
+    },
+    {
+      "Label": 0,
+      "traffic_category": "Benign",
+      "Label_count": 347431
+    },
+    {
+      "Label": 1,
+      "traffic_category": "XMRIGCC CryptoMiner",
+      "Label_count": 3279
+    },
+    {
+      "Label": 1,
+      "traffic_category": "Bruteforce",
+      "Label_count": 5884
+    },
+    {
+      "Label": 1,
+      "traffic_category": "Probing",
+      "Label_count": 23388
+    }
+  ]
+}

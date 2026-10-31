@@ -1,16 +1,26 @@
 ﻿# Offline Scapy training supplement
 
-Open `synthetic-offline-Gen.ipynb` in the project Python environment and run its
-cells in order. The notebook is the entry point; packet generation, flow
+The current supplement has already been generated. Use
+`output/general_train/features.parquet` for training experiments; no generation
+rerun is required to reuse it. It contains **630,040 rows**, with matched attack
+pattern and benign controls. These are synthetic examples, not new real captures.
+
+For an intentional new run, install dependencies from the repository root with
+`python -m pip install -r requirements.txt`, configure the root `.env` as described
+in the [data README](../README.md), and open
+`synthetic-offline-Gen.ipynb`. Run its cells in order. The notebook is the entry point; packet generation, flow
 extraction, context and TLS stay in the reusable `utils/` modules.
 Packets never leave the machine and are not saved as PCAPs.
-Generation and extraction use four workers, each holding one capture. Only flow
-rows return to the writer. Set `WORKERS = 1` for sequential execution.
+The notebook defaults to four workers, each holding one capture; the retained
+run's `settings.json` records eight workers. Only flow rows return to the writer.
+Set `WORKERS = 1` for sequential execution. Existing outputs are refused; choose
+a new `OUTPUT_DIR` before intentionally generating a different supplement.
 
 ## Current training plan
 
-The notebook reads the actual `outputs/general/features/train.parquet` and
-`train_augmented.parquet` in batches. It chooses targets from training data only.
+The notebook reads `data/preProcessing/outputs/general/features/train.parquet`
+and `train_augmented.parquet` in batches. Both must already exist, together with
+their matching `preprocessor.joblib` and JSON manifest. It chooses targets from training data only.
 The initial setting is 50,000 real + augmented + Scapy attack rows per supported
 scarce family. This is an experiment budget, not a required class balance.
 
@@ -47,8 +57,8 @@ ports to match the source convention. Each pattern has benign controls.
 
 The full supplement is written to `output/general_train/`:
 
-- `synthetic.parquet`: extracted flows before feature preprocessing.
-- `features.parquet`: final feature-processed supplement for training experiments.
+- `synthetic.parquet`: 630,040 extracted flows before feature preprocessing.
+- `features.parquet`: the same 630,040 rows transformed for training experiments.
 - `scenario_manifest.json`: capture provenance, annotations and measurements.
 - `settings.json`: training counts, targets, artifact and experiment file lists.
 
@@ -69,8 +79,17 @@ Let **R** be the existing feature `train.parquet`, **A** its
 
 Both Scapy experiments use the exact same S. Every experiment uses the same real
 `validation.parquet`, `test.parquet` and `unseen_test.parquet`. Files are read
-together by the future trainer; this workflow does not duplicate the real dataset.
-Training-time sampling and ToN dominance control remain with that trainer.
+together by the trainer; this workflow does not duplicate the real dataset.
+The historical logistic benchmark evaluated all four configurations. The current
+[neural IDS](../../model/neural/README.md) has completed **raw only**; its three
+supplement configurations remain deferred. Its loss weights temper source size
+and balance available binary classes and attack families without removing real
+ToN-IoT rows. The existing Scapy file is not used in that completed raw neural run.
+
+Scapy traffic generation and the neural benign autoencoder serve different
+purposes: Scapy produces labeled training candidates, while the independently
+trained autoencoder flags unusual measured flows at inference. A novelty flag
+does not establish malicious activity.
 
 ## Remaining coverage
 

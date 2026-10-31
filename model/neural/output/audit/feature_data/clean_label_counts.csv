@@ -1,0 +1,11 @@
+dataset,label,category,rows
+HIKARI-2021,0,benign,517582
+HIKARI-2021,1,hikari2021:bruteforce,5884
+HIKARI-2021,1,hikari2021:bruteforce_xml,5145
+HIKARI-2021,1,hikari2021:probing,23388
+HIKARI-2021,1,hikari2021:xmrigcc_cryptominer,3279
+DAPT2020,0,benign,63712
+DAPT2020,1,dapt2020:data_exfiltration,15
+DAPT2020,1,dapt2020:establish_foothold,8604
+DAPT2020,1,dapt2020:lateral_movement,2451
+DAPT2020,1,dapt2020:reconnaissance,11909

@@ -1,12 +1,31 @@
-# Person 1: feature engineering and preprocessing
+# Feature engineering and preprocessing
 
 This module audits cleaned canonical Parquet, defines model inputs, and provides
-one fitted transformation for real and augmented flow data. Person 2 owns
-splitting, resampling, and final dataset integration. The combined master and
+one fitted transformation for real, augmented and Scapy flow data. Splitting and
+label merging happen before fitting. The combined master and
 DAPT2020, HIKARI-2021, ToN-IoT, and LITNET-2020 use the same canonical inputs;
 unavailable measurements must be null.
 
-## Run from the repository root
+## Current artifacts
+
+The retained outputs are under `../outputs/general/features/`: real train,
+validation, test and unseen-test Parquets, separate `train_augmented.parquet`,
+`preprocessor.joblib` and `preprocessor.json`. The saved artifact was fitted on
+all **35,166,326 real training rows** with streaming mean imputation and standard
+scaling. It produces **65 predictors**: 30 numeric, 30 missing indicators and
+five protocol columns. It has no context predictors.
+
+The intermediate `splits/` and `splits_labeled/` folders have been removed from
+the current local outputs after feature export. Existing feature files can be
+used directly for training; they must not be passed to `fit` as canonical input.
+To rebuild features, first recreate canonical labeled splits with stages 6 and
+7, and the augmentation supplement with stage 8. See the [data workflow](../../README.md).
+
+## Rebuild commands from the repository root
+
+These commands are for an intentional rebuild, not a prerequisite for using the
+existing trained models. Keep old model exports with their original preprocessing;
+a changed artifact requires newly transformed data and retraining.
 
 Install the repository dependencies with `python -m pip install -r requirements.txt`.
 
@@ -20,7 +39,11 @@ Missing counts describe stored nulls; they do not claim that non-null values are
 valid. This is a descriptive audit. Decisions based on feature distributions or
 model performance must use training data only.
 
-After Person 2 supplies the **original training partition**:
+After creating the **original real training partition**:
+
+The CLI refuses existing artifacts and transform outputs. The paths below show
+the standard layout; choose fresh `--artifact` and `--output` paths for a new
+experiment while preserving the current model's matching files.
 
 ```powershell
 python data/preProcessing/5-features.py fit --train data/preProcessing/outputs/general/splits_labeled/train.parquet --artifact data/preProcessing/outputs/general/features/preprocessor.joblib --streaming
@@ -44,8 +67,8 @@ The JSON manifest records the fitting mode and imputation policy.
 
 The default median option uses an in-memory training frame. A 500,000-row guard
 prevents accidentally loading the master file. For larger training partitions,
-ask Person 2 for a documented representative **training-only** fitting sample,
-or increase `--max-fit-rows` explicitly after checking RAM. A sample defines the
+use streaming fitting, or increase `--max-fit-rows` explicitly after checking RAM.
+A documented training-only sample can be used for a separate experiment; it defines the
 statistics for the saved pipeline; it is not equivalent to fitting all training
 rows. Prefer `--streaming` for large files. Profiling and transformation remain batched. Never fit on the unsplit
 master dataset. The CLI cannot independently verify partition provenance.
@@ -59,7 +82,7 @@ Every required column must exist; unavailable values must be null.
 
 | Input group | Columns / policy |
 | --- | --- |
-| Ports | `src_port`, `dst_port`; numeric baseline, integers 0–65535 |
+| Ports | `src_port`, `dst_port`; numeric baseline, integers 0-65535 |
 | Flow size | `duration`, `fwd_packets`, `bwd_packets`, `fwd_bytes`, `bwd_bytes` |
 | Rates | `flow_bytes_per_sec`, `flow_packets_per_sec`; reuse cleaned values |
 | Packet lengths | `fwd_packet_len_mean`, `bwd_packet_len_mean`, `packet_len_min`, `packet_len_max`, `packet_len_mean`, `packet_len_std` |
@@ -96,18 +119,18 @@ protocols produce all-zero protocol vectors without changing output shape.
 
 `label`, `attack_category`, `attack_technique`, `attack_family`, `is_synthetic`, `source_dataset`, raw IPs, and
 timestamps never enter model observations. Transform outputs preserve those
-columns and raw ports separately for integration, evaluation, and DRL episodes. Model consumers
+columns and raw ports separately for evaluation and possible later integration. Model consumers
 must select **only `model_features` from the artifact JSON**, rather than all
 numeric columns (which would accidentally include the label).
 
 Unknown labels are retained by profiling and transformation. Fitting rejects
-unknown/invalid binary labels, since Person 2 must retain these rows separately.
+unknown/invalid binary labels; keep these rows outside model training.
 When `is_synthetic` exists, fitting requires every row to be explicitly false/0;
 synthetic or unknown provenance is rejected. The manifest records whether this
 check was possible. This check does not establish that the input is the correct
 training split; supply only the original real training partition.
-Person 2 must keep related captures, including UNSW original and CIC
-re-extractions, within the same split. Validation and test stay real and
+Related captures must stay in the same split. The current pool excludes original
+UNSW-NB15 and retains the CIC2024 re-extraction in training only. Validation and test stay real and
 unaugmented. This module does not manufacture episodes, defensive actions,
 rewards, or labels from flow records.
 
@@ -128,7 +151,8 @@ the final width can change when the training pool changes.
 If dependencies were installed into the project-local `.local-deps` directory,
 set `$env:PYTHONPATH = Join-Path (Get-Location) '.local-deps'` before running the
 commands. This folder and generated feature outputs are ignored by Git; share
-the artifact and its JSON manifest separately with Person 2.
+the artifact and its JSON manifest separately with teammates. Parquet files are
+also ignored; cloning the repository does not supply training data or artifacts.
 
 ## Optional network context
 
@@ -142,5 +166,9 @@ first. All-null placeholder context is rejected. Scapy source paths are rejected
 during fitting even for older exports without `is_synthetic`. The existing
 65-feature artifact remains usable through the default path.
 
-See [the Scapy workflow](../../scapy/README.md) for generation, reference-PCAP
-import, and fidelity limits. Coverage and annotation fields remain metadata.
+See [the Scapy workflow](../../scapy/README.md) for offline generation and fidelity
+limits. Coverage and annotation fields remain metadata. The current neural IDS
+uses the same 65-feature contract, then clips standardized numeric predictors to
+`[-10, 10]` in its own input preparation. That clipping is not part of this saved
+preprocessor. Neither context nor temporal sequence modeling is enabled in the
+completed raw neural experiment.
