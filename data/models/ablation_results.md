@@ -19,3 +19,13 @@ Weak on unseen: CIC-2018 Infiltration (recall ~10%), CIC-2017 DDoS (~63%), HIKAR
 
 Model choice makes no real difference: the bottleneck is cross-dataset distribution shift, not the classifier.
 Per-dataset z-score normalization was rejected: it lowered unseen F1 from 0.63 to 0.40, likely because attack-heavy sources (LITNET, ToN) lose their attack signal when normalized within the source.
+
+## Threshold tuning (validation-chosen)
+
+| Threshold | Source | unseen recall | unseen F1 |
+|---|---|---|---|
+| 0.45 | best F1 on validation | 0.551 | 0.612 |
+| 0.50 | default | 0.551 | 0.613 |
+| 0.80 | validation FPR <= 2% | 0.418 | 0.539 |
+
+Threshold tuning does not help on unseen_test: recall stays about 0.55 for any threshold from 0.05 to 0.65, so the unseen attacks receive low scores and are not recovered by lowering the threshold.
