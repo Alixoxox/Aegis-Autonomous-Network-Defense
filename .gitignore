@@ -8,6 +8,8 @@ __pycache__/
 data/scapy/output/
 model/base/output/
 model/neural/output/main
+model/neural/output/repair_log_bytes/
+model/neural/output/generalization_combined/
 model/neural/output/*.log
 .ipynb_checkpoints/
 .pytest_cache/

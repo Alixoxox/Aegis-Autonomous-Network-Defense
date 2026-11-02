@@ -1,37 +1,81 @@
 ﻿# Neural flow IDS
 
 This module provides an offline binary intrusion detector and a separate benign
-autoencoder for novelty monitoring. The current development experiment is
+autoencoder for novelty monitoring. The saved development experiment is
 **raw only, seed 42**, using the existing real-data splits and all training rows.
-The saved run completed training, validation, test, unseen-test evaluation and
-model export. Scapy/augmentation variants and additional holdout training remain
+The saved legacy run completed training, validation, test, unseen-test evaluation
+and model export under `output/main/`. A fresh `log_bytes` preprocessing repair is
+implemented but has not been trained. A combined reliability/log-byte comparison
+is also implemented but has not been run. Scapy/augmentation variants and additional holdout training remain
 disabled by the notebook defaults; their code is available for later experiments.
 
 Packet-time detection, LSTM/Transformer models, DRL mitigation and a detector-to-
 response bridge are deferred. These completed-flow results do not establish
 reliable zero-day detection.
 
-## Setup and current dependency gap
+## Setup
 
 Run commands from the repository root in the Python environment used for the
 data pipeline:
 
 ```powershell
-python -m pip install -r model/neural/requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-The requirements add PyTorch and psutil to the root dependencies. The recorded
-run used CPU PyTorch 2.10 and two Torch threads. Keep compatible package versions
-when loading the saved preprocessing artifact.
+The root requirements include PyTorch, psutil and the data-processing
+dependencies. The recorded run used CPU PyTorch 2.10 and two Torch threads. Keep
+compatible package versions when loading the saved preprocessing artifact.
 
-**Current checkout limitation:** `model/base/` contains saved output artifacts,
-but `evaluation.py` and `inference.py` are absent. Neural evaluation imports
-metrics from `model.base.evaluation`; the logistic comparison also imports its
-inference helper. Restore those established source files before rerunning neural
-evaluation, finalization, the complete notebook or the raw-only launcher. Saved
-reports remain available, and exported neural inference through this module's
-`inference.py` does not require those baseline helpers. Documentation changes do
-not restore the missing code.
+The established baseline evaluation and inference helpers are restored under
+`model/base/`. Neural metrics reuse them. The frozen logistic comparison always
+uses its original feature files and original preprocessing contract, even when
+the new neural experiment uses a different preprocessing profile.
+
+## Focused preprocessing repair
+
+`log_bytes` derives the canonical numeric features first, then applies `log1p`
+to observed forward/backward byte counts, byte rate, total bytes, bytes per packet
+and the forward/backward byte ratio before fitting streaming means and scaling.
+Missingness indicators and the existing 65-feature order are preserved. All real
+training rows, the established split assignments, seed 42, architecture and loss
+weights remain unchanged. The repair addresses extreme-counter scaling; it does
+not resolve identical opposite-label HIKARI measurements or guarantee generalization.
+
+Preparation streams the cleaned inputs through the existing split rules and
+recreates model-local feature files; it does not require deleted canonical
+intermediate split folders or overwrite the established feature outputs. The
+repair supports only the raw experiment. A new autoencoder is fitted with the
+same transform; old network weights must not consume the new feature values.
+
+## Combined reliability and model comparison
+
+The `reliable_log_bytes` experiment replays the original ToN-IoT CSVs to attach
+recorded directional IP-byte evidence to cleaned rows. It marks contradictory
+payload-byte measurements missing, invalidates their dependent byte rate and
+derived ratios, then applies the six logged byte features described above.
+Rows without valid recorded evidence remain unassessed. All real rows and the
+existing train/validation/test/unseen assignments are retained. Evidence and
+source metadata never become predictive inputs.
+
+Run the isolated comparison explicitly from the repository root:
+
+```powershell
+python -u -m model.neural.combined --prepare-only
+python -u -m model.neural.combined
+```
+
+The first command prepares feature files only. The second resumes full-row
+training in `output/generalization_combined/`: CPU XGBoost with external-memory
+histogram caching, a benign autoencoder, and the raw MLP at learning rate
+0.0003. XGBoost runs a two-round memory/disk pilot before its 300-round ceiling.
+The MLP and tree are compared by validation macro dataset F1, then macro recall,
+at the same pooled benign FPR limit of 1%. Only the selected backend is scored
+on test and unseen test. Candidate validation reports are under `candidates/`;
+selected metrics and per-source breakdowns are under `selected/`. The exported
+bundle under `final_model/` contains `classifier.ubj` if XGBoost wins or
+`classifier.pt` if the MLP wins, alongside the shared autoencoder and matching
+preprocessor. Re-running the command resumes verified steps. No accuracy gain is
+claimed until the full run completes.
 
 ## Models and feature contract
 
@@ -55,16 +99,17 @@ monitoring signal and does not confirm an attack or authorize blocking.
 
 Open [ids.ipynb](ids.ipynb). It separates preparation, benign autoencoder
 training, raw classifier training, evaluation/export and reload examples.
-`EXPERIMENTS = ['raw']` and `RUN_HOLDOUTS = False` define the current scope.
+`FEATURE_PROFILE = 'log_bytes'`, `EXPERIMENTS = ['raw']` and
+`RUN_HOLDOUTS = False` define the repair scope. Its output directory is
+`output/repair_log_bytes/`; existing results under `output/main/` remain intact.
 
-After restoring the baseline helpers described above, the command-line
-equivalent for the current scope is:
+The command-line equivalent is:
 
 ```powershell
-python -u -m model.neural.raw_only
+python -u -m model.neural.raw_only --feature-profile log_bytes
 ```
 
-This trains or resumes the two raw models, evaluates all three real evaluation
+This prepares the repair inputs, trains or resumes the two raw models, evaluates all three real evaluation
 partitions and exports the selected raw classifier with its novelty model.
 It does not queue the three supplementary experiments. `--follow-pid PID` is
 available only for handing off an already running compatible all-experiments
@@ -81,21 +126,26 @@ decay 0.0001 and minibatch size 2,048.
 | --- | --- | --- |
 | Epoch ceiling | 100 | 50 |
 | Early-stopping patience | 10 | 10 |
-| Absolute significant-improvement tolerance | 0.0001 | 0.0001 |
+| Significant-improvement tolerance for new runs | 0.0001 | 0.000001 |
 | Checkpoint criterion | Macro dataset attack recall at the validation FPR budget; ties use lower log loss | Lowest benign validation MSE |
-| Completed epochs in saved run | 36 | 24 |
-| Selected epoch | 26 | 22 |
+| Completed epochs in saved legacy run | 36 | 24 |
+| Selected epoch in saved legacy run | 26 | 22 |
 
 Any better checkpoint can be saved even if its gain is too small to reset
-patience. The audit found that the autoencoder's absolute tolerance is large
-relative to its final MSE; the saved best checkpoint is valid, but its stopping
-policy needs a separate controlled review before a future run.
+patience. The saved legacy autoencoder used tolerance 0.0001, which was large
+relative to its final MSE. New runs use the separate `novelty_min_delta=0.000001`;
+the MLP's tolerance is unchanged. Because the repair also changes AE inputs,
+any novelty improvement cannot be attributed solely to the tolerance correction.
 
 Checkpoints contain optimizer state, random states and the completed-buffer
 cursor. An interrupted unsaved buffer is replayed. Input, settings and code
 fingerprints protect resuming; changed experiments need a fresh output directory.
+Source changes intentionally invalidate legacy training-checkpoint resumption;
+the original frozen export remains loadable. Do not bypass these checks or point
+the repair at `output/main/`.
 Do not run two writers against the same output directory. `output/main/run_status.json`
-is the run-status record; histories and completion markers are stored under
+is the original run-status record; the repair has its own `run_status.json`.
+Histories and completion markers are stored under
 `raw/` and `novelty/`.
 
 ## Evaluation snapshot
@@ -121,12 +171,14 @@ are implemented but have not been trained in this development run.
 Novelty and combined monitoring rates are separate report fields. Counting
 `MLP attack OR autoencoder unknown` measures monitoring coverage, not the binary
 detector's attack recall. Audit reports under `output/audit/` describe feature
-ambiguity, extreme counters and operating-point limits; proposed fixes have not
-been applied to this saved model.
+ambiguity, extreme counters and operating-point limits. The preprocessing and
+stopping corrections are implemented for new runs; they have not been applied
+to the saved legacy model, and no accuracy gain has yet been measured.
 
 ## Reuse the export
 
-Keep these five files together in `output/main/final_model/`:
+Keep these five files together in `output/main/final_model/` for the saved model,
+or in `output/repair_log_bytes/final_model/` after the repair completes:
 
 - `classifier.pt` and `novelty.pt`: selected network weights.
 - `contract.json`: ordered features, thresholds, architectures and artifact hashes.
@@ -147,21 +199,28 @@ predictions = predict_features(batch.to_pandas(), detector)
 
 Use `predict_flows(canonical_frame, detector)` for canonical rows that have not
 yet been feature-transformed. Do not transform existing feature rows twice.
+For a `reliable_log_bytes` export, ToN-IoT rows need valid `fwd_ip_bytes` and
+`bwd_ip_bytes` from the matching flow record. Flows without `source_dataset`
+also need both counters because their origin cannot be checked. Identified
+non-ToN rows can omit the counters. The scorer rejects missing or invalid
+required evidence rather than changing ToN's saved feature representation.
+These evidence fields and `source_dataset` are not model predictors.
 Predictions contain `attack_score`, binary `label`, `novelty_score`, `is_unknown`
 and `status` (`attack`, otherwise `suspicious` or `benign`). Load trusted artifacts
-only. The main run artifacts and output logs are ignored by Git and must be
+only. The original main run artifacts and output logs are ignored by Git and must be
 shared separately. Audit files under `output/audit/` are not covered by that
 blanket rule; check Git status before adding diagnostic outputs.
 
 ## Verification commands
 
 ```powershell
-python -m unittest model.neural.test_data model.neural.test_training model.neural.test_raw_only
+python -m unittest model.neural.tests.test_data model.neural.tests.test_training model.neural.tests.test_selection
 ```
 
-The tests cover metadata/weighting, training and checkpoint resumption,
-export/reload consistency and raw-only handoff behavior. End-to-end evaluation
-tests also need the missing baseline helpers noted above. Running tests does not
+The tests cover metadata/weighting, independent stopping tolerances, training and
+checkpoint resumption for both networks, export/reload consistency, raw-only
+profile selection, counter-evidence replay and handoff behavior. End-to-end
+evaluation tests reuse the restored baseline helpers. Running tests does not
 rerun the full-data experiment. See [the data workflow](../../data/README.md) and
 [feature preprocessing](../../data/preProcessing/feature_engineering/README.md)
 for input and split policies.

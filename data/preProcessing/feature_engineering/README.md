@@ -154,6 +154,22 @@ commands. This folder and generated feature outputs are ignored by Git; share
 the artifact and its JSON manifest separately with teammates. Parquet files are
 also ignored; cloning the repository does not supply training data or artifacts.
 
+## Logged-byte repair experiment
+
+The neural raw-only workflow also supports `feature_profile="log_bytes"`.
+It reconstructs the same partitions from cleaned inputs in bounded batches,
+fits new training-only statistics, and writes separate model-local inputs.
+The existing artifacts documented above remain unchanged.
+
+The optional preprocessor setting `log_byte_features=True` applies `log1p`
+to `fwd_bytes`, `bwd_bytes`, `flow_bytes_per_sec`, `total_bytes`,
+`bytes_per_packet`, and `fwd_bwd_byte_ratio`, after deriving totals and ratios
+and before imputation/scaling. Nulls and zero values retain their meanings.
+The 65 feature names stay unchanged, but their numerical representation differs:
+never feed logged features to the original models or legacy features to repaired
+models. Keep the artifact, profile manifest and trained networks together.
+See the [neural workflow](../../../model/neural/README.md) for the launch command.
+
 ## Optional network context
 
 Scapy exports nine causal `ctx_*` measurements plus capture, stage, coverage and

@@ -1,4 +1,4 @@
-"""Finish/export the raw experiment without changing frozen training helpers.
+"""Train, evaluate and export the selected raw-only feature profile.
 
 An already-running all-experiments launcher can be followed until its raw
 completed marker is safely written. Only then is that launcher retired, before
@@ -75,10 +75,13 @@ def finalize_raw(config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=Path(__file__).parent / 'output/main')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--feature-profile', choices=('legacy', 'log_bytes'), default='legacy')
     parser.add_argument('--follow-pid', type=int)
     args = parser.parse_args()
-    config = prepare(args.output, 'main')
+    output_dir = args.output or Path(__file__).parent / 'output' / (
+        'repair_log_bytes' if args.feature_profile == 'log_bytes' else 'main')
+    config = prepare(output_dir, 'main', feature_profile=args.feature_profile)
     output = Path(config['output_dir'])
     status_file = output / 'run_status.json'
     if args.follow_pid is None and status_file.exists():

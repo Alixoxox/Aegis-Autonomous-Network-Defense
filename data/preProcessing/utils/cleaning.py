@@ -83,7 +83,10 @@ def _stream_schema():
 
 
 def _array(series):
-    return series.array.__arrow_array__()
+    array = series.array
+    if hasattr(array, "__arrow_array__"):
+        return array.__arrow_array__()
+    return pa.chunked_array([pa.array(series, from_pandas=True)])
 
 
 def _series(array):

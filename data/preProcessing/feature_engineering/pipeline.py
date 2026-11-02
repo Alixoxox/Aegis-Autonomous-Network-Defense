@@ -23,13 +23,32 @@ DERIVED = ["total_packets", "total_bytes", "bytes_per_packet",
            "fwd_bwd_packet_ratio", "fwd_bwd_byte_ratio", "fwd_packet_fraction"]
 NUMERIC = BASE_NUMERIC + DERIVED
 REQUIRED = BASE_NUMERIC + ["protocol"]
+LOG_BYTE_FEATURES = ("fwd_bytes", "bwd_bytes", "flow_bytes_per_sec", "total_bytes",
+                     "bytes_per_packet", "fwd_bwd_byte_ratio")
+COUNTER_POLICY = "captured_volume_v1"
+
+
+def counter_reliability_masks(frame):
+    """Contradictions with observed IP bytes; absent evidence stays unassessed."""
+    masks = {}
+    for direction in ("fwd", "bwd"):
+        payload = pd.to_numeric(frame[f"{direction}_bytes"], errors="coerce").astype("float64")
+        packets = pd.to_numeric(frame[f"{direction}_packets"], errors="coerce").astype("float64")
+        evidence = frame.get(f"{direction}_ip_bytes", pd.Series(np.nan, index=frame.index))
+        ip_bytes = pd.to_numeric(evidence, errors="coerce").astype("float64")
+        known = np.isfinite(ip_bytes) & (ip_bytes >= 0) & (ip_bytes % 1 == 0)
+        masks[direction] = (known & np.isfinite(payload) & (payload >= 0)
+                            & ((payload > ip_bytes) | ((packets == 0) & (payload > 0))))
+    return pd.DataFrame(masks, index=frame.index)
 
 
 class FlowFeatures(TransformerMixin, BaseEstimator):
     """Stateless engineering; annotations and identifiers never enter output."""
 
-    def __init__(self, include_context=False):
+    def __init__(self, include_context=False, log_byte_features=False, counter_reliability=False):
         self.include_context = include_context
+        self.log_byte_features = log_byte_features
+        self.counter_reliability = counter_reliability
 
     def fit(self, X, y=None):
         self.transform(X)
@@ -47,6 +66,11 @@ class FlowFeatures(TransformerMixin, BaseEstimator):
         data = data.where(np.isfinite(data) & (data >= 0))
         for col in ("src_port", "dst_port"):
             data[col] = data[col].where((data[col] <= 65535) & (data[col] % 1 == 0))
+        if getattr(self, "counter_reliability", False):
+            masks = counter_reliability_masks(X)
+            for direction in ("fwd", "bwd"):
+                data.loc[masks[direction], f"{direction}_bytes"] = np.nan
+            data.loc[masks.any(axis=1), "flow_bytes_per_sec"] = np.nan
         # Float conversion precedes addition to avoid unsigned integer overflow.
         data["total_packets"] = data.fwd_packets + data.bwd_packets
         data["total_bytes"] = data.fwd_bytes + data.bwd_bytes
@@ -58,6 +82,8 @@ class FlowFeatures(TransformerMixin, BaseEstimator):
         ):
             data[name] = data[numerator] / data[denominator].where(data[denominator] > 0)
         data = data.where(np.isfinite(data))
+        if getattr(self, "log_byte_features", False):
+            data[list(LOG_BYTE_FEATURES)] = np.log1p(data[list(LOG_BYTE_FEATURES)])
         for name in context:
             values = pd.to_numeric(X[name], errors="coerce").astype("float64")
             data[name] = values.where(np.isfinite(values) & (values >= 0))
@@ -73,7 +99,7 @@ class FlowFeatures(TransformerMixin, BaseEstimator):
         return np.array(NUMERIC + context + ["protocol"], dtype=object)
 
 
-def build_pipeline(include_context=False):
+def build_pipeline(include_context=False, log_byte_features=False, counter_reliability=False):
     """Call fit only with Person 2's original training partition."""
     columns = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])
     numeric = Pipeline([
@@ -85,7 +111,8 @@ def build_pipeline(include_context=False):
         ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
     ])
     return Pipeline([
-        ("features", FlowFeatures(include_context=include_context)),
+        ("features", FlowFeatures(include_context=include_context, log_byte_features=log_byte_features,
+                                  counter_reliability=counter_reliability)),
         ("preprocess", ColumnTransformer([
             ("numeric", numeric, columns),
             ("missing", MissingIndicator(features="all"), columns),
@@ -101,8 +128,10 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
     centered deviation, so their variance is observed M2 / total training rows.
     """
 
-    def __init__(self, include_context=False):
+    def __init__(self, include_context=False, log_byte_features=False, counter_reliability=False):
         self.include_context = include_context
+        self.log_byte_features = log_byte_features
+        self.counter_reliability = counter_reliability
 
     def fit(self, X, y=None):
         return self.fit_batches([X])
@@ -116,7 +145,9 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
         rows = 0
         protocols = set()
         for frame in batches:
-            data = FlowFeatures(include_context=include_context).transform(frame)
+            data = FlowFeatures(include_context=include_context,
+                                log_byte_features=getattr(self, "log_byte_features", False),
+                                counter_reliability=getattr(self, "counter_reliability", False)).transform(frame)
             if not len(data):
                 continue
             values = data[columns].to_numpy()
@@ -150,7 +181,9 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
     def transform(self, X):
         check_is_fitted(self, "mean_")
         include_context = getattr(self, "include_context", False)
-        data = FlowFeatures(include_context=include_context).transform(X)
+        data = FlowFeatures(include_context=include_context,
+                            log_byte_features=getattr(self, "log_byte_features", False),
+                            counter_reliability=getattr(self, "counter_reliability", False)).transform(X)
         if data.empty:
             return np.empty((0, len(self.get_feature_names_out())), dtype=np.float64)
         columns = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])

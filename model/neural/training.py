@@ -19,7 +19,8 @@ from .inference import build_classifier, build_autoencoder, prepare_values, scor
 
 EXPERIMENTS = ('raw', 'raw+scapy', 'raw+aug', 'raw+scapy+aug')
 DEFAULTS = dict(seed=42, minibatch=2048, max_epochs=100, novelty_epochs=50, patience=10,
-                min_delta=.0001, learning_rate=.001, weight_decay=.0001, max_fpr=.01,
+                min_delta=.0001, novelty_min_delta=.000001,
+                learning_rate=.001, weight_decay=.0001, max_fpr=.01,
                 threads=2)
 
 
@@ -133,19 +134,42 @@ def _score(config, classifier, novelty, split, destination):
 
 def _validation(config, classifier, directory):
     values, groups = _score(config, classifier, None, 'validation', directory / 'validation_work.npy')
-    threshold = select_threshold(values['score'], values['label'], _settings(config)['max_fpr'])
-    y, z = values['label'], values['score']
-    recalls = []
-    for code in groups.values():
-        attack = (values['dataset'] == code) & (y == 1)
-        if attack.any():
-            recalls.append(float(np.mean(z[attack] >= threshold)))
-    if not recalls:
-        raise ValueError('Validation requires attacks for checkpoint selection')
-    loss = float(np.mean(np.logaddexp(0., z) - y * z))
-    result = dict(macro_recall=float(np.mean(recalls)), validation_log_loss=loss, threshold=threshold,
-                  validation_fpr=float(np.mean(z[y == 0] >= threshold)))
+    result = validation_statistics(values['label'], values['score'], values['dataset'],
+                                   _settings(config)['max_fpr'])
     del values
+    return result
+
+
+def dataset_statistics(labels, scores, datasets, threshold):
+    """Equal-dataset attack F1/recall over datasets containing actual attacks."""
+    labels, scores, datasets = np.asarray(labels), np.asarray(scores), np.asarray(datasets)
+    if labels.ndim != 1 or labels.shape != scores.shape or labels.shape != datasets.shape:
+        raise ValueError('Dataset metrics require matching vectors')
+    f1s, recalls = [], []
+    predicted = scores >= threshold
+    for code in np.unique(datasets):
+        mask = datasets == code
+        actual_attack = mask & (labels == 1)
+        attacks = int(actual_attack.sum())
+        if not attacks:
+            continue
+        tp = int((actual_attack & predicted).sum())
+        fp = int((mask & (labels == 0) & predicted).sum())
+        f1s.append(2 * tp / (attacks + tp + fp))
+        recalls.append(tp / attacks)
+    if not recalls:
+        raise ValueError('Dataset metrics require attacks')
+    return dict(macro_f1=float(np.mean(f1s)), macro_recall=float(np.mean(recalls)))
+
+
+def validation_statistics(labels, scores, datasets, max_fpr=.01):
+    """Shared model-selection rule; never receives test or unseen-test data."""
+    labels, scores = np.asarray(labels), np.asarray(scores, dtype=np.float64)
+    threshold = select_threshold(scores, labels, max_fpr)
+    result = dataset_statistics(labels, scores, datasets, threshold)
+    result.update(threshold=threshold,
+                  validation_log_loss=float(np.mean(np.logaddexp(0., scores) - labels * scores)),
+                  validation_fpr=float(np.mean(scores[labels == 0] >= threshold)))
     return result
 
 
@@ -169,6 +193,9 @@ def _novelty_validation(config, model):
 def _train(config, experiment, novelty=False):
     from .data import iter_buffers
     settings = _settings(config)
+    min_delta = settings['novelty_min_delta'] if novelty else settings['min_delta']
+    if not np.isfinite(min_delta) or min_delta < 0:
+        raise ValueError('Early-stopping tolerance must be finite and nonnegative')
     torch.set_num_threads(settings['threads'])
     torch.manual_seed(settings['seed']); np.random.seed(settings['seed']); random.seed(settings['seed'])
     signature = _signature(config)
@@ -183,7 +210,8 @@ def _train(config, experiment, novelty=False):
             raise ValueError('Completed model fingerprint mismatch')
         return destination / 'best.pt'
     model = (build_autoencoder if novelty else build_classifier)(len(config['model_features']))
-    optimizer = torch.optim.AdamW(model.parameters(), lr=settings['learning_rate'],
+    learning_rate = settings.get('novelty_learning_rate', settings['learning_rate']) if novelty else settings['learning_rate']
+    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate,
                                  weight_decay=settings['weight_decay'])
     state = dict(epoch=1, next_buffer=0, epoch_rows=0, total_rows=0, best_score=-float('inf'),
                  significant_score=-float('inf'), best_loss=float('inf'), stale=0, history=[])
@@ -247,12 +275,17 @@ def _train(config, experiment, novelty=False):
             score = -loss_value
         else:
             validation = _validation(config, model, destination)
-            score, loss_value = validation['macro_recall'], validation['validation_log_loss']
-        if score > state['best_score'] or (score == state['best_score'] and loss_value < state['best_loss']):
+            metric = settings.get('selection_metric', 'macro_recall')
+            if metric not in ('macro_f1', 'macro_recall'):
+                raise ValueError('Unknown classifier selection metric')
+            score, loss_value = validation[metric], validation['validation_log_loss']
+        secondary = validation['macro_recall'] if not novelty and metric == 'macro_f1' else -loss_value
+        previous_secondary = state.get('best_secondary', -float('inf'))
+        if (score, secondary, -loss_value) > (state['best_score'], previous_secondary, -state['best_loss']):
             state.update(best_score=score, best_loss=loss_value, best_epoch=epoch,
-                         best_validation=validation)
+                         best_secondary=secondary, best_validation=validation)
             _save(destination / 'best.pt', model.state_dict())
-        if score > state['significant_score'] + settings['min_delta']:
+        if score > state['significant_score'] + min_delta:
             state.update(significant_score=score, stale=0)
         else:
             state['stale'] += 1
@@ -277,6 +310,8 @@ def train_novelty(config):
 def train_experiment(config, experiment='raw'):
     if experiment not in EXPERIMENTS:
         raise ValueError(f'Unknown experiment: {experiment}')
+    if config.get('feature_profile', 'legacy') == 'log_bytes' and experiment != 'raw':
+        raise ValueError('The log_bytes repair supports the raw experiment only')
     return _train(config, experiment)
 
 
@@ -350,7 +385,8 @@ def _bundle(config, experiment, threshold, novelty_threshold, destination):
           novelty_threshold=novelty_threshold, score_type='uncalibrated_logit',
           novelty_score_type='mean_squared_reconstruction_error', numeric_clip=[-10, 10],
           architecture=dict(classifier=[128, 64, 32], novelty=[64, 16, 64]),
-          experiment=experiment, protocol=config.get('protocol', 'main'), signature=_signature(config),
+          experiment=experiment, protocol=config.get('protocol', 'main'),
+          feature_profile=config.get('feature_profile', 'legacy'), signature=_signature(config),
           seed=_settings(config)['seed'], test_used_for_selection=False,
           artifact_sha256={name: _hash(destination / name) for name in artifacts},
           interpretation='Flow-record inference; suspicious flags alone do not justify blocking.'))
@@ -358,6 +394,8 @@ def _bundle(config, experiment, threshold, novelty_threshold, destination):
 
 def evaluate_experiment(config, experiment='raw'):
     from .inference import load_detector
+    if config.get('feature_profile', 'legacy') == 'log_bytes' and experiment != 'raw':
+        raise ValueError('The log_bytes repair supports the raw experiment only')
     signature = _signature(config)
     destination = _directory(config, experiment)
     for directory in (destination, _directory(config, 'novelty')):
@@ -402,7 +440,8 @@ def evaluate_experiment(config, experiment='raw'):
 
 
 def finalize(config):
-    experiments = EXPERIMENTS if config.get('protocol', 'main') == 'main' else ('raw',)
+    experiments = (EXPERIMENTS if config.get('protocol', 'main') == 'main'
+                   and config.get('feature_profile', 'legacy') == 'legacy' else ('raw',))
     candidates, reports = [], []
     for order, name in enumerate(experiments):
         destination = _directory(config, name)
@@ -430,7 +469,8 @@ def finalize(config):
 
 def train_all(config):
     train_novelty(config)
-    experiments = EXPERIMENTS if config.get('protocol', 'main') == 'main' else ('raw',)
+    experiments = (EXPERIMENTS if config.get('protocol', 'main') == 'main'
+                   and config.get('feature_profile', 'legacy') == 'legacy' else ('raw',))
     for experiment in experiments:
         train_experiment(config, experiment)
         evaluate_experiment(config, experiment)
@@ -443,12 +483,19 @@ def main():
     parser.add_argument('--protocol', choices=('main', 'hikari_holdout', 'credentials_holdout'), default='main')
     parser.add_argument('--experiment', choices=EXPERIMENTS)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--feature-profile', choices=('legacy', 'log_bytes'), default='legacy')
     parser.add_argument('--include-holdouts', action='store_true')
     args = parser.parse_args()
     if args.include_holdouts and (args.stage != 'all' or args.protocol != 'main'):
         parser.error('--include-holdouts requires --stage all --protocol main')
+    if args.feature_profile == 'log_bytes' and (args.protocol != 'main' or args.include_holdouts):
+        parser.error('The log_bytes repair uses main partitions without extra holdouts')
+    if args.feature_profile == 'log_bytes' and args.experiment not in (None, 'raw'):
+        parser.error('The log_bytes repair supports the raw experiment only')
     from .data import prepare
-    config = prepare(args.output or Path(__file__).parent / 'output' / args.protocol, args.protocol)
+    output_name = 'repair_log_bytes' if args.feature_profile == 'log_bytes' else args.protocol
+    config = prepare(args.output or Path(__file__).parent / 'output' / output_name,
+                     args.protocol, feature_profile=args.feature_profile)
     try:
         if args.stage == 'all':
             train_all(config)
@@ -464,7 +511,8 @@ def main():
             finalize(config)
         else:
             for name in ([args.experiment] if args.experiment else
-                         EXPERIMENTS if args.protocol == 'main' else ('raw',)):
+                         EXPERIMENTS if args.protocol == 'main'
+                         and args.feature_profile == 'legacy' else ('raw',)):
                 (train_experiment if args.stage == 'train' else evaluate_experiment)(config, name)
     except BaseException as error:
         _status(config, phase='interrupted' if isinstance(error, KeyboardInterrupt) else 'failed',

@@ -1,10 +1,10 @@
 # Saved logistic baseline
 
-This directory currently retains generated artifacts under `output/`. The
-original training notebook and the `evaluation.py` and `inference.py` source
-helpers are absent from this checkout. Restore the matching source revision
-before attempting to reproduce the original runs or the neural pipeline's
-evaluation and logistic comparison.
+This directory retains generated artifacts under `output/`, with the established
+`evaluation.py` and `inference.py` helpers restored from commit `4544ebb`.
+They support neural evaluation and reuse of the saved logistic detector. The
+original training notebook is not included in this checkout; reproducing the
+original logistic training runs requires that notebook from the matching history.
 
 ## Retained artifacts
 
@@ -29,6 +29,23 @@ The [neural pipeline](../neural/README.md) also saved a comparison of the frozen
 raw logistic model at a validation benign false-positive budget of 1%. These
 are different operating points of the same trained model; compare reports only
 after checking the threshold policy.
+
+The frozen logistic comparator always uses the original feature Parquets and
+checks both preprocessing artifact hashes. A neural candidate's logged or
+otherwise rescaled columns must never be fed to the old logistic weights, even
+if the feature names are unchanged. Cached comparison provenance includes the
+original evaluation-file footers, preprocessing hashes, detector hash and helper
+code hashes. A mismatch requires a fresh experiment output directory.
+
+From the repository root, reload the existing detector without retraining:
+
+```python
+from model.base.inference import load_detector, predict_features
+
+detector = load_detector("model/base/output/final_model.joblib")
+# feature_frame contains rows transformed with the matching original artifact.
+predictions = predict_features(feature_frame, detector)
+```
 
 New detector development lives in `model/neural/`. Neither baseline implements
 live packet ingestion or defensive actions.

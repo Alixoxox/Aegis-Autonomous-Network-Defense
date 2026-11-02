@@ -274,10 +274,14 @@ def _holdout_files(output, protocol):
     return {"R": files["train"]}, {s: files[s] for s in partitions if s != "train"}, artifact, manifest_path, originals
 
 
-def prepare(output_dir, protocol="main"):
+def prepare(output_dir, protocol="main", feature_profile="legacy"):
     """Prepare/reuse model-local inputs; never modify established preprocessing data."""
     if protocol not in ("main", "hikari_holdout", "credentials_holdout"):
         raise ValueError(f"Unknown protocol: {protocol}")
+    if feature_profile not in ("legacy", "log_bytes", "reliable_log_bytes"):
+        raise ValueError(f"Unknown feature profile: {feature_profile}")
+    if feature_profile != "legacy" and protocol != "main":
+        raise ValueError("Logged preprocessing currently supports main raw-only training")
     output = Path(output_dir).resolve()
     # Guard against accidentally writing config/cache into an existing input tree.
     protected = [FEATURES.resolve(), (ROOT / "model/base").resolve(), (ROOT / "model/DRL").resolve(),
@@ -286,9 +290,17 @@ def prepare(output_dir, protocol="main"):
         raise ValueError("Neural output overlaps a protected input directory")
     output.mkdir(parents=True, exist_ok=True)
     existing_config = output / "config.json"
-    if existing_config.exists() and json.loads(existing_config.read_text())["protocol"] != protocol:
-        raise ValueError("Output already belongs to another protocol")
-    if protocol == "main":
+    if existing_config.exists():
+        previous = json.loads(existing_config.read_text())
+        if previous["protocol"] != protocol or previous.get("feature_profile", "legacy") != feature_profile:
+            raise ValueError("Output already belongs to another protocol or feature profile")
+    if feature_profile == "reliable_log_bytes":
+        from .repair_inputs import prepare_reliable_logged_inputs
+        train, evaluation, artifact, manifest, extras = prepare_reliable_logged_inputs(output)
+    elif feature_profile == "log_bytes":
+        from .repair_inputs import prepare_logged_inputs
+        train, evaluation, artifact, manifest, extras = prepare_logged_inputs(output)
+    elif protocol == "main":
         train = {"R": str(FEATURES / "train.parquet"), "A": str(FEATURES / "train_augmented.parquet"),
                  "S": str(ROOT / "data/scapy/output/general_train/features.parquet")}
         evaluation = {s: str(FEATURES / f"{s}.parquet") for s in ("validation", "test", "unseen_test")}
@@ -302,7 +314,8 @@ def prepare(output_dir, protocol="main"):
     paths = list(train.values()) + list(evaluation.values()) + [artifact, manifest, Path(__file__),
              ROOT / "data/preProcessing/feature_engineering/pipeline.py"]
     fingerprints = [_fingerprint(p) for p in paths] + extras
-    signature = hashlib.sha256(json.dumps({"protocol": protocol, "inputs": fingerprints}, sort_keys=True).encode()).hexdigest()
+    signature = hashlib.sha256(json.dumps({"protocol": protocol, "feature_profile": feature_profile,
+                                         "inputs": fingerprints}, sort_keys=True).encode()).hexdigest()
     config_path = output / "config.json"
     if config_path.exists():
         config = json.loads(config_path.read_text(encoding="utf-8"))
@@ -314,7 +327,7 @@ def prepare(output_dir, protocol="main"):
             if required - set(file.schema_arrow.names): raise ValueError(f"Missing feature/metadata columns: {path}")
     counts = _census(train["R"])
     weights, benign_weights, audit = training_weights(counts)
-    config = dict(protocol=protocol, output_dir=str(output), model_features=features,
+    config = dict(protocol=protocol, feature_profile=feature_profile, output_dir=str(output), model_features=features,
                   preprocessor_path=str(Path(artifact).resolve()), preprocessor_manifest_path=str(Path(manifest).resolve()),
                   training_files=train, evaluation_files=evaluation, real_group_weights=weights,
                   benign_source_weights=benign_weights, signature=signature, fingerprints=fingerprints,
@@ -322,6 +335,9 @@ def prepare(output_dir, protocol="main"):
                   evaluation_rows={k: pq.ParquetFile(p).metadata.num_rows for k, p in evaluation.items()},
                   real_benign_rows=sum(n for (d, y, f), n in counts.items() if y == 0),
                   weight_audit=audit, seed=SEED, read_batch_size=BATCH_SIZE, shuffle_rows=SHUFFLE_ROWS)
+    if feature_profile == "reliable_log_bytes":
+        config["training_settings"] = {"learning_rate": .0003, "novelty_learning_rate": .001,
+                                       "selection_metric": "macro_f1"}
     pd.DataFrame(audit).to_csv(output / "training_weights.csv", index=False)
     _json(config_path, config)
     print(f"Prepared {protocol}: {config['training_rows']} training rows", flush=True)

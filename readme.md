@@ -12,8 +12,9 @@ mitigation, DRL, and a telemetry dashboard are future work.
 | Data preparation | Canonical schema, validation, resumable cleaning, split writing, family labels, and feature engineering |
 | Real data | Eight datasets; 35,166,326 training rows, without a row cap |
 | Training supplements | Separate augmentation and offline Scapy flow files |
-| Logistic baseline | Saved results from four training configurations; source helpers are currently missing |
+| Logistic baseline | Saved results from four training configurations, with evaluation and reload helpers |
 | Neural IDS | Raw-only MLP and benign-only autoencoder trained and evaluated, seed 42 |
+| Generalization comparison | Reliability-aware logged features, an MLP, shared autoencoder, and CPU XGBoost comparator implemented; full-data run pending |
 | Neural supplement experiments | Implemented options; not trained in the current run |
 | Mitigation | Deferred; no current IDS-to-DRL integration |
 
@@ -27,15 +28,16 @@ for counts, split rules, and limitations.
 Run commands from the repository root in your Python environment:
 
 ```powershell
-python -m pip install -r model/neural/requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-This includes the root data-processing dependencies and PyTorch. Use a
+This includes the data-processing and neural-model dependencies, including
+PyTorch. Use a
 Jupyter-capable environment to open the notebooks. Copy `.env.example` to `.env`
 if you do not already have a local configuration, then set `FYDP_DATA_ROOT` to
 your dataset directory. Optional path overrides are documented in the data guide.
 
-Parquet datasets, baseline outputs, and neural `output/main/` artifacts and logs
+Parquet datasets, baseline outputs, and neural experiment artifacts and logs
 are ignored by Git. Audit reports under neural `output/audit/` are not covered
 by those output rules; inspect Git status before adding them.
 A fresh clone needs separately supplied artifacts or a rebuild; committing the
@@ -51,16 +53,20 @@ code does not share the trained models.
 4. Open [the neural notebook](model/neural/ids.ipynb) and follow the
    [neural guide](model/neural/README.md) for training, evaluation, and inference.
 
+The isolated generalization comparison is implemented in
+`model/neural/combined.py`. It preserves the saved legacy model and selects a
+new classifier from validation only. It has not yet produced full-data scores.
+
 Existing feature Parquets and the trained neural export are available locally.
 The intermediate `splits/` and `splits_labeled/` directories have been removed;
 they must be regenerated only if rebuilding downstream features. Do not refit
 preprocessing to use the existing model: its saved feature contract must match.
 
-**Current rerun dependency:** the saved [logistic baseline](model/base/README.md)
-remains, but `model/base/evaluation.py` and `model/base/inference.py` are absent.
-Neural evaluation and finalization import these helpers, so those stages require
-the matching source files to be restored. Loading the existing neural export
-through `model.neural.inference` does not require them.
+The saved [logistic baseline](model/base/README.md) retains its established
+evaluation and inference helpers. Its comparison always uses the original
+feature files and verifies the matching preprocessing hashes, even when a new
+neural experiment uses different scaling. The original logistic training
+notebook is not included in this checkout.
 
 ## Evaluation boundaries
 
