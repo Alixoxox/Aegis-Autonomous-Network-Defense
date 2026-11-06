@@ -17,6 +17,36 @@ META = ["label", "source_dataset", "attack_category", "attack_family", "timestam
 FOCUS = "wednesday-28-02"
 
 
+def recall_ceiling(groups, max_fpr):
+    """Best recall any function of the exact 65-value vector could reach on this capture.
+
+    Flags vectors with the fewest benign rows per attack row until the benign budget
+    is spent. It memorizes this capture, so it is an upper bound and not an estimate.
+    """
+    attacks = groups["sum"].to_numpy(dtype=np.int64)
+    benign = groups["size"].to_numpy(dtype=np.int64) - attacks
+    candidates = attacks > 0
+    attacks, benign = attacks[candidates], benign[candidates]
+    order = np.argsort(benign / attacks, kind="stable")
+    budget = int(np.floor(max_fpr * (groups["size"] - groups["sum"]).sum()))
+    allowed = np.cumsum(benign[order]) <= budget
+    return float(attacks[order][allowed].sum() / attacks.sum())
+
+
+def attack_windows(when, labels, gap_minutes=10):
+    """Contiguous attack periods from the labels; a gap above gap_minutes splits them."""
+    times = when[labels == 1].sort_values()
+    breaks = times.diff() > pd.Timedelta(minutes=gap_minutes)
+    windows, in_window = [], np.zeros(len(when), dtype=bool)
+    for _, part in times.groupby(breaks.cumsum()):
+        start, end = part.iloc[0], part.iloc[-1]
+        inside = ((when >= start) & (when <= end)).to_numpy()
+        in_window |= inside
+        windows.append(dict(start=str(start), end=str(end), attacks=int(len(part)),
+                            benign=int((inside & (labels == 0)).sum())))
+    return windows, in_window
+
+
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     file = pq.ParquetFile(UNSEEN)
@@ -66,11 +96,21 @@ def main():
         timestamp_examples=focus.timestamp.astype(str).head(5).tolist() if "timestamp" in focus else [],
     )
 
+    report["vector_recall_ceiling"] = {f"fpr_{budget}": recall_ceiling(groups, budget)
+                                       for budget in (0., .01, .05)}
+
     # Stored order is the only ordering the split notes treat as reliable, and CIC-2018
     # timestamps use a 12-hour clock, so show both views.
     if "timestamp" in focus:
-        when = pd.to_datetime(focus.timestamp, errors="coerce", dayfirst=True)
+        when = pd.to_datetime(focus.timestamp, errors="coerce")
         report["timestamp_parse_failures"] = int(when.isna().sum())
+        report["attack_windows"], in_window = attack_windows(when, focus.label.to_numpy())
+        report["benign_rows_inside_attack_windows"] = int(((focus.label == 0).to_numpy() & in_window).sum())
+        report["attack_share_inside_windows"] = float(focus.label.to_numpy()[in_window].mean())
+        mixed_rows = focus.vector.isin(mixed.index).to_numpy()
+        benign_mixed = mixed_rows & (focus.label == 0).to_numpy()
+        report["mixed_benign_rows_inside_windows"] = int((benign_mixed & in_window).sum())
+        report["mixed_benign_rows_outside_windows"] = int((benign_mixed & ~in_window).sum())
         hourly = (focus.assign(date=when.dt.date, hour=when.dt.hour)
                   .groupby(["date", "hour"], dropna=False)["label"]
                   .agg(rows="size", attacks="sum").reset_index())
