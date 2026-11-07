@@ -1,0 +1,398 @@
+{
+  "fold": "HIKARI-2021",
+  "best_round": 300,
+  "held_train_rows": 195487,
+  "device": "cuda:0",
+  "train_rows_used": 17730047,
+  "operating": [
+    {
+      "group": "HIKARI-2021",
+      "rows": 81627,
+      "attacks": 5541,
+      "benign": 76086,
+      "precision": 0.12154547893748323,
+      "recall": 0.16350839198700595,
+      "f1": 0.1394382454790304,
+      "fpr": 0.08606051047498883,
+      "auroc": 0.5562757912838332,
+      "budget": 0.01,
+      "threshold": 0.9740042090415956
+    },
+    {
+      "group": "HIKARI-2021",
+      "rows": 81627,
+      "attacks": 5541,
+      "benign": 76086,
+      "precision": 0.23370050610300686,
+      "recall": 0.1416711784876376,
+      "f1": 0.17640449438202246,
+      "fpr": 0.033830139578897564,
+      "auroc": 0.5562757912838332,
+      "budget": 0.005,
+      "threshold": 2.212075233459473
+    },
+    {
+      "group": "HIKARI-2021",
+      "rows": 81627,
+      "attacks": 5541,
+      "benign": 76086,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "fpr": 0.00040743369345214625,
+      "auroc": 0.5562757912838332,
+      "budget": 0.002,
+      "threshold": 3.8366916179656987
+    },
+    {
+      "group": "HIKARI-2021",
+      "rows": 81627,
+      "attacks": 5541,
+      "benign": 76086,
+      "precision": null,
+      "recall": 0.0,
+      "f1": 0.0,
+      "fpr": 0.0,
+      "auroc": 0.5562757912838332,
+      "budget": 0.001,
+      "threshold": 4.961532592773438
+    }
+  ],
+  "inner_history": [
+    {
+      "round": 10,
+      "macro_f1": 0.4655746685934978,
+      "macro_recall": 0.38166323908504,
+      "threshold": 0.6956127285957338,
+      "validation_log_loss": 0.48025613330133726,
+      "validation_fpr": 0.006961702162844876
+    },
+    {
+      "round": 20,
+      "macro_f1": 0.48056952710288287,
+      "macro_recall": 0.3947510420017208,
+      "threshold": 1.0961855649948122,
+      "validation_log_loss": 0.3679325595705456,
+      "validation_fpr": 0.009672958340998964
+    },
+    {
+      "round": 30,
+      "macro_f1": 0.5954706329427072,
+      "macro_recall": 0.47596072142285945,
+      "threshold": 1.3367086648941042,
+      "validation_log_loss": 0.3042133213204652,
+      "validation_fpr": 0.008471125204388117
+    },
+    {
+      "round": 40,
+      "macro_f1": 0.7371145196396961,
+      "macro_recall": 0.6384703630640741,
+      "threshold": 1.2720303535461428,
+      "validation_log_loss": 0.2566815825107658,
+      "validation_fpr": 0.008277641231930644
+    },
+    {
+      "round": 50,
+      "macro_f1": 0.766599237335407,
+      "macro_recall": 0.6829829739520045,
+      "threshold": 1.308969020843506,
+      "validation_log_loss": 0.2284910744098359,
+      "validation_fpr": 0.00998923021905445
+    },
+    {
+      "round": 60,
+      "macro_f1": 0.7976664878903748,
+      "macro_recall": 0.7293788204547947,
+      "threshold": 1.2456778287887575,
+      "validation_log_loss": 0.20534555094585288,
+      "validation_fpr": 0.009846184376169223
+    },
+    {
+      "round": 70,
+      "macro_f1": 0.8537491750185872,
+      "macro_recall": 0.808231158283589,
+      "threshold": 1.1177444458007815,
+      "validation_log_loss": 0.18862470017069335,
+      "validation_fpr": 0.009991710782803906
+    },
+    {
+      "round": 80,
+      "macro_f1": 0.8654105608811866,
+      "macro_recall": 0.823554124605209,
+      "threshold": 1.0874588489532473,
+      "validation_log_loss": 0.17502212370861245,
+      "validation_fpr": 0.009998739046760694
+    },
+    {
+      "round": 90,
+      "macro_f1": 0.8848812540453412,
+      "macro_recall": 0.847131035325185,
+      "threshold": 1.1245483160018923,
+      "validation_log_loss": 0.1647446657192199,
+      "validation_fpr": 0.009775074882018186
+    },
+    {
+      "round": 100,
+      "macro_f1": 0.8906187439677445,
+      "macro_recall": 0.8554753006138999,
+      "threshold": 1.1496331691741946,
+      "validation_log_loss": 0.1554631490870275,
+      "validation_fpr": 0.009986749655304996
+    },
+    {
+      "round": 110,
+      "macro_f1": 0.8948846228530135,
+      "macro_recall": 0.8649750752883474,
+      "threshold": 1.1755954027175906,
+      "validation_log_loss": 0.1486583051662423,
+      "validation_fpr": 0.009987163082596572
+    },
+    {
+      "round": 120,
+      "macro_f1": 0.9015496424460903,
+      "macro_recall": 0.8737828738647183,
+      "threshold": 1.2003164291381838,
+      "validation_log_loss": 0.14179256875642487,
+      "validation_fpr": 0.009814763902009463
+    },
+    {
+      "round": 130,
+      "macro_f1": 0.9048710455844114,
+      "macro_recall": 0.8793361587775133,
+      "threshold": 1.211739778518677,
+      "validation_log_loss": 0.13740482500184814,
+      "validation_fpr": 0.009994604773844935
+    },
+    {
+      "round": 140,
+      "macro_f1": 0.9085757379292341,
+      "macro_recall": 0.8853261370051269,
+      "threshold": 1.242893695831299,
+      "validation_log_loss": 0.13175617482733804,
+      "validation_fpr": 0.009987163082596572
+    },
+    {
+      "round": 150,
+      "macro_f1": 0.909133492432177,
+      "macro_recall": 0.887277901922756,
+      "threshold": 1.238545894622803,
+      "validation_log_loss": 0.12818832207609435,
+      "validation_fpr": 0.009999979328635422
+    },
+    {
+      "round": 160,
+      "macro_f1": 0.915931172936883,
+      "macro_recall": 0.8979716537474515,
+      "threshold": 1.1644874811172488,
+      "validation_log_loss": 0.12332677398835902,
+      "validation_fpr": 0.00999625848301124
+    },
+    {
+      "round": 170,
+      "macro_f1": 0.9184428350035532,
+      "macro_recall": 0.9027586108761,
+      "threshold": 1.160239100456238,
+      "validation_log_loss": 0.11954046248633322,
+      "validation_fpr": 0.009999979328635422
+    },
+    {
+      "round": 180,
+      "macro_f1": 0.921923963907988,
+      "macro_recall": 0.9088304001861646,
+      "threshold": 1.1302739381790163,
+      "validation_log_loss": 0.11623527702570356,
+      "validation_fpr": 0.00999625848301124
+    },
+    {
+      "round": 190,
+      "macro_f1": 0.9274499113477573,
+      "macro_recall": 0.9195651997362265,
+      "threshold": 1.1539762020111086,
+      "validation_log_loss": 0.11161655842138185,
+      "validation_fpr": 0.009966491718017782
+    },
+    {
+      "round": 200,
+      "macro_f1": 0.9306223032845614,
+      "macro_recall": 0.926870538887644,
+      "threshold": 1.1341307163238528,
+      "validation_log_loss": 0.10762689132825497,
+      "validation_fpr": 0.00998137510051451
+    },
+    {
+      "round": 210,
+      "macro_f1": 0.9342141887571992,
+      "macro_recall": 0.9371522123344537,
+      "threshold": 1.0943086147308352,
+      "validation_log_loss": 0.10403529717334833,
+      "validation_fpr": 0.009992537637387057
+    },
+    {
+      "round": 220,
+      "macro_f1": 0.9371893366445159,
+      "macro_recall": 0.9425152763867773,
+      "threshold": 1.0660634040832522,
+      "validation_log_loss": 0.10097060638698695,
+      "validation_fpr": 0.009999979328635422
+    },
+    {
+      "round": 230,
+      "macro_f1": 0.9380137593736294,
+      "macro_recall": 0.9442390523637769,
+      "threshold": 1.0605397224426272,
+      "validation_log_loss": 0.0978737004051332,
+      "validation_fpr": 0.009994604773844935
+    },
+    {
+      "round": 240,
+      "macro_f1": 0.9384126125617583,
+      "macro_recall": 0.946306533228396,
+      "threshold": 1.0549998283386233,
+      "validation_log_loss": 0.0962262005144617,
+      "validation_fpr": 0.009996671910302814
+    },
+    {
+      "round": 250,
+      "macro_f1": 0.9388733524479272,
+      "macro_recall": 0.9476679912691286,
+      "threshold": 1.0461263656616213,
+      "validation_log_loss": 0.09434677163237883,
+      "validation_fpr": 0.009999565901343845
+    },
+    {
+      "round": 260,
+      "macro_f1": 0.939694584678425,
+      "macro_recall": 0.9495259133281008,
+      "threshold": 1.0218391418457033,
+      "validation_log_loss": 0.09147646971454064,
+      "validation_fpr": 0.009999565901343845
+    },
+    {
+      "round": 270,
+      "macro_f1": 0.9433949679534716,
+      "macro_recall": 0.9559523234365654,
+      "threshold": 0.9932063221931459,
+      "validation_log_loss": 0.08985408635590644,
+      "validation_fpr": 0.00999915247405227
+    },
+    {
+      "round": 280,
+      "macro_f1": 0.9447386172586042,
+      "macro_recall": 0.9590137337073265,
+      "threshold": 0.9946670532226564,
+      "validation_log_loss": 0.08829607237660225,
+      "validation_fpr": 0.00999915247405227
+    },
+    {
+      "round": 290,
+      "macro_f1": 0.9450119509009482,
+      "macro_recall": 0.9604653126455953,
+      "threshold": 0.9805927276611329,
+      "validation_log_loss": 0.08600297087587144,
+      "validation_fpr": 0.009982201955097662
+    },
+    {
+      "round": 300,
+      "macro_f1": 0.9457051918813425,
+      "macro_recall": 0.9623092328460694,
+      "threshold": 0.9740036129951478,
+      "validation_log_loss": 0.08413197681515626,
+      "validation_fpr": 0.009985095946138693
+    }
+  ],
+  "gpu_used_mib": 1617,
+  "seconds": 73.07988469999691,
+  "config": "spw076",
+  "params": {
+    "objective": "binary:logistic",
+    "tree_method": "hist",
+    "device": "cuda",
+    "grow_policy": "depthwise",
+    "max_depth": 6,
+    "max_bin": 128,
+    "eta": 0.05,
+    "min_child_weight": 1,
+    "reg_lambda": 1.0,
+    "reg_alpha": 0.0,
+    "gamma": 0.0,
+    "subsample": 1.0,
+    "colsample_bytree": 1.0,
+    "base_score": 0.5,
+    "seed": 42,
+    "scale_pos_weight": 0.76
+  },
+  "recipe": "R+A+S",
+  "features": "all",
+  "feature_names": [
+    "numeric__src_port",
+    "numeric__dst_port",
+    "numeric__duration",
+    "numeric__fwd_packets",
+    "numeric__bwd_packets",
+    "numeric__fwd_bytes",
+    "numeric__bwd_bytes",
+    "numeric__flow_bytes_per_sec",
+    "numeric__flow_packets_per_sec",
+    "numeric__fwd_packet_len_mean",
+    "numeric__bwd_packet_len_mean",
+    "numeric__packet_len_min",
+    "numeric__packet_len_max",
+    "numeric__packet_len_mean",
+    "numeric__packet_len_std",
+    "numeric__flow_iat_mean",
+    "numeric__flow_iat_std",
+    "numeric__flow_iat_max",
+    "numeric__flow_iat_min",
+    "numeric__syn_flag",
+    "numeric__ack_flag",
+    "numeric__rst_flag",
+    "numeric__fin_flag",
+    "numeric__psh_flag",
+    "numeric__total_packets",
+    "numeric__total_bytes",
+    "numeric__bytes_per_packet",
+    "numeric__fwd_bwd_packet_ratio",
+    "numeric__fwd_bwd_byte_ratio",
+    "numeric__fwd_packet_fraction",
+    "missing__missingindicator_src_port",
+    "missing__missingindicator_dst_port",
+    "missing__missingindicator_duration",
+    "missing__missingindicator_fwd_packets",
+    "missing__missingindicator_bwd_packets",
+    "missing__missingindicator_fwd_bytes",
+    "missing__missingindicator_bwd_bytes",
+    "missing__missingindicator_flow_bytes_per_sec",
+    "missing__missingindicator_flow_packets_per_sec",
+    "missing__missingindicator_fwd_packet_len_mean",
+    "missing__missingindicator_bwd_packet_len_mean",
+    "missing__missingindicator_packet_len_min",
+    "missing__missingindicator_packet_len_max",
+    "missing__missingindicator_packet_len_mean",
+    "missing__missingindicator_packet_len_std",
+    "missing__missingindicator_flow_iat_mean",
+    "missing__missingindicator_flow_iat_std",
+    "missing__missingindicator_flow_iat_max",
+    "missing__missingindicator_flow_iat_min",
+    "missing__missingindicator_syn_flag",
+    "missing__missingindicator_ack_flag",
+    "missing__missingindicator_rst_flag",
+    "missing__missingindicator_fin_flag",
+    "missing__missingindicator_psh_flag",
+    "missing__missingindicator_total_packets",
+    "missing__missingindicator_total_bytes",
+    "missing__missingindicator_bytes_per_packet",
+    "missing__missingindicator_fwd_bwd_packet_ratio",
+    "missing__missingindicator_fwd_bwd_byte_ratio",
+    "missing__missingindicator_fwd_packet_fraction",
+    "protocol__protocol_hopopt",
+    "protocol__protocol_icmp",
+    "protocol__protocol_missing",
+    "protocol__protocol_tcp",
+    "protocol__protocol_udp"
+  ],
+  "row_step": 2,
+  "rounds": 300,
+  "profile": "legacy",
+  "seed": 42,
+  "test_or_unseen_read": false
+}

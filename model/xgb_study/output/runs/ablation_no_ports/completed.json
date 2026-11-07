@@ -1,0 +1,34 @@
+{
+  "name": "ablation_no_ports",
+  "recipe": "R",
+  "features": "no_ports",
+  "full_data": false,
+  "train_rows": 17583163,
+  "validation_rows": 6702074,
+  "best_round": 253,
+  "completed_rounds": 300,
+  "threshold": 2.1652224063873295,
+  "best_validation": {
+    "macro_f1": 0.7416959611725737,
+    "macro_recall": 0.6717857189708095,
+    "threshold": 2.1652224063873295,
+    "validation_log_loss": 0.15742087412804923,
+    "validation_fpr": 0.009999635254606313
+  },
+  "validation_pooled": {
+    "group": "ALL",
+    "rows": 6702074,
+    "attacks": 4207183,
+    "benign": 2494891,
+    "precision": 0.9917399562894432,
+    "recall": 0.7119668909101411,
+    "f1": 0.8288820514296357,
+    "fpr": 0.009999635254606313,
+    "auroc": 0.9888885478680114
+  },
+  "device": "cuda:0",
+  "gpu_peak_mib": 2187,
+  "matrix_seconds": 1291.6573677999986,
+  "training_seconds": 28.29222270000173,
+  "test_or_unseen_read": false
+}

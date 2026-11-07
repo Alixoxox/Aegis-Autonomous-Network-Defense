@@ -1,0 +1,34 @@
+{
+  "name": "baseline_legacy_R_rowstep2",
+  "recipe": "R",
+  "features": "all",
+  "full_data": false,
+  "train_rows": 17583163,
+  "validation_rows": 6702074,
+  "best_round": 271,
+  "completed_rounds": 300,
+  "threshold": 1.5893754959106448,
+  "best_validation": {
+    "macro_f1": 0.8594696986323717,
+    "macro_recall": 0.8447974311515338,
+    "threshold": 1.5893754959106448,
+    "validation_log_loss": 0.09466706266439008,
+    "validation_fpr": 0.009229661736725172
+  },
+  "validation_pooled": {
+    "group": "ALL",
+    "rows": 6702074,
+    "attacks": 4207183,
+    "benign": 2494891,
+    "precision": 0.9940437498690515,
+    "recall": 0.9134368531152555,
+    "f1": 0.9520371460854585,
+    "fpr": 0.009229661736725172,
+    "auroc": 0.9950150679442431
+  },
+  "device": "cuda:0",
+  "gpu_peak_mib": 2267,
+  "matrix_seconds": 769.6646011999983,
+  "training_seconds": 251.06952339999953,
+  "test_or_unseen_read": false
+}

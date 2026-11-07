@@ -1,0 +1,5 @@
+source_dataset,rows,attacks,benign
+UWF-ZeekData\UWF-ZeekDataSum25-2,93251,46580,46671.0
+cic-2017\GeneratedLabelledFlows\TrafficLabelling\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv,225743,128027,97716.0
+cic-2017\GeneratedLabelledFlows\TrafficLabelling\Friday-WorkingHours-Morning.pcap_ISCX.csv,191031,1966,189065.0
+cic-2018\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv,606982,68857,538125.0

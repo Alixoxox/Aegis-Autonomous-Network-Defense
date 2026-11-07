@@ -1,0 +1,34 @@
+{
+  "name": "baseline_legacy_R_half",
+  "recipe": "R",
+  "features": "all",
+  "full_data": false,
+  "train_rows": 17602678,
+  "validation_rows": 6702074,
+  "best_round": 50,
+  "completed_rounds": 70,
+  "threshold": 1.456701159477234,
+  "best_validation": {
+    "macro_f1": 0.6055729606804758,
+    "macro_recall": 0.5369081760769623,
+    "threshold": 1.456701159477234,
+    "validation_log_loss": 0.22804707349550388,
+    "validation_fpr": 0.009774374912571332
+  },
+  "validation_pooled": {
+    "group": "ALL",
+    "rows": 6702074,
+    "attacks": 4207183,
+    "benign": 2494891,
+    "precision": 0.9912504067846841,
+    "recall": 0.6566662301116923,
+    "f1": 0.7899922279392716,
+    "fpr": 0.009774374912571332,
+    "auroc": 0.9835272532816834
+  },
+  "device": "cuda:0",
+  "gpu_peak_mib": 2269,
+  "matrix_seconds": 565.9283840999997,
+  "training_seconds": 59.94480199999998,
+  "test_or_unseen_read": false
+}

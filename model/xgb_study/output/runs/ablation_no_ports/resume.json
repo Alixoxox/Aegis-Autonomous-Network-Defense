@@ -1,0 +1,16 @@
+{
+  "completed_rounds": 300,
+  "best": {
+    "macro_f1": 0.7416959611725737,
+    "macro_recall": 0.6717857189708095,
+    "threshold": 2.1652224063873295,
+    "validation_log_loss": 0.15742087412804923,
+    "validation_fpr": 0.009999635254606313
+  },
+  "best_round": 253,
+  "significant": 0.7416959611725737,
+  "stale": 47,
+  "gpu_checked": true,
+  "gpu_peak_mib": 2187,
+  "device": "cuda:0"
+}

@@ -1,0 +1,10 @@
+source_dataset,label,attack_category,rows
+UWF-ZeekData\UWF-ZeekDataSum25-2,0,benign,46671
+UWF-ZeekData\UWF-ZeekDataSum25-2,1,mitre:discovery,23720
+UWF-ZeekData\UWF-ZeekDataSum25-2,1,mitre:reconnaissance,22860
+cic-2017\GeneratedLabelledFlows\TrafficLabelling\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv,0,benign,97716
+cic-2017\GeneratedLabelledFlows\TrafficLabelling\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv,1,cic:ddos,128027
+cic-2017\GeneratedLabelledFlows\TrafficLabelling\Friday-WorkingHours-Morning.pcap_ISCX.csv,0,benign,189065
+cic-2017\GeneratedLabelledFlows\TrafficLabelling\Friday-WorkingHours-Morning.pcap_ISCX.csv,1,cic:bot,1966
+cic-2018\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv,0,benign,538125
+cic-2018\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv,1,cic:infiltration,68857

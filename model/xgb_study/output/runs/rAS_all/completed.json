@@ -1,0 +1,34 @@
+{
+  "name": "rAS_all",
+  "recipe": "R+A+S",
+  "features": "all",
+  "full_data": false,
+  "train_rows": 17925534,
+  "validation_rows": 6702074,
+  "best_round": 297,
+  "completed_rounds": 300,
+  "threshold": 1.5353296995162966,
+  "best_validation": {
+    "macro_f1": 0.8673239559775796,
+    "macro_recall": 0.8730845691588085,
+    "threshold": 1.5353296995162966,
+    "validation_log_loss": 0.08669714451166026,
+    "validation_fpr": 0.009785197028647745
+  },
+  "validation_pooled": {
+    "group": "ALL",
+    "rows": 6702074,
+    "attacks": 4207183,
+    "benign": 2494891,
+    "precision": 0.9937851974007447,
+    "recall": 0.9278866643072098,
+    "f1": 0.9597060249760767,
+    "fpr": 0.009785197028647745,
+    "auroc": 0.9955569530305705
+  },
+  "device": "cuda:0",
+  "gpu_peak_mib": 2303,
+  "matrix_seconds": 1171.846844300002,
+  "training_seconds": 461.45020289999957,
+  "test_or_unseen_read": false
+}

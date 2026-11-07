@@ -1,0 +1,34 @@
+{
+  "name": "rAS_all_spw150",
+  "recipe": "R+A+S",
+  "features": "all",
+  "full_data": false,
+  "train_rows": 17925534,
+  "validation_rows": 6702074,
+  "best_round": 266,
+  "completed_rounds": 300,
+  "threshold": 1.946505904197693,
+  "best_validation": {
+    "macro_f1": 0.8587923049192224,
+    "macro_recall": 0.8604924500524324,
+    "threshold": 1.946505904197693,
+    "validation_log_loss": 0.0950238145959806,
+    "validation_fpr": 0.009587192386360768
+  },
+  "validation_pooled": {
+    "group": "ALL",
+    "rows": 6702074,
+    "attacks": 4207183,
+    "benign": 2494891,
+    "precision": 0.9938344464186611,
+    "recall": 0.916417945214173,
+    "f1": 0.9535574725720447,
+    "fpr": 0.009587192386360768,
+    "auroc": 0.9951391220056203
+  },
+  "device": "cuda:0",
+  "gpu_peak_mib": 2303,
+  "matrix_seconds": 789.348024100007,
+  "training_seconds": 257.51549619999423,
+  "test_or_unseen_read": false
+}
