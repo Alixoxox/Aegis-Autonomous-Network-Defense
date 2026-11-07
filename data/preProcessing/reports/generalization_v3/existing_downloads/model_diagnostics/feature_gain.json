@@ -1,0 +1,368 @@
+{
+  "root": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\generalization_v2",
+  "expected_experiment": "raw+scapy+aug",
+  "expected_seeds": [
+    42,
+    43,
+    44
+  ],
+  "missing_seeds": [
+    42,
+    43,
+    44
+  ],
+  "incomplete_seeds": [],
+  "runs": [],
+  "seed_summary": [],
+  "interpretation": "Wilson intervals are descriptive per-flow binomial intervals; correlated flows can make them optimistic. Seeds share evaluation data and are not pooled. Previously exposed unseen captures are diagnostics. Optional score diagnostics supply exact source AUROC/AP only within the configured memory guard; one-class ranking is unavailable.",
+  "tree_gain": {
+    "model": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\generalization_combined\\final_model\\classifier.ubj",
+    "sha256": "50746528c099fc052fd61b9d44cf8dc7bfcafc5ac2e6dc3415590e103a026301",
+    "importance_type": "total_gain",
+    "groups": [
+      {
+        "group": "ports",
+        "total_gain": 77784742.0,
+        "share": 0.18206296845251554
+      },
+      {
+        "group": "missingness",
+        "total_gain": 62248964.958496094,
+        "share": 0.14569992844406965
+      },
+      {
+        "group": "other",
+        "total_gain": 287207168.3339844,
+        "share": 0.6722371031034148
+      }
+    ],
+    "features": [
+      {
+        "feature": "numeric__dst_port",
+        "group": "ports",
+        "total_gain": 58577672.0
+      },
+      {
+        "feature": "protocol__protocol_udp",
+        "group": "other",
+        "total_gain": 44657608.0
+      },
+      {
+        "feature": "missing__missingindicator_bwd_packets",
+        "group": "missingness",
+        "total_gain": 44591236.0
+      },
+      {
+        "feature": "numeric__total_packets",
+        "group": "other",
+        "total_gain": 39725636.0
+      },
+      {
+        "feature": "numeric__src_port",
+        "group": "ports",
+        "total_gain": 19207070.0
+      },
+      {
+        "feature": "numeric__ack_flag",
+        "group": "other",
+        "total_gain": 16317027.0
+      },
+      {
+        "feature": "numeric__psh_flag",
+        "group": "other",
+        "total_gain": 15175240.0
+      },
+      {
+        "feature": "numeric__fwd_packets",
+        "group": "other",
+        "total_gain": 14973805.0
+      },
+      {
+        "feature": "protocol__protocol_tcp",
+        "group": "other",
+        "total_gain": 13836644.0
+      },
+      {
+        "feature": "numeric__flow_iat_max",
+        "group": "other",
+        "total_gain": 13230968.0
+      },
+      {
+        "feature": "numeric__fwd_bwd_packet_ratio",
+        "group": "other",
+        "total_gain": 12226071.0
+      },
+      {
+        "feature": "numeric__duration",
+        "group": "other",
+        "total_gain": 10920076.0
+      },
+      {
+        "feature": "numeric__flow_packets_per_sec",
+        "group": "other",
+        "total_gain": 10860265.0
+      },
+      {
+        "feature": "numeric__flow_iat_mean",
+        "group": "other",
+        "total_gain": 9282383.0
+      },
+      {
+        "feature": "numeric__fwd_bwd_byte_ratio",
+        "group": "other",
+        "total_gain": 9164670.0
+      },
+      {
+        "feature": "numeric__packet_len_max",
+        "group": "other",
+        "total_gain": 9059713.0
+      },
+      {
+        "feature": "numeric__flow_iat_min",
+        "group": "other",
+        "total_gain": 8952540.0
+      },
+      {
+        "feature": "numeric__bwd_packets",
+        "group": "other",
+        "total_gain": 7898775.0
+      },
+      {
+        "feature": "numeric__fwd_bytes",
+        "group": "other",
+        "total_gain": 7470170.0
+      },
+      {
+        "feature": "numeric__flow_bytes_per_sec",
+        "group": "other",
+        "total_gain": 7031310.0
+      },
+      {
+        "feature": "missing__missingindicator_duration",
+        "group": "missingness",
+        "total_gain": 6144182.5
+      },
+      {
+        "feature": "numeric__bwd_packet_len_mean",
+        "group": "other",
+        "total_gain": 5732168.5
+      },
+      {
+        "feature": "numeric__fin_flag",
+        "group": "other",
+        "total_gain": 4260441.5
+      },
+      {
+        "feature": "numeric__bytes_per_packet",
+        "group": "other",
+        "total_gain": 4108821.0
+      },
+      {
+        "feature": "missing__missingindicator_bytes_per_packet",
+        "group": "missingness",
+        "total_gain": 3879280.25
+      },
+      {
+        "feature": "missing__missingindicator_src_port",
+        "group": "missingness",
+        "total_gain": 3793198.0
+      },
+      {
+        "feature": "numeric__flow_iat_std",
+        "group": "other",
+        "total_gain": 3791978.25
+      },
+      {
+        "feature": "numeric__rst_flag",
+        "group": "other",
+        "total_gain": 3710747.25
+      },
+      {
+        "feature": "numeric__bwd_bytes",
+        "group": "other",
+        "total_gain": 3171587.25
+      },
+      {
+        "feature": "missing__missingindicator_flow_bytes_per_sec",
+        "group": "missingness",
+        "total_gain": 3075956.25
+      },
+      {
+        "feature": "numeric__total_bytes",
+        "group": "other",
+        "total_gain": 2866351.25
+      },
+      {
+        "feature": "numeric__packet_len_min",
+        "group": "other",
+        "total_gain": 2695709.5
+      },
+      {
+        "feature": "numeric__fwd_packet_fraction",
+        "group": "other",
+        "total_gain": 2360767.5
+      },
+      {
+        "feature": "numeric__syn_flag",
+        "group": "other",
+        "total_gain": 1147092.25
+      },
+      {
+        "feature": "numeric__packet_len_std",
+        "group": "other",
+        "total_gain": 1140335.875
+      },
+      {
+        "feature": "numeric__fwd_packet_len_mean",
+        "group": "other",
+        "total_gain": 702146.25
+      },
+      {
+        "feature": "numeric__packet_len_mean",
+        "group": "other",
+        "total_gain": 511892.1875
+      },
+      {
+        "feature": "missing__missingindicator_total_bytes",
+        "group": "missingness",
+        "total_gain": 392482.53125
+      },
+      {
+        "feature": "protocol__protocol_icmp",
+        "group": "other",
+        "total_gain": 217269.265625
+      },
+      {
+        "feature": "missing__missingindicator_fwd_bytes",
+        "group": "missingness",
+        "total_gain": 90905.5625
+      },
+      {
+        "feature": "missing__missingindicator_flow_iat_mean",
+        "group": "missingness",
+        "total_gain": 88413.8671875
+      },
+      {
+        "feature": "missing__missingindicator_flow_iat_min",
+        "group": "missingness",
+        "total_gain": 61257.40625
+      },
+      {
+        "feature": "missing__missingindicator_dst_port",
+        "group": "missingness",
+        "total_gain": 47659.6875
+      },
+      {
+        "feature": "missing__missingindicator_fwd_packet_len_mean",
+        "group": "missingness",
+        "total_gain": 31943.583984375
+      },
+      {
+        "feature": "missing__missingindicator_flow_packets_per_sec",
+        "group": "missingness",
+        "total_gain": 28529.8671875
+      },
+      {
+        "feature": "missing__missingindicator_bwd_bytes",
+        "group": "missingness",
+        "total_gain": 22120.7265625
+      },
+      {
+        "feature": "protocol__protocol_missing",
+        "group": "other",
+        "total_gain": 6959.505859375
+      },
+      {
+        "feature": "missing__missingindicator_fwd_bwd_byte_ratio",
+        "group": "missingness",
+        "total_gain": 1170.2724609375
+      },
+      {
+        "feature": "missing__missingindicator_fwd_bwd_packet_ratio",
+        "group": "missingness",
+        "total_gain": 628.45361328125
+      },
+      {
+        "feature": "missing__missingindicator_fwd_packets",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_bwd_packet_len_mean",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_packet_len_min",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_packet_len_max",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_packet_len_mean",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_packet_len_std",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_flow_iat_std",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_flow_iat_max",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_syn_flag",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_ack_flag",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_rst_flag",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_fin_flag",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_psh_flag",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_total_packets",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "missing__missingindicator_fwd_packet_fraction",
+        "group": "missingness",
+        "total_gain": 0.0
+      },
+      {
+        "feature": "protocol__protocol_hopopt",
+        "group": "other",
+        "total_gain": 0.0
+      }
+    ],
+    "interpretation": "Training split gain is descriptive; correlated features and source shortcuts require controlled ablations."
+  }
+}

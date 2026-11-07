@@ -4,6 +4,7 @@ import ast
 from collections import Counter, defaultdict
 import hashlib
 import json
+import numbers
 from pathlib import Path
 
 import joblib
@@ -62,6 +63,8 @@ def source_group(source):
     if "cic-version-update-2024" in text: return "UNSW-CIC2024"
     if text.startswith("dapt2020"): return "DAPT2020"
     if "hikari2021" in text: return "HIKARI-2021"
+    if text.startswith("hikari2022/"): return "HIKARI-2022"
+    if text.startswith("pdmfc/"): return "PDMFC"
     if text.startswith("processed_network_dataset/"): return "ToN-IoT"
     if text.split("/")[0].endswith("_attackers_only"): return "LITNET-2020"
     raise ValueError(f"Unrecognized real source: {source}")
@@ -71,9 +74,24 @@ def _key(dataset, label, family):
     return json.dumps([str(dataset), int(label), str(family)], separators=(",", ":"))
 
 
-def training_weights(counts):
-    """counts maps (dataset, binary label, family) to original real-row counts."""
-    if not counts or any(n <= 0 for n in counts.values()):
+def training_weights(counts, policy="legacy", attack_share=None, family_policy="sqrt", support_floor=100):
+    """Allocate loss budgets using real training counts, never synthetic support.
+
+    Attack families use sqrt(n), equal mass, or guarded equal mass with score
+    min(1,n/support_floor). Dataset/class budgets and benign weighting are fixed
+    independently. The default preserves historical square-root weighting.
+    """
+    if policy not in ("legacy", "equal_dataset"):
+        raise ValueError(f"Unknown weighting policy: {policy}")
+    if family_policy not in ('sqrt','equal','guarded_equal'):
+        raise ValueError('Unknown family_policy')
+    if (isinstance(support_floor,bool) or not isinstance(support_floor,numbers.Real)
+            or not np.isfinite(support_floor) or support_floor<=0):
+        raise ValueError('support_floor must be finite and positive')
+    if attack_share is not None and not 0 < attack_share < 1:
+        raise ValueError("attack_share must be strictly between zero and one")
+    if not counts or any(isinstance(n,bool) or not isinstance(n,numbers.Real)
+                         or not np.isfinite(n) or n <= 0 or int(n)!=n for n in counts.values()):
         raise ValueError("Training groups must have positive counts")
     datasets = Counter()
     groups = defaultdict(list)
@@ -85,27 +103,149 @@ def training_weights(counts):
     denominator = sum(np.sqrt(n) for n in datasets.values())
     weights, audit = {}, []
     for dataset, n_dataset in sorted(datasets.items()):
-        dataset_mass = np.sqrt(n_dataset) / denominator
+        dataset_mass = 1 / len(datasets) if policy == "equal_dataset" else np.sqrt(n_dataset) / denominator
         labels = [label for d, label in groups if d == dataset]
         for label in labels:
             entries = groups[dataset, label]
-            roots = sum(np.sqrt(n) for _, n in entries)
+            def family_score(n):
+                if label==0 or family_policy=='sqrt': return float(np.sqrt(n))
+                return 1. if family_policy=='equal' else min(1.,float(n)/support_floor)
+            scores={family:family_score(n) for family,n in entries}
+            roots = sum(scores.values())
             for family, n in entries:
-                mass = dataset_mass / len(labels) * np.sqrt(n) / roots
+                class_mass = (attack_share if label else 1 - attack_share) if (
+                    attack_share is not None and len(labels) == 2) else 1 / len(labels)
+                mass = dataset_mass * class_mass * scores[family] / roots
                 weight = float(total * mass / n)
                 weights[_key(dataset, label, family)] = weight
                 audit.append(dict(dataset=dataset, label=label, attack_family=family,
-                                  rows=n, row_weight=weight, weighted_share=float(mass)))
+                                  rows=n, real_family_rows=n, row_weight=weight, weighted_share=float(mass),
+                                  family_policy=family_policy if label==1 else 'sqrt',
+                                  family_support_floor=float(support_floor),family_support_score=scores[family],
+                                  class_weighted_share=float(dataset_mass*class_mass),
+                                  family_share_within_class=float(scores[family]/roots)))
     benign = {d: sum(n for (g, y, _), n in counts.items() if g == d and y == 0)
               for d in datasets}
     benign = {d: n for d, n in benign.items() if n}
     benign_total = sum(benign.values())
     roots = sum(np.sqrt(n) for n in benign.values())
-    benign_weights = {d: float(benign_total / (np.sqrt(n) * roots)) for d, n in benign.items()}
+    benign_weights = {d: float(benign_total / (len(benign) * n) if policy == "equal_dataset"
+                               else benign_total / (np.sqrt(n) * roots)) for d, n in benign.items()}
     return weights, benign_weights, audit
 
 
-def _census(path):
+def supplementary_loss_caps(real_family_mass, supplement_family_mass,
+                            max_fraction=.1, synthetic_only_fraction=.01):
+    """Cap expected supplement loss globally, per source, and per family.
+
+    Inputs are nonnegative *weighted* masses, after the real loss weights have
+    been assigned. Family names must describe the intended real target, not the
+    synthetic scenario name. A and S share a family's budget, while benign is
+    treated as its own family. Returned scalars multiply the existing row loss
+    weights; this changes neither the number of rows nor evaluation sets.
+    """
+    if not 0 < max_fraction < 1 or not 0 < synthetic_only_fraction < 1:
+        raise ValueError('Loss fractions must be strictly between zero and one')
+    if not real_family_mass or not supplement_family_mass:
+        raise ValueError('Real and supplement family masses are required')
+    if set(supplement_family_mass) - {'A', 'S'}:
+        raise ValueError('Supplement keys must be A or S')
+    def validate(values):
+        for family, mass in values.items():
+            if (not isinstance(family, str) or not family or isinstance(mass, bool)
+                    or not isinstance(mass, numbers.Real) or not np.isfinite(mass) or mass < 0):
+                raise ValueError('Family masses must be finite and nonnegative')
+    validate(real_family_mass)
+    for values in supplement_family_mass.values(): validate(values)
+    total_real = float(sum(real_family_mass.values()))
+    if total_real <= 0:
+        raise ValueError('Total real family mass must be positive')
+    totals = Counter()
+    for values in supplement_family_mass.values(): totals.update(values)
+    family_factor = {
+        family: min(1., (float(real_family_mass.get(family, 0.))
+                         if real_family_mass.get(family, 0.) > 0
+                         else synthetic_only_fraction * total_real) / mass) if mass else 1.
+        for family, mass in totals.items()
+    }
+    family_scales = {kind: {family: family_factor[family] for family in values}
+                     for kind, values in supplement_family_mass.items()}
+    post_family = {kind: sum(float(mass) * family_factor[family]
+                             for family, mass in values.items())
+                   for kind, values in supplement_family_mass.items()}
+    budget = total_real * max_fraction / (1 - max_fraction) / len(supplement_family_mass)
+    global_scales = {kind: min(1., budget / mass) if mass else 1.
+                     for kind, mass in post_family.items()}
+    effective = {kind: {family: float(mass) * family_factor[family] * global_scales[kind]
+                        for family, mass in values.items()}
+                 for kind, values in supplement_family_mass.items()}
+    audit = dict(real_family_mass={k: float(v) for k, v in real_family_mass.items()},
+                 original_supplementary_mass={k: dict(v) for k, v in supplement_family_mass.items()},
+                 family_scales=family_scales, global_scales=global_scales,
+                 effective_supplementary_mass=effective,
+                 total_real_mass=total_real,
+                 total_effective_supplementary_mass=sum(map(sum, (v.values() for v in effective.values()))))
+    return family_scales, global_scales, audit
+
+
+def capture_factors(counts, policy='equal'):
+    """Equal source-capture contribution inside each dataset/class/family group."""
+    if policy not in ('none', 'equal'):
+        raise ValueError('capture balance must be none or equal')
+    if policy == 'none':
+        return {_key(source, label, family): 1. for source, label, family in counts}
+    totals = Counter()
+    captures = Counter()
+    for (source, label, family), rows in counts.items():
+        group = (source_group(source), label, family)
+        totals[group] += rows
+        captures[group] += 1
+    return {_key(source, label, family): totals[source_group(source), label, family] /
+            (captures[source_group(source), label, family] * rows)
+            for (source, label, family), rows in counts.items()}
+
+
+def weight_concentration_audit(capture_counts, group_weights, factors=None):
+    """Exact real-training weight concentration from bounded census metadata."""
+    entries = []
+    for (source, label, family), rows in capture_counts.items():
+        weight = float(group_weights[_key(source_group(source), label, family)])
+        if factors is not None:
+            weight *= float(factors[_key(source, label, family)])
+        if rows <= 0 or not np.isfinite(weight) or weight <= 0:
+            raise ValueError('Weight audit requires positive counts and finite positive weights')
+        entries.append(dict(source=source, label=int(label), family=family, rows=int(rows),
+                            row_weight=weight, mass=rows*weight, squared_mass=rows*weight*weight))
+    if not entries:
+        raise ValueError('Weight audit requires real training rows')
+    rows = sum(e['rows'] for e in entries)
+    mass = sum(e['mass'] for e in entries)
+    squares = sum(e['squared_mass'] for e in entries)
+    ordered = sorted(entries, key=lambda e: e['squared_mass'], reverse=True)
+    for entry in ordered:
+        entry['weighted_share'] = entry['mass']/mass
+        entry['squared_weight_share'] = entry['squared_mass']/squares
+    return dict(rows=rows, weighted_mass=mass, mean_weight=mass/rows,
+                max_weight=max(e['row_weight'] for e in entries),
+                effective_sample_size=mass*mass/squares,
+                effective_sample_fraction=mass*mass/squares/rows,
+                largest_contributions=ordered[:10])
+
+
+def classifier_weight_normalizer(config, experiment):
+    """One frozen scale for the whole objective; never normalize per minibatch."""
+    keys = EXPERIMENTS[experiment]
+    rows = sum(config['training_rows'][key] for key in keys)
+    audit = config.get('supplementary_loss_audit', {})
+    mass = float(config['training_rows']['R'])
+    effective = audit.get('effective_supplementary_mass', {})
+    mass += sum(sum(effective[key].values()) for key in keys if key != 'R')
+    if rows <= 0 or not np.isfinite(mass) or mass <= 0:
+        raise ValueError('Objective rows and weighted mass must be positive')
+    return float(rows / mass)
+
+
+def _census(path, by_capture=False):
     counts = Counter()
     rows = 0
     with pq.ParquetFile(path) as file:
@@ -114,9 +254,10 @@ def _census(path):
             frame = table.group_by(["source_dataset", "label", "attack_family"]).aggregate(
                 [("label", "count")]).to_pandas()
             for row in frame.itertuples(index=False):
-                if row.label not in (0, 1) or pd.isna(row.attack_family):
+                if row.label not in (0, 1) or pd.isna(row.attack_family) or str(row.attack_family).strip().lower() in ('', 'unmapped', 'unknown'):
                     raise ValueError("Training needs known binary labels and families")
-                counts[source_group(row.source_dataset), int(row.label), str(row.attack_family)] += int(row.label_count)
+                source = str(row.source_dataset) if by_capture else source_group(row.source_dataset)
+                counts[source, int(row.label), str(row.attack_family)] += int(row.label_count)
             before, rows = rows, rows + batch.num_rows
             if rows // 1000000 != before // 1000000:
                 print(f"Training metadata census: {rows:,}/{file.metadata.num_rows:,}", flush=True)
@@ -168,7 +309,10 @@ def _holdout_files(output, protocol):
     originals = [_fingerprint(p) for p in inputs]
     originals += [_fingerprint(Path(pool.__file__)), _fingerprint(ROOT / "data/preProcessing/7-label-merge.py")]
     source_signature = hashlib.sha256(json.dumps(
-        {"protocol": protocol, "inputs": originals, "data_code": _hash(__file__)}, sort_keys=True).encode()).hexdigest()
+        {"protocol": protocol, "inputs": originals, "data_code": _hash(__file__),
+         "split_policy": {"extra_unseen": sorted(set(pool.EXTRA_UNSEEN)),
+                          "unseen": sorted(set(pool.UNSEEN)), "blocks": pool.K,
+                          "pattern": pool.PAT.tolist()}}, sort_keys=True).encode()).hexdigest()
     stage = output / "canonical"
     stage.mkdir(exist_ok=True)
     stage_manifest = stage / "completed.json"
@@ -344,11 +488,13 @@ def prepare(output_dir, protocol="main", feature_profile="legacy"):
     return config
 
 
-def _values(batch, names):
+def _values(batch, names, numeric_clip=10.):
     values = np.column_stack([batch.column(n).to_numpy(zero_copy_only=False) for n in names])
     if not np.isfinite(values).all(): raise ValueError("Nonfinite model input")
     numeric = [i for i, n in enumerate(names) if n.startswith("numeric__")]
-    values[:, numeric] = np.clip(values[:, numeric], -10, 10)
+    if numeric_clip is not None:
+        if not np.isfinite(numeric_clip) or numeric_clip <= 0: raise ValueError('Invalid numeric clip')
+        values[:, numeric] = np.clip(values[:, numeric], -numeric_clip, numeric_clip)
     return np.asarray(values, dtype=np.float32, order="C")
 
 
@@ -390,8 +536,33 @@ def iter_buffers(config, experiment, epoch, start_buffer=0, benign_only=False):
                         lookup = [_key(d, label, family) for d, label, family in zip(datasets, y, frame.attack_family)]
                         try: w = np.array([config["real_group_weights"][k] for k in lookup], dtype=np.float32)
                         except KeyError as error: raise ValueError(f"Supplement has no real training donor group: {error}") from error
+                    if not benign_only and config.get('real_capture_factors'):
+                        capture_keys = [_key(s, label, family) for s, label, family in zip(frame.source_dataset, y, frame.attack_family)]
+                        try: w *= np.array([config['real_capture_factors'][k] for k in capture_keys], dtype=np.float32)
+                        except KeyError as error: raise ValueError(f'Missing capture weight: {error}') from error
+                if key != 'R':
+                    family_config = config.get('supplementary_family_weights')
+                    if family_config is not None and key not in family_config:
+                        raise ValueError(f'Missing supplementary family weight map for {key}')
+                    family_weights = family_config[key] if family_config is not None else None
+                    if family_weights is not None:
+                        try:
+                            family_scales = np.array([family_weights[str(f)] for f in frame.attack_family],
+                                                     dtype=np.float32)
+                        except KeyError as error:
+                            raise ValueError(f'Missing supplementary family weight: {error}') from error
+                        if not np.isfinite(family_scales).all() or not (family_scales > 0).all():
+                            raise ValueError('Invalid supplementary family weight')
+                        w *= family_scales
+                    scale = float(config.get('supplementary_loss_scales', {}).get(key, 1.))
+                    if not np.isfinite(scale) or scale <= 0:
+                        raise ValueError('Invalid supplementary loss scale')
+                    w *= scale
+                normalizer = 1. if benign_only else float(config.get('classifier_weight_normalizer', 1.))
+                if not np.isfinite(normalizer) or normalizer <= 0: raise ValueError('Invalid objective normalizer')
+                w *= normalizer
                 if not np.isfinite(w).all() or not (w > 0).all(): raise ValueError("Invalid training weight")
-                parts.append((_values(batch, names)[mask], y, w))
+                parts.append((_values(batch, names, config.get('numeric_clip', 10.))[mask], y, w))
                 buffered += len(y)
                 if buffered >= SHUFFLE_ROWS:
                     values = flush()
@@ -407,9 +578,11 @@ def iter_buffers(config, experiment, epoch, start_buffer=0, benign_only=False):
 
 def iter_evaluation(config, split):
     with pq.ParquetFile(config["evaluation_files"][split]) as file:
-        for batch in file.iter_batches(batch_size=BATCH_SIZE, columns=config["model_features"] + META, use_threads=False):
-            metadata = batch.select(META).to_pandas()
+        optional=[name for name in ('hikari_training_known_ambiguous','hikari_partition_ambiguous',
+                                    'timestamp','evaluation_capture') if name in file.schema_arrow.names]
+        for batch in file.iter_batches(batch_size=BATCH_SIZE, columns=config["model_features"] + META + optional, use_threads=False):
+            metadata = batch.select(META+optional).to_pandas()
             y = metadata.label.to_numpy()
             if not np.isin(y, [0, 1]).all(): raise ValueError("Unknown evaluation label")
             metadata["dataset"] = metadata.source_dataset.map(source_group)
-            yield _values(batch, config["model_features"]), y.astype(np.uint8), metadata
+            yield _values(batch, config["model_features"], config.get('numeric_clip', 10.)), y.astype(np.uint8), metadata

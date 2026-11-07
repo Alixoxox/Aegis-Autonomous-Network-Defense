@@ -24,6 +24,10 @@ BACKENDS = ("mlp", "xgboost")
 SPLITS = ("validation", "test", "unseen_test")
 
 
+def _experiment(config):
+    return config.get('experiment','raw') if config.get('selection_policy') in ('low_fpr_v3','shared_cutoff_v4') else 'raw'
+
+
 def _run_signature(config):
     paths = [Path(__file__), Path(training.__file__), Path(__file__).with_name("inference.py"),
              Path(__file__).with_name("tree_baseline.py")]
@@ -36,9 +40,19 @@ def choose_backend(candidates):
     """Select on validation macro F1, then recall, then lower log loss."""
     if set(candidates) != set(BACKENDS):
         raise ValueError("Both classifier candidates are required")
+    if len({value.get('selection_policy','legacy') for value in candidates.values()})!=1:
+        raise ValueError('Candidate selection policies differ')
     ranked = []
     for order, name in enumerate(BACKENDS):
         metrics = candidates[name]
+        if metrics.get('selection_policy') == 'shared_cutoff_v4':
+            ranked.append(((metrics['macro_recall'],metrics['macro_f1'],-metrics['selection_log_loss'],-order),name))
+            continue
+        if metrics.get('selection_policy') == 'low_fpr_v3':
+            if not np.isfinite([metrics['selection_score'],metrics['selection_log_loss']]).all():
+                raise ValueError('Nonfinite selection statistics')
+            ranked.append(((metrics['selection_score'],-metrics['selection_log_loss'],-order),name))
+            continue
         if not all(np.isfinite(metrics[key]) for key in
                    ("macro_f1", "macro_recall", "validation_log_loss", "validation_fpr", "threshold")):
             raise ValueError("Nonfinite validation candidate metric")
@@ -56,8 +70,8 @@ def _models(config, backend, tree_path):
     novelty.load_state_dict(torch.load(novelty_path, map_location="cpu", weights_only=True))
     novelty.eval()
     if backend == "mlp":
-        classifier = build_classifier(len(names))
-        classifier.load_state_dict(torch.load(Path(config["output_dir"]) / "raw/best.pt",
+        classifier = build_classifier(len(names),config.get('classifier_architecture','mlp'))
+        classifier.load_state_dict(torch.load(training._directory(config,_experiment(config)) / 'best.pt',
                                               map_location="cpu", weights_only=True))
         classifier.eval()
     else:
@@ -67,7 +81,7 @@ def _models(config, backend, tree_path):
 
 
 def _model_path(config, backend, tree_path):
-    return Path(config["output_dir"]) / "raw/best.pt" if backend == "mlp" else Path(tree_path)
+    return training._directory(config,_experiment(config)) / 'best.pt' if backend == "mlp" else Path(tree_path)
 
 
 def _score_split(config, classifier, novelty, split, destination, signature):
@@ -79,6 +93,8 @@ def _score_split(config, classifier, novelty, split, destination, signature):
         saved = json.loads(marker.read_text(encoding="utf-8"))
         if saved["signature"] != signature or training._hash(destination) != saved["sha256"]:
             raise ValueError(f"Scored partition fingerprint mismatch: {split}")
+        if config.get('selection_policy') in ('low_fpr_v3','shared_cutoff_v4') and saved.get('input_sha256')!=training._hash(config['evaluation_files'][split]):
+            raise ValueError('Scored input/order identity changed')
         return np.load(destination, mmap_mode="r")
     rows = pq.ParquetFile(config["evaluation_files"][split]).metadata.num_rows
     temporary = destination.with_suffix(".tmp.npy")
@@ -87,8 +103,10 @@ def _score_split(config, classifier, novelty, split, destination, signature):
     groups, offset = {}, 0
     try:
         for x, y, metadata in iter_evaluation(config, split):
-            scores, errors = score_values(x, classifier, novelty, config["model_features"])
-            names = metadata["dataset"].astype(str).to_numpy()
+            scores, errors = score_values(x, classifier, novelty, config["model_features"], numeric_clip=config.get('numeric_clip',10.))
+            names = (training.capture_group_names(metadata,config,split).to_numpy()
+                     if config.get('selection_policy')=='shared_cutoff_v4' else
+                     metadata['source_dataset' if config.get('selection_policy')=='low_fpr_v3' else 'dataset'].astype(str).to_numpy())
             ids = np.fromiter((groups.setdefault(name, len(groups)) for name in names),
                               dtype=np.uint16, count=len(names))
             end = offset + len(y)
@@ -106,7 +124,8 @@ def _score_split(config, classifier, novelty, split, destination, signature):
         values = None
         temporary.replace(destination)
         training._json(marker, dict(signature=signature, sha256=training._hash(destination),
-                                    rows=rows, datasets=groups, split=split))
+                                    rows=rows, datasets=groups, split=split,
+                                    input_sha256=(training._hash(config['evaluation_files'][split]) if config.get('selection_policy') in ('low_fpr_v3','shared_cutoff_v4') else None)))
         return np.load(destination, mmap_mode="r")
     except BaseException:
         if values is not None:
@@ -122,6 +141,19 @@ def _validation(config, backend, tree_path, signature):
     score_signature = f"{signature}:{backend}:{model_hash}:{ae_hash}"
     output = Path(config["output_dir"]) / "candidates" / backend
     output.mkdir(parents=True, exist_ok=True)
+    if config.get('selection_policy') in ('low_fpr_v3','shared_cutoff_v4'):
+        evaluation={**config,'evaluation_files':{**config['evaluation_files'],'selection':config.get('selection_file') or config['evaluation_files']['selection']}}
+        values=_score_split(evaluation,classifier,novelty,'selection',output/'selection.npy',score_signature)
+        if config.get('selection_policy')=='shared_cutoff_v4':
+            from .data import source_group
+            groups=json.loads((output/'selection.json').read_text())['datasets']
+            dataset_ids=np.empty(len(values),dtype=object)
+            for name,code in groups.items(): dataset_ids[values['dataset']==code]=source_group(name)
+            result=training.recovery_selection_statistics(values['label'],values['score'],values['dataset'],dataset_ids,max_fpr=training._settings(config)['max_fpr'])
+        else:
+            result=training.selection_statistics(values['label'],values['score'],values['dataset'],training._settings(config)['max_fpr'])
+        training._json(output/'selection_metrics.json',dict(signature=score_signature,**result))
+        return result
     values = _score_split(config, classifier, novelty, "validation",
                           output / "validation.npy", score_signature)
     result = training.validation_statistics(values["label"], values["score"], values["dataset"],
@@ -252,6 +284,9 @@ def _export(config, backend, tree_path, threshold, novelty_threshold, signature,
                  "novelty.pt": Path(config["output_dir"]) / "novelty/best.pt",
                  "preprocessor.joblib": Path(config["preprocessor_path"]),
                  "preprocessor.json": Path(config["preprocessor_manifest_path"])}
+    if config.get('selection_policy') in ('low_fpr_v3','shared_cutoff_v4'):
+        artifacts.update({name:Path(config['output_dir'])/'selected'/name
+                          for name in ('calibration.json','calibration.freeze.json')})
     for name, source in artifacts.items():
         if source.resolve() != (destination / name).resolve():
             shutil.copy2(source, destination / name)
@@ -265,12 +300,24 @@ def _export(config, backend, tree_path, threshold, novelty_threshold, signature,
                     signature=signature, seed=42, test_used_for_selection=False,
                     artifact_sha256={name: training._hash(destination / name) for name in artifacts},
                     interpretation="Flow-record monitoring; a suspicious flag alone does not authorize blocking.")
+    if config.get('selection_policy') in ('low_fpr_v3','shared_cutoff_v4'):
+        contract.update(contract_version=3,numeric_clip=config.get('numeric_clip',10.),
+            alert_policy=config.get('alert_policy','classifier_only'),measurement_policy=config.get('measurement_policy','explicit_profile_v1'),
+            selection_policy=config.get('selection_policy','low_fpr_v3'),context_requirements=config.get('context_requirements',{}),
+            label_policy=config.get('label_policy',{}),split_provenance=config.get('split_provenance',{}),
+            experiment=_experiment(config),seed=training._settings(config)['seed'],
+            classifier_architecture=config.get('classifier_architecture','mlp') if backend=='mlp' else 'mlp',
+            label_policy_version=config.get('label_policy_version','legacy'),feature_set=config.get('feature_set','full'))
+        if backend=='mlp' and config.get('classifier_architecture')=='residual_mlp':
+            contract['architecture']['classifier']=dict(width=128,residual_blocks=2,linear_layers_per_block=2)
     training._json(destination / "contract.json", contract)
     load_detector(destination)
     return destination
 
 
 def _evaluate_selected(config, tree_path, candidates, signature):
+    if config.get('selection_policy') in ('low_fpr_v3','shared_cutoff_v4'):
+        return _evaluate_selected_v3(config,tree_path,candidates,signature)
     output = Path(config["output_dir"])
     selection_path = output / "selection.json"
     winner = choose_backend(candidates)
@@ -329,11 +376,44 @@ def _evaluate_selected(config, tree_path, candidates, signature):
     return final
 
 
+def _evaluate_selected_v3(config,tree_path,candidates,signature):
+    """Shared comparator policy with independent, one-time calibration."""
+    output=Path(config['output_dir']); comparator_winner=choose_backend(candidates); winner='mlp'
+    training._json(output/'selection.json',dict(signature=signature,classifier_backend=winner,
+        candidates=candidates,comparator_winner=comparator_winner,deployment_constraint='neural_only',
+        test_used_for_selection=False,selection_policy='low_fpr_v3'))
+    models=_models(config,winner,tree_path)
+    paths={'classifier':_model_path(config,winner,tree_path),'novelty':output/'novelty/best.pt'}
+    calibration_config={**config,'output_dir':str(output/'candidates')}
+    calibrated=training.calibrate_frozen(calibration_config,winner,models=models,model_paths=paths)
+    folder=output/'selected'; folder.mkdir(exist_ok=True)
+    reports=[]
+    score_signature=f'{signature}:{winner}:{training._hash(paths["classifier"])}:{training._hash(paths["novelty"])}'
+    for split in ('selection','calibration','test','unseen_test'):
+        values=_score_split(config,*models,split,folder/f'{split}.npy',score_signature)
+        result=training._extra_metrics(values['label'],values['score'],values['error'],
+            calibrated['threshold'],calibrated['novelty_threshold'])
+        result.update(training.dataset_statistics(values['label'],values['score'],values['dataset'],calibrated['threshold']))
+        result.update(split=split,classifier_backend=winner,threshold=calibrated['threshold'],
+            novelty_threshold=calibrated['novelty_threshold'],selection_policy='low_fpr_v3',signature=score_signature)
+        training._json(folder/f'{split}_metrics.json',result)
+        training._breakdown(config,split,values,calibrated['threshold'],calibrated['novelty_threshold']).to_csv(folder/f'{split}_breakdown.csv',index=False)
+        reports.append(result); del values
+    for name in ('calibration.json','calibration.freeze.json'):
+        shutil.copy2(training._directory(calibration_config,winner)/name,folder/name)
+    final=_export(config,winner,tree_path,calibrated['threshold'],calibrated['novelty_threshold'],signature,output/'final_model')
+    _comparison_report(output,winner,reports)
+    return final
+
+
 def run(config):
-    """Resume all steps in the isolated output; never train supplements."""
+    """Resume matched classifier inputs; old protocols retain real-only fitting."""
     if config.get("protocol") != "main" or config.get("feature_profile") != "reliable_log_bytes":
         raise ValueError("The combined run requires the main reliable_log_bytes profile")
-    if set(config["training_files"]) != {"R"}:
+    from .data import EXPERIMENTS
+    experiment=_experiment(config)
+    if experiment not in EXPERIMENTS: raise ValueError('Unknown comparator experiment')
+    if set(config['training_files']) != set(EXPERIMENTS[experiment]):
         raise ValueError("The combined run requires real-only training inputs")
     output = Path(config["output_dir"])
     signature = _run_signature(config)
@@ -341,7 +421,7 @@ def run(config):
         from .tree_baseline import train_tree
         tree_path = train_tree(config, output / "tree")
         training.train_novelty(config)
-        training.train_experiment(config, "raw")
+        training.train_experiment(config, experiment)
         candidates = {backend: _validation(config, backend, tree_path, signature)
                       for backend in BACKENDS}
         return _evaluate_selected(config, tree_path, candidates, signature)

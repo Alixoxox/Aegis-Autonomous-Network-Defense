@@ -28,6 +28,25 @@ PARAMS = dict(objective='binary:logistic', booster='gbtree', tree_method='hist',
               seed=42, disable_default_eval_metric=True)
 
 
+def resolved_parameters(config, settings):
+    profile=config.get('tree_profile', 'regularized' if config.get('contract_version',1)>=3 else 'legacy')
+    if profile not in ('legacy','regularized'): raise ValueError('Unknown tree profile')
+    params={**PARAMS,'nthread':settings['threads'],
+            'seed':config.get('training_settings',{}).get('seed',config.get('seed',42))}
+    if profile=='regularized': params.update(subsample=.8,colsample_bytree=.8,min_child_weight=5)
+    return params
+
+
+def _selection_config(config):
+    if config.get('selection_policy')=='shared_cutoff_v4':
+        raise ValueError('Recovery pilots support neural classifiers only; use the recovery runner')
+    if config.get('selection_policy')=='low_fpr_v3':
+        path=config.get('selection_file') or config['evaluation_files'].get('selection')
+        if not path: raise ValueError('Tree v3 requires independent selection data')
+        return {**config,'evaluation_files':{**config['evaluation_files'],'validation':path}}
+    return config
+
+
 def _hash(path):
     with Path(path).open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -43,11 +62,11 @@ def load_tree(path):
     return xgb.Booster(model_file=Path(path))
 
 
-def score_tree(booster, x, names):
+def score_tree(booster, x, names, numeric_clip=10.):
     """Return float64 margins, preserving strict nextafter cutoff comparisons."""
     if booster.feature_names is not None and list(booster.feature_names) != list(names):
         raise ValueError('Tree feature order differs from the input contract')
-    values = prepare_values(x, names)
+    values = prepare_values(x, names, numeric_clip)
     scores = np.asarray(booster.inplace_predict(values, predict_type='margin'), dtype=np.float64)
     if scores.shape != (len(values),) or not np.isfinite(scores).all():
         raise ValueError('Tree returned invalid decision margins')
@@ -78,9 +97,10 @@ class _Resources:
 
 class _Iterator(xgb.DataIter):
     """Every reset starts the same full-row, aligned feature/label/weight stream."""
-    def __init__(self, factory, names, expected_rows, cache_prefix, resources):
+    def __init__(self, factory, names, expected_rows, cache_prefix, resources, numeric_clip=10.):
         self.factory, self.names, self.expected_rows = factory, names, expected_rows
         self.resources, self.stream, self.rows, self.batch = resources, None, 0, None
+        self.numeric_clip = numeric_clip
         super().__init__(cache_prefix=str(cache_prefix), release_data=True)
 
     def reset(self):
@@ -96,7 +116,7 @@ class _Iterator(xgb.DataIter):
             if self.rows != self.expected_rows:
                 raise ValueError(f'Tree iterator read {self.rows:,} rows; expected {self.expected_rows:,}')
             return False
-        x = prepare_values(x, self.names)
+        x = prepare_values(x, self.names, self.numeric_clip)
         labels = np.asarray(labels, dtype=np.float32)
         if labels.shape != (len(x),) or not np.isin(labels, [0, 1]).all():
             raise ValueError('Tree labels must be aligned binary values')
@@ -113,7 +133,8 @@ class _Iterator(xgb.DataIter):
 
 
 def _training_batches(config):
-    for _, x, labels, weights in data.iter_buffers(config, 'raw', epoch=0):
+    experiment=config.get('experiment','raw') if config.get('selection_policy')=='low_fpr_v3' else 'raw'
+    for _, x, labels, weights in data.iter_buffers(config, experiment, epoch=0):
         yield x, labels, weights
 
 
@@ -126,7 +147,8 @@ def _validation_metadata(config):
     labels, groups = [], []
     for _, y, metadata in data.iter_evaluation(config, 'validation'):
         labels.append(y)
-        groups.append(metadata['dataset'].astype('category').to_numpy())
+        column='source_dataset' if config.get('selection_policy')=='low_fpr_v3' else 'dataset'
+        groups.append(metadata[column].astype('category').to_numpy())
     if not labels:
         raise ValueError('Empty tree validation partition')
     # Compact dataset IDs avoid retaining an object string for every row.
@@ -137,11 +159,14 @@ def _validation_metadata(config):
 
 
 def _signature(config, settings, params):
-    paths = [Path(config['training_files']['R']), Path(config['evaluation_files']['validation']),
+    experiment=config.get('experiment','raw') if config.get('selection_policy')=='low_fpr_v3' else 'raw'
+    keys=data.EXPERIMENTS[experiment]
+    paths = [*[Path(config['training_files'][key]) for key in keys], Path(config['evaluation_files']['validation']),
              Path(config['preprocessor_path']), Path(config['preprocessor_manifest_path'])]
     helpers = [Path(__file__), Path(data.__file__), Path(__file__).with_name('training.py'),
                Path(__file__).with_name('inference.py')]
-    record = dict(config=config['signature'], version=xgb.__version__, settings=settings, params=params,
+    record = dict(config=config['signature'], experiment=experiment, version=xgb.__version__, settings=settings, params=params,
+                  objective_normalizer=config.get('classifier_weight_normalizer',1.), numeric_clip=config.get('numeric_clip',10.),
                   inputs=[data._fingerprint(path) for path in paths],
                   code={path.name: _hash(path) for path in helpers})
     return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
@@ -171,19 +196,25 @@ class _Selection(xgb.callback.TrainingCallback):
     def after_iteration(self, model, epoch, evals_log):
         self.resources.check()
         scores = np.asarray(model.predict(self.validation, output_margin=True), dtype=np.float64)
-        result = summarize_validation(scores, self.labels, self.groups)
+        v3 = self.settings.get('selection_policy')=='low_fpr_v3'
+        if v3:
+            from .training import selection_statistics
+            result=selection_statistics(self.labels,scores,self.groups,self.settings.get('max_fpr',.01))
+        else:
+            result = summarize_validation(scores, self.labels, self.groups)
         self.state['completed_rounds'] = model.num_boosted_rounds()
-        key = lambda value: (value['macro_f1'], value['macro_recall'], -value['validation_log_loss'])
+        key = (lambda value: (value['selection_score'],-value['selection_log_loss'])) if v3 else (lambda value: (value['macro_f1'], value['macro_recall'], -value['validation_log_loss']))
         if self.state['best_validation'] is None or key(result) > key(self.state['best_validation']):
             self.state.update(best_validation=result, best_round=self.state['completed_rounds'], new_best=True)
-        if result['macro_f1'] > self.state['significant_score'] + self.settings['min_delta']:
-            self.state['significant_score'], self.state['stale'] = result['macro_f1'], 0
+        score=result['selection_score'] if v3 else result['macro_f1']
+        if score > self.state['significant_score'] + self.settings['min_delta']:
+            self.state['significant_score'], self.state['stale'] = score, 0
         else:
             self.state['stale'] += 1
         self.state['history'].append(dict(round=self.state['completed_rounds'], **result))
         _commit_round(self.output, model, self.state)
         print(f'Tree round {self.state["completed_rounds"]}/{self.settings["max_rounds"]}: '
-              f'validation macro F1={result["macro_f1"]:.6f}; best round={self.state["best_round"]}', flush=True)
+              f'selection score={score:.6f}; best round={self.state["best_round"]}', flush=True)
         return self.state['stale'] >= self.settings['patience']
 
 
@@ -199,14 +230,16 @@ class _Pilot(xgb.callback.TrainingCallback):
 
 def train_tree(config, output_dir):
     """Resource-pilot and train the full raw comparator; never read test/unseen."""
+    config = _selection_config(config)
     output = Path(output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
     settings = {**DEFAULTS, **config.get('tree_settings', {})}
+    settings.update(selection_policy=config.get('selection_policy','legacy'),max_fpr=config.get('training_settings',{}).get('max_fpr',.01))
     if (not isinstance(settings['max_rounds'], int) or settings['max_rounds'] < 1 or
             not isinstance(settings['patience'], int) or settings['patience'] < 1 or
             settings['min_delta'] < 0 or settings['threads'] < 1):
         raise ValueError('Invalid tree training settings')
-    params = {**PARAMS, 'nthread': settings['threads']}
+    params = resolved_parameters(config, settings)
     signature = _signature(config, settings, params)
     done = output / 'completed.json'
     if done.exists():
@@ -226,7 +259,8 @@ def train_tree(config, output_dir):
                 raise ValueError('Tree checkpoint hash mismatch')
     resources = _Resources(output, settings)
     resources.check(start=True)
-    expected_train = int(config['training_rows']['R'])
+    experiment=config.get('experiment','raw') if config.get('selection_policy')=='low_fpr_v3' else 'raw'
+    expected_train = sum(int(config['training_rows'][key]) for key in data.EXPERIMENTS[experiment])
     expected_validation = pq.ParquetFile(config['evaluation_files']['validation']).metadata.num_rows
     labels, groups = _validation_metadata(config)
     if len(labels) != expected_validation:
@@ -236,9 +270,9 @@ def train_tree(config, output_dir):
     dtrain = dvalid = learner = selection = pilot = failure = None
     with tempfile.TemporaryDirectory(prefix='xgb-', dir=cache_root) as cache:
         train_it = _Iterator(lambda: _training_batches(config), config['model_features'], expected_train,
-                             Path(cache) / 'train', resources)
+                             Path(cache) / 'train', resources, config.get('numeric_clip',10.))
         valid_it = _Iterator(lambda: _validation_batches(config), config['model_features'], expected_validation,
-                             Path(cache) / 'validation', resources)
+                             Path(cache) / 'validation', resources, config.get('numeric_clip',10.))
         try:
             dtrain = xgb.ExtMemQuantileDMatrix(train_it, max_bin=128, nthread=settings['threads'], enable_categorical=False)
             dvalid = xgb.ExtMemQuantileDMatrix(valid_it, max_bin=128, ref=dtrain,
@@ -268,6 +302,7 @@ def train_tree(config, output_dir):
                              completed_rounds=state['completed_rounds'], best_validation=state['best_validation'],
                              best_sha256=_hash(output / 'best.ubj'), test_used_for_selection=False,
                              training_rows=expected_train, validation_rows=expected_validation,
+                             experiment=experiment, tree_profile=config.get('tree_profile','regularized' if config.get('contract_version',1)>=3 else 'legacy'),
                              parameters=params, resources=resources.report()))
         except BaseException as error:
             # Tracebacks from native training retain matrix/model references.

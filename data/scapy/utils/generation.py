@@ -129,6 +129,8 @@ class GenerationConfig:
     impairments: dict = field(default_factory=lambda: IMPAIRMENTS.copy())
     network_profiles: dict = field(default_factory=lambda: NETWORK_PROFILES.copy())
     load_profiles: dict = field(default_factory=lambda: LOAD_PROFILES.copy())
+    # Opt in to identical endpoint/network/load seeds for each attack/control pair.
+    paired_network_conditions: bool = False
 
 
 MASK = 0xFFFFFFFF
@@ -1021,6 +1023,8 @@ def generate_capture(scenario, seed, start, config=None):
     hosts = Hosts(host_seed)
     network = str(rng.choice(list(config.network_profiles)))
     probabilities = [0.5, 0.3, 0.2] if scenario in TARGETED_SCENARIOS or scenario in ("normal_tcp", "normal_udp") or (family and not attack) else [0.05, 0.35, 0.6]
+    if config.paired_network_conditions and family in SCENARIO_PAIRS:
+        probabilities = [0.5, 0.3, 0.2]
     load = str(rng.choice(list(config.load_profiles), p=probabilities))
     lo, hi = config.load_profiles[load]
     mean_gap = float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
@@ -1163,7 +1167,9 @@ def generate_captures(*, seed=42, captures_per_scenario=3, config=None, scenario
     for completed, position in enumerate(scheduler.permutation(capture_count), 1):
         scenario_position, run = divmod(int(position), captures_per_scenario)
         scenario = selected[scenario_position]
-        capture_seed = int(np.random.SeedSequence([seed, scenario_indices[scenario], run]).generate_state(1)[0])
+        family = SCENARIO_FAMILIES.get(scenario)
+        seed_scenario = family if config.paired_network_conditions and family in SCENARIO_PAIRS else scenario
+        capture_seed = int(np.random.SeedSequence([seed, scenario_indices[seed_scenario], run]).generate_state(1)[0])
         label, category = SCENARIOS[scenario]
         capture_id = f"{scenario}-seed{seed}-run{run + 1:02d}"
         build = partial(generate_capture, scenario, capture_seed, float(scheduler.uniform(0, 86400)), config=config)

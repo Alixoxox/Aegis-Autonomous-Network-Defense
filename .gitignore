@@ -1,16 +1,22 @@
 __pycache__/
 .env
 .venv/
+.codex/
+.opencode/
+*.sqlite
 .local-deps/
 *.pyc
 *.pyo
 *.parquet
 data/scapy/output/
 model/base/output/
-model/neural/output/main
-model/neural/output/repair_log_bytes/
-model/neural/output/generalization_combined/
-model/neural/output/*.log
+model/neural/output/*
+!model/neural/output/audit/
+data/preProcessing/outputs/generalization_*/
 .ipynb_checkpoints/
 .pytest_cache/
 .ruff_cache/
+*.log
+# Share the graph; keep caches and generated state local.
+graphify-out/*
+!graphify-out/graph.json

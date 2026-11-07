@@ -17,6 +17,49 @@ from ..inference import load_detector, predict_features, prepare_values
 
 
 class TrainingTests(unittest.TestCase):
+    def test_per_source_validation_caps_small_sources_without_changing_default(self):
+        labels = np.array([0] * 10 + [1, 1, 1])
+        scores = np.array([0.] * 9 + [9., 5., 10., 11.])
+        sources = np.array([0] * 9 + [1, 0, 1, 2])
+        pooled = training.validation_statistics(labels, scores, sources, .1)
+        self.assertEqual(pooled['threshold'], np.nextafter(0., np.inf))
+        guarded = training.validation_statistics(labels, scores, sources, .1, per_source_fpr=True)
+        self.assertEqual(guarded['threshold'], np.nextafter(9., np.inf))
+        for source in (0, 1):
+            benign = (labels == 0) & (sources == source)
+            self.assertLessEqual(np.mean(scores[benign] >= guarded['threshold']), .1)
+        self.assertAlmostEqual(guarded['macro_recall'], 2 / 3)
+
+    def test_score_can_group_captures_and_validation_uses_source_budget(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / 'validation.parquet'
+            frame = pd.DataFrame({'numeric__x': [0.] * 9 + [9., 5., 10.],
+                                  'label': [0] * 10 + [1, 1],
+                                  'source_dataset': ['HIKARI2022/a.csv'] * 9 + ['HIKARI2022/b.csv'] * 3,
+                                  'attack_family': ['benign'] * 10 + ['test', 'test'],
+                                  'attack_category': ['benign'] * 10 + ['test', 'test'],
+                                  'dataset': ['HIKARI-2022'] * 12})
+            frame.to_parquet(path)
+            config = dict(model_features=['numeric__x'], evaluation_files={'validation': str(path)},
+                          evaluation_group='source', per_source_fpr=True,
+                          training_settings={'max_fpr': .1})
+            classifier = torch.nn.Identity()
+            values, groups = training._score(config, classifier, None, 'validation', root / 'scores.npy')
+            ids = np.unique(values['dataset'])
+            del values
+            self.assertEqual(set(groups), {'HIKARI2022/a.csv', 'HIKARI2022/b.csv'})
+            self.assertEqual(len(ids), 2)
+            result = training._validation(config, classifier, root)
+            self.assertEqual(result['threshold'], np.nextafter(9., np.inf))
+            self.assertAlmostEqual(result['macro_recall'], .5)
+            self.assertAlmostEqual(result['macro_family_recall'], .5)
+            config.pop('evaluation_group')
+            config.pop('per_source_fpr')
+            legacy, groups = training._score(config, classifier, None, 'validation', root / 'legacy.npy')
+            del legacy
+            self.assertEqual(groups, {'HIKARI-2022': 0})
+
     def test_log_profile_refuses_supplement_experiments(self):
         config = dict(feature_profile='log_bytes')
         with self.assertRaisesRegex(ValueError, 'raw experiment only'):
@@ -184,7 +227,140 @@ class TrainingTests(unittest.TestCase):
                     training.train_experiment(mismatched, 'raw')
 
 
+class ExternalEvaluationTests(unittest.TestCase):
+    def _fixture(self, root):
+        external = root / 'pdmfc.parquet'
+        pd.DataFrame({'numeric__x': [0., 1.], 'label': [0, 1],
+                      'source_dataset': ['PDMFC/benign.csv', 'PDMFC/attack.csv'],
+                      'attack_family': ['benign', 'dos'],
+                      'attack_category': ['benign', 'pdmfc:dos']}).to_parquet(external)
+        config = dict(output_dir=str(root), signature='external-fixture',
+                      model_features=['numeric__x'], external_test_file=str(external),
+                      training_files={'R': str(root / 'train.parquet')}, evaluation_files={})
+        signature = training._signature(config)
+        for name, model in [('raw', training.build_classifier(1)), ('novelty', training.build_autoencoder(1))]:
+            for parameter in model.parameters():
+                parameter.data.zero_()
+            training._save(root / name / 'best.pt', model.state_dict())
+            training._json(root / name / 'completed.json', dict(signature=signature,
+                           best_sha256=training._hash(root / name / 'best.pt'),
+                           best_validation={'threshold': .5}))
+        training._json(root / 'raw/calibration.json', dict(signature=signature, threshold=.5, novelty_threshold=.25))
+        training._json(root / 'selection.json', dict(signature=signature, experiment='raw', test_used_for_selection=False))
+        return config
+
+    def test_export_contract_preserves_label_split_and_validation_policies(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self._fixture(root)
+            config.update(label_policy_version='original_unverified',
+                          split_provenance={'method': 'whole_capture', 'manifest_sha256': 'fixture'},
+                          per_source_fpr=True, evaluation_group='source')
+            joblib.dump({'fixture': True}, root / 'preprocessor.joblib')
+            training._json(root / 'preprocessor.json', {'model_features': ['numeric__x']})
+            config.update(preprocessor_path=str(root / 'preprocessor.joblib'),
+                          preprocessor_manifest_path=str(root / 'preprocessor.json'))
+            training._bundle(config, 'raw', .5, .25, root / 'final_model')
+            contract = json.loads((root / 'final_model/contract.json').read_text())
+            self.assertEqual(contract['label_policy_version'], 'original_unverified')
+            self.assertEqual(contract['split_provenance'], {'method': 'whole_capture', 'manifest_sha256': 'fixture'})
+            self.assertTrue(contract['per_source_fpr'])
+            self.assertEqual(contract['evaluation_group'], 'source')
+
+    def test_external_evaluation_uses_frozen_thresholds_and_reuses_matching_report(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = self._fixture(root)
+            selection_hash = training._hash(root / 'selection.json')
+            with patch.object(training, 'select_threshold', side_effect=AssertionError('external calibration')):
+                result = training.evaluate_external(config)
+                repeated = training.evaluate_external(config)
+            self.assertEqual(result, repeated)
+            self.assertEqual(result['rows'], 2)
+            self.assertEqual(result['threshold'], .5)
+            self.assertEqual(result['novelty_threshold'], .25)
+            self.assertEqual(result['recall'], 0.)
+            self.assertEqual(result['attack_unknown_rate'], 1.)
+            self.assertFalse(result['test_used_for_selection'])
+            self.assertIn('controlled', result['interpretation'].lower())
+            self.assertEqual(training._hash(root / 'selection.json'), selection_hash)
+            self.assertEqual(config['evaluation_files'], {})
+            breakdown = pd.read_csv(root / 'raw/external_test_breakdown.csv')
+            self.assertIn('PDMFC/attack.csv', set(breakdown['value']))
+            frame = pd.read_parquet(config['external_test_file'])
+            frame.loc[1, 'numeric__x'] = 2.
+            frame.to_parquet(config['external_test_file'])
+            with self.assertRaisesRegex(ValueError, 'fingerprint'):
+                training.evaluate_external(config)
+
+    def test_external_evaluation_requires_final_selection_and_frozen_artifacts(self):
+        for broken in ('selection', 'classifier', 'novelty', 'calibration', 'threshold'):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = self._fixture(root)
+                if broken == 'selection':
+                    (root / 'selection.json').unlink()
+                elif broken in ('classifier', 'novelty'):
+                    path = root / ('raw' if broken == 'classifier' else 'novelty') / 'best.pt'
+                    with path.open('ab') as stream:
+                        stream.write(b'changed')
+                else:
+                    path = root / 'raw/calibration.json'
+                    saved = json.loads(path.read_text())
+                    saved['signature' if broken == 'calibration' else 'threshold'] = 'changed'
+                    training._json(path, saved)
+                with self.assertRaises(ValueError):
+                    training.evaluate_external(config)
+                self.assertFalse((root / 'raw/external_test_metrics.json').exists())
+
+    def test_external_evaluation_rejects_training_overlap_non_pdmfc_and_invalid_labels(self):
+        for broken in ('training_overlap', 'source', 'label'):
+            with self.subTest(broken=broken), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                config = self._fixture(root)
+                if broken == 'training_overlap':
+                    config['training_files']['R'] = config['external_test_file']
+                else:
+                    frame = pd.read_parquet(config['external_test_file'])
+                    frame.loc[1, 'source_dataset' if broken == 'source' else 'label'] = (
+                        'HIKARI2022/attack.csv' if broken == 'source' else 2)
+                    frame.to_parquet(config['external_test_file'])
+                with self.assertRaisesRegex(ValueError, 'training|PDMFC|binary'):
+                    training.evaluate_external(config)
+                self.assertFalse((root / 'raw/external_test_metrics.json').exists())
+
+
 class HandoffTests(unittest.TestCase):
+    def test_saved_pid_reuse_is_stale_but_active_and_explicit_pids_are_guarded(self):
+        cases = [(False, 'some_other_module', None),
+                 (False, 'model.neural.training', RuntimeError),
+                 (True, 'some_other_module', ValueError)]
+        for explicit, module, error in cases:
+            with self.subTest(explicit=explicit, module=module), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory)
+                (output / 'run_status.json').write_text(json.dumps({'pid': 999}))
+                process = Mock(pid=999)
+                process.cmdline.return_value = ['python', '-m', module]
+                argv = ['raw_only', '--output', directory]
+                if explicit:
+                    argv += ['--follow-pid', '999']
+                with patch('sys.argv', argv), \
+                        patch.object(raw_only, 'prepare', return_value={'output_dir': directory}), \
+                        patch.object(raw_only.psutil, 'Process', return_value=process), \
+                        patch.object(raw_only.training, '_signature', return_value='pid-test'), \
+                        patch.object(raw_only.training, 'train_novelty'), \
+                        patch.object(raw_only.training, 'train_experiment'), \
+                        patch.object(raw_only, 'finalize_raw', return_value=output / 'final_model'):
+                    if error:
+                        with self.assertRaises(error):
+                            raw_only.main()
+                        self.assertFalse((output / 'execution_control.json').exists())
+                    else:
+                        raw_only.main()
+                        self.assertEqual(json.loads((output / 'execution_control.json').read_text())['phase'],
+                                         'raw_only')
+                process.terminate.assert_not_called()
+
     def test_log_profile_launcher_uses_a_fresh_raw_only_output(self):
         with tempfile.TemporaryDirectory() as directory:
             config = dict(output_dir=directory, feature_profile='log_bytes')

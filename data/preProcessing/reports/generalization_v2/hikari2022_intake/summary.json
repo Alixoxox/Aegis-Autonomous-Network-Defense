@@ -1,0 +1,461 @@
+{
+  "source": "C:\\Users\\Sufyan_Ali\\Downloads\\ALLFLOWMETER_HIKARI2022.csv",
+  "bytes": 124895052,
+  "md5": "f05b98c83f5ce2d3bc12f3451b2083e4",
+  "published_md5_match": true,
+  "rows": 228253,
+  "columns": 88,
+  "label_counts": {
+    "0": 214904,
+    "1": 13349
+  },
+  "category_counts": {
+    "Benign": 214904,
+    "Bruteforce": 2104,
+    "XMRIGCC CryptoMiner": 7595,
+    "Bruteforce-XML": 3650
+  },
+  "category_label_counts": [
+    {
+      "category": "Benign",
+      "label": 0,
+      "rows": 214904
+    },
+    {
+      "category": "Bruteforce",
+      "label": 1,
+      "rows": 2104
+    },
+    {
+      "category": "Bruteforce-XML",
+      "label": 1,
+      "rows": 3650
+    },
+    {
+      "category": "XMRIGCC CryptoMiner",
+      "label": 1,
+      "rows": 7595
+    }
+  ],
+  "columns_with_missing_values": {},
+  "uid_duplicates": 0,
+  "raw_measurement_conflicts": {
+    "unique_measurement_groups": 216251,
+    "mixed_label_groups": 0,
+    "benign_rows_in_mixed_groups": 0,
+    "attack_rows_in_mixed_groups": 0,
+    "attack_share_in_mixed_groups": 0.0
+  },
+  "candidate_model_observation_conflicts": {
+    "unique_measurement_groups": 214184,
+    "mixed_label_groups": 619,
+    "benign_rows_in_mixed_groups": 686,
+    "attack_rows_in_mixed_groups": 679,
+    "attack_share_in_mixed_groups": 0.0508652333508128
+  },
+  "exact_raw_pair_checks": [],
+  "duration_conversion": "text timedelta to seconds",
+  "iat_conversion_for_candidate_mapping": "microseconds to seconds",
+  "rate_identity_ratio_quantiles": [
+    0.9973426449489999,
+    0.9999999998843078,
+    1.00262247012
+  ],
+  "iat_duration_ratio_quantiles_after_conversion": [
+    0.9973843833333333,
+    1.0044190629479588,
+    1.476208268522874
+  ],
+  "raw_group_exclusions": [
+    "Unnamed: 0",
+    "uid",
+    "attack_category",
+    "Label"
+  ],
+  "group_method": "two 64-bit pandas hashes, forward and reversed column order; representative mixed pairs compared exactly",
+  "candidate_mapping": "HIKARI2021 documented measurement aliases, Label unchanged, attack_category retained, protocol unavailable; does not change pipeline",
+  "overlap_with_2021": {
+    "scope": "model-observation overlap, not proof of repeated packets or sessions",
+    "old_file_available": true,
+    "new_rows_matching_2021_observations": 8260,
+    "new_attack_rows_matching_any_2021_benign_observation": 2989,
+    "new_benign_rows_matching_any_2021_attack_observation": 0
+  },
+  "timestamp_columns": [],
+  "pipeline_integration": "not performed; current normalizer recognizes HIKARI2021 only",
+  "follow_up_measurement_audit": {
+    "replacement_file_md5_verified": "f05b98c83f5ce2d3bc12f3451b2083e4",
+    "numeric_only_excludes": "IPs, UID, labels, row index; all recorded numeric flow measurements retained",
+    "numeric_only_mixed_label_groups": 619,
+    "numeric_only_attack_rows_in_mixed_groups": 679,
+    "verified_base_pair_examples": [
+      {
+        "benign_row_zero_based": 2199,
+        "attack_row_zero_based": 50831,
+        "base_observations_exactly_equal": true,
+        "different_additional_measurements": []
+      },
+      {
+        "benign_row_zero_based": 2376,
+        "attack_row_zero_based": 50928,
+        "base_observations_exactly_equal": true,
+        "different_additional_measurements": []
+      },
+      {
+        "benign_row_zero_based": 2402,
+        "attack_row_zero_based": 30221,
+        "base_observations_exactly_equal": true,
+        "different_additional_measurements": []
+      }
+    ],
+    "single_extra_feature_observed_group_resolution": [
+      {
+        "field": "active.avg",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "active.max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "active.min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "active.std",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "active.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_PSH_flag_count",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_URG_flag_count",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_bulk_bytes",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_bulk_packets",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_bulk_rate",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_data_pkts_tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_header_size_max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_header_size_min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_header_size_tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_iat.avg",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_iat.max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_iat.min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_iat.std",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_iat.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_init_window_size",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_last_window_size",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_pkts_payload.avg",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_pkts_payload.max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_pkts_payload.min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_pkts_payload.std",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_pkts_payload.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_pkts_per_sec",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_subflow_bytes",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "bwd_subflow_pkts",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "down_up_ratio",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_CWR_flag_count",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_ECE_flag_count",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_iat.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_pkts_payload.avg",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_pkts_payload.max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_pkts_payload.min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_pkts_payload.std",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "flow_pkts_payload.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_PSH_flag_count",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_URG_flag_count",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_bulk_bytes",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_bulk_packets",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_bulk_rate",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_data_pkts_tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_header_size_max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_header_size_min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_header_size_tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_iat.avg",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_iat.max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_iat.min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_iat.std",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_iat.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_init_window_size",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_last_window_size",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_pkts_payload.avg",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_pkts_payload.max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_pkts_payload.min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_pkts_payload.std",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_pkts_payload.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_pkts_per_sec",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_subflow_bytes",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "fwd_subflow_pkts",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "idle.avg",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "idle.max",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "idle.min",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "idle.std",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "idle.tot",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      },
+      {
+        "field": "payload_bytes_per_second",
+        "mixed_groups_resolved_on_observed_2022_rows": 0,
+        "mixed_groups_remaining": 619
+      }
+    ],
+    "limitations": [
+      "Descriptive collision analysis is not a trained-model performance result.",
+      "Observed separation can reflect capture-specific artifacts and requires capture-heldout validation.",
+      "No timestamps are supplied, so CSV-only connection histories cannot be reconstructed.",
+      "The 2022 file contains no probing category.",
+      "Adding 2022 rows does not resolve identical opposite-label observations already present in 2021."
+    ]
+  }
+}

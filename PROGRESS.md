@@ -1,44 +1,71 @@
 # XGBoost unseen-generalization study: progress
 
-Status: **chal raha hai, 2026-11-05.** Branch `feature/base-model`. Legacy R baseline ka full run low memory par ruk gaya tha. User ne external memory (Option A) chuni, magar woh is Windows setup par GPU par nahi chali, kyun ke `cupy` chahiye. Is liye tay shuda fallback Option B: aadhi training rows, validation poori. Pehli koshish `baseline_legacy_R_half` (`--stride 2`) **reject** hai: 68 mein se 11 source/label/family groups poore ghayab hue aur patience 20 ne round 70 par underfit model rok diya. Is ke metrics report nahi karne. `baseline_legacy_R_rowstep2` complete hai: har 2nd row (`--row-step 2`), poore 300 rounds (`--patience 300`), best round validation par (271). Step 3 ke teen ablations complete hain (2026-11-06). `ablation_no_ports` round 293 par low memory se ruka tha aur round 290 ke checkpoint se resume hua; is liye us ki `history.jsonl` mein rounds 291-293 do baar hain. **Tamam steps complete, 2026-11-06. Goal poora nahi hua; results `model/xgb_study/summary.md` mein.** Teammate ke data se comparison baqi hai. Test aur unseen ek baar score ho chuke hain (`output/final_eval/`), is liye aage tuning ke liye naya holdout chahiye. `output/lodo/` mein `_smoke` wale folders sirf test hain. Kisi run ko `completed.json` likhi hone par hi complete maanein.
+Record of the XGBoost unseen-generalization study, including decisions, ablations, and
+saved results.
 
-## User ke faisle
+Status: in progress, 2026-11-05. Branch `feature/base-model`. The full legacy R baseline
+run stopped on low memory. The user chose external memory (Option A), but it did not run
+on this Windows setup with GPU because it requires `cupy`. The agreed fallback was
+therefore Option B: half the training rows, full validation. The first attempt,
+`baseline_legacy_R_half` (`--stride 2`), is rejected: 11 of 68 source/label/family groups
+were entirely missing, and patience 20 stopped an underfit model at round 70. Do not report
+its metrics. `baseline_legacy_R_rowstep2` is complete: every 2nd row (`--row-step 2`), all
+300 rounds (`--patience 300`), best round on validation (271). The three Step 3 ablations
+are complete (2026-11-06). `ablation_no_ports` stopped at round 293 on low memory and
+resumed from the round 290 checkpoint, so its `history.jsonl` contains rounds 291-293
+twice. All steps are complete, 2026-11-06. The goal was not achieved; results are in
+`model/xgb_study/summary.md`. Comparison with the teammate's data is pending. Test and
+unseen have already been scored once (`output/final_eval/`), so further tuning needs a new
+holdout. The `_smoke` folders in `output/lodo/` are test only. Treat a run as complete only
+when `completed.json` has been written.
 
-- Baseline legacy features par: `model/general/features`, profile `legacy`, seed 42.
-- "HIKARI2022 workflow" ka matlab sirf R+A+S.
-- CIC2018 Wed label audit manzoor, bina model scores ke aur bina label edit kiye.
-- XGBoost `device="cuda"`, MLP torch CUDA. CUDA fail ho to user ko batana hai, CPU par nahi jana.
-- Teammate ka data milne par `reliable_log_bytes` baseline se compare karna hai.
+## User decisions
+
+- Baseline on legacy features: `model/general/features`, profile `legacy`, seed 42.
+- "HIKARI2022 workflow" means only R+A+S.
+- CIC2018 Wed label audit approved, without model scores and without label edits.
+- XGBoost `device="cuda"`, MLP torch CUDA. If CUDA fails, tell the user; do not fall back
+  to CPU.
+- When the teammate's data arrives, compare `reliable_log_bytes` against the baseline.
 
 ## Steps
 
 | Step | Status | Note |
 | --- | --- | --- |
-| Environment | Ho gaya | `model/xgb_study/.venv`: Python 3.12, xgboost 3.4.1, torch 2.10.0+cu130 |
-| CUDA check | Ho gaya | `output/gpu_check.json`: dono ne GPU par kaam kiya |
-| 1. Baseline reproduce | Ho gaya, farq ke saath | `baseline_legacy_R_rowstep2`: aadhi training rows, legacy features, 300 rounds. COMPARISON.md nahi mili, is liye brief ke numbers se seedha compare nahi hota |
-| 2. CIC2018 Wed label audit | Ho gaya | Neeche dekhein |
-| 3. Leaky features drop | Validation ho gaya | Neeche table. Feature set ka faisla Step 5 se hoga |
-| 4. R+A+S, class weights | Validation ho gaya | Neeche table. Faisla Step 5 se hoga |
-| 5. Leave-one-dataset-out | Ho gaya | Neeche. Final: `no_missing`, weight 0.76, colsample 0.5 |
-| 6. XGB + autoencoder | Ho gaya | OR rule rad |
-| 7. Per-capture comparison | Ho gaya | `final_eval.py`, 10 runs |
-| summary.md | Ho gaya | `model/xgb_study/summary.md` |
+| Environment | Done | `model/xgb_study/.venv`: Python 3.12, xgboost 3.4.1, torch 2.10.0+cu130 |
+| CUDA check | Done | `output/gpu_check.json`: both worked on GPU |
+| 1. Baseline reproduce | Done, with differences | `baseline_legacy_R_rowstep2`: half the training rows, legacy features, 300 rounds. `COMPARISON.md` was not found, so this does not compare directly with the brief's numbers |
+| 2. CIC2018 Wed label audit | Done | See below |
+| 3. Leaky features drop | Validation done | See table below. Feature-set decision in Step 5 |
+| 4. R+A+S, class weights | Validation done | See table below. Decision in Step 5 |
+| 5. Leave-one-dataset-out | Done | See below. Final: `no_missing`, weight 0.76, colsample 0.5 |
+| 6. XGB + autoencoder | Done | OR rule rejected |
+| 7. Per-capture comparison | Done | `final_eval.py`, 10 runs |
+| summary.md | Done | `model/xgb_study/summary.md` |
 
 ## Step 2: CIC2018 Wed label audit
 
-Output: `model/xgb_study/output/label_audit/`. Koi model score nahi parha, koi label nahi badla. Yeh sab sirf is ek capture ke baare mein hai.
+Output: `model/xgb_study/output/label_audit/`. No model score was read and no label was
+changed. All of this concerns only this one capture.
 
 - Rows: 606,982 (68,857 attack, 538,125 benign).
-- 9,515 exact 65-feature vectors dono labels mein aate hain: 24.66% attack rows aur 7.55% benign rows in mein hain.
-- **Recall ki upper limit:** agar koi model is capture ke exact vectors yaad bhi kar le, to FPR 0% par 75.3%, 1% par 84.07% aur 5% par 96.5%. Yeh sirf labels aur features se nikli limit hai, kisi model ka result nahi.
-- Is liye is capture par 1% FPR ke saath 85-90% recall in features aur labels par possible nahi.
-- Tamam attacks do windows mein hain, jo bilkul round minutes par shuru aur khatam hote hain: 01:42:00-02:39:59 aur 10:50:00-12:04:59. Windows ke andar 32.7% rows attack hain. Yeh time-window labelling ki taraf ishara karta hai, magar sabit nahi karta.
-- Is file mein `src_ip` aur `dst_ip` 100% null hain, is liye attacker aur victim hosts ke hisaab se labels check nahi ho sakte. Us ke liye raw capture chahiye.
+- 9,515 exact 65-feature vectors appear under both labels: 24.66% of attack rows and 7.55%
+  of benign rows are among them.
+- Recall upper limit: even a model that memorized this capture's exact vectors would reach
+  75.3% at 0% FPR, 84.07% at 1%, and 96.5% at 5%. This is a limit derived only from labels
+  and features, not a model result.
+- Therefore 85-90% recall at 1% FPR is not possible on this capture with these features and
+  labels.
+- All attacks fall in two windows that start and end on exact minutes: 01:42:00-02:39:59
+  and 10:50:00-12:04:59. Within the windows, 32.7% of rows are attacks. This suggests
+  time-window labelling but does not prove it.
+- In this file `src_ip` and `dst_ip` are 100% null, so labels cannot be checked by attacker
+  and victim host. That requires the raw capture.
 
-## Step 3: feature ablation (sirf validation)
+## Step 3: feature ablation (validation only)
 
-Recipe R, legacy, har 2nd training row, poori validation, 300 rounds, threshold pooled benign FPR <=1% par. Test aur unseen nahi parhe.
+Recipe R, legacy, every 2nd training row, full validation, 300 rounds, threshold at pooled
+benign FPR <=1%. Test and unseen were not read.
 
 | Run | Best round | Macro F1 | Macro recall | Pooled R | Pooled FPR | Pooled AUROC |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -47,7 +74,7 @@ Recipe R, legacy, har 2nd training row, poori validation, 300 rounds, threshold 
 | `ablation_no_ports` | 253 | 0.7417 | 0.6718 | 71.20 | 1.00 | 0.9889 |
 | `ablation_no_ports_no_missing` | 289 | 0.7526 | 0.6860 | 74.16 | 0.99 | 0.9901 |
 
-AUROC per dataset (threshold se azaad):
+AUROC per dataset (threshold independent):
 
 | Dataset | Baseline | no_missing | no_ports | no_ports_no_missing |
 | --- | ---: | ---: | ---: | ---: |
@@ -58,18 +85,25 @@ AUROC per dataset (threshold se azaad):
 | ToN-IoT | .9951 | .9966 | .9727 | .9747 |
 | UWF-Zeek | .9774 | .9776 | .9774 | .9783 |
 
-- Missing indicators hatane se validation par nuqsan nahi hua, balke thora faida hua. `no_missing` round 300 par bhi barh raha tha, is liye 300 rounds us ke liye kam ho sakte hain.
-- Ports hatane se validation par bara nuqsan hua (macro F1 0.86 se 0.74), magar HIKARI-2021 ki AUROC behtar hui. Yeh ek hi threshold par hai aur leaky feature validation par faida dikha sakta hai, is liye is se yeh nahi kaha ja sakta ke unseen par kya hoga.
-- `protocol_udp` har run mein top gain par hai. `no_ports` mein missing indicators us ke baad aate hain, yani ports hatane se model un par aur tik gaya.
-- `no_missing` fingerprint poora nahi hatata: mean-imputed constants baqi hain.
+- Removing missing indicators did not hurt validation and gave a small gain. `no_missing`
+  was still rising at round 300, so 300 rounds may be insufficient for it.
+- Removing ports caused a large validation loss (macro F1 0.86 to 0.74), but HIKARI-2021
+  AUROC improved. This is at a single threshold, and a leaky feature can look beneficial on
+  validation, so it says nothing about unseen.
+- `protocol_udp` has top gain in every run. In `no_ports` the missing indicators come next,
+  meaning removing ports made the model rely on them more.
+- `no_missing` does not fully remove the fingerprint: mean-imputed constants remain.
 
-## Step 4: R+A+S (sirf validation)
+## Step 4: R+A+S (validation only)
 
-`rAS_all`: legacy, `all` features, har 2nd row (17,925,534 rows, 98 mein se 0 groups ghayab), 300 rounds, best round 297, threshold 1.53533, GPU peak 2,303 MiB. Matrix 1,172 s, training 461 s.
+`rAS_all`: legacy, `all` features, every 2nd row (17,925,534 rows, 0 of 98 groups
+missing), 300 rounds, best round 297, threshold 1.53533, GPU peak 2,303 MiB. Matrix
+1,172 s, training 461 s.
 
-Pooled P 99.38, R 92.79, F1 95.97, FPR 0.98, AUROC 0.9956; macro F1 0.8673, macro recall 0.8731 (recipe R baseline: 0.8595, 0.8448).
+Pooled P 99.38, R 92.79, F1 95.97, FPR 0.98, AUROC 0.9956; macro F1 0.8673, macro recall
+0.8731 (recipe R baseline: 0.8595, 0.8448).
 
-| Dataset | P | R | F1 | FPR | AUROC | Baseline R ka FPR |
+| Dataset | P | R | F1 | FPR | AUROC | Baseline R FPR |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | CIC-IDS2017 | 97.86 | 96.88 | 97.37 | 0.40 | .9993 | 0.25 |
 | CSE-CIC-IDS2018 | 96.79 | 94.11 | 95.43 | 0.72 | .9964 | 0.68 |
@@ -79,11 +113,15 @@ Pooled P 99.38, R 92.79, F1 95.97, FPR 0.98, AUROC 0.9956; macro F1 0.8673, macr
 | ToN-IoT | 99.98 | 90.70 | 95.11 | 0.62 | .9961 | 0.74 |
 | UWF-Zeek | 84.67 | 93.06 | 88.66 | 2.63 | .9760 | 2.86 |
 
-Macro F1 barha, magar DAPT2020 ka FPR 1.10 se 4.89 ho gaya aur HIKARI-2021 ab bhi kamzor hai. Yeh sirf validation hai.
+Macro F1 rose, but DAPT2020 FPR went from 1.10 to 4.89 and HIKARI-2021 remains weak. This
+is validation only.
 
-`rAS_no_missing`: 35 features, best round 293, threshold 1.52100, GPU peak 1,685 MiB, training 238 s. `matrix_seconds` 27,516 mein PC ki sleep bhi shamil hai, is liye yeh timing ke liye istemal nahi karna.
+`rAS_no_missing`: 35 features, best round 293, threshold 1.52100, GPU peak 1,685 MiB,
+training 238 s. `matrix_seconds` 27,516 includes the PC sleeping, so do not use it for
+timing.
 
-Pooled P 99.38, R 92.49, F1 95.81, FPR 0.97, AUROC 0.9956; macro F1 0.8668, macro recall 0.8745.
+Pooled P 99.38, R 92.49, F1 95.81, FPR 0.97, AUROC 0.9956; macro F1 0.8668, macro recall
+0.8745.
 
 | Dataset | P | R | F1 | FPR | AUROC |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -95,9 +133,11 @@ Pooled P 99.38, R 92.49, F1 95.81, FPR 0.97, AUROC 0.9956; macro F1 0.8668, macr
 | ToN-IoT | 99.98 | 90.43 | 94.96 | 0.59 | .9962 |
 | UWF-Zeek | 84.41 | 93.32 | 88.64 | 2.69 | .9822 |
 
-Macro F1: R `no_missing` 0.8678, `rAS_all` 0.8673, `rAS_no_missing` 0.8668. Yeh farq itna kam hai ke validation par in mein koi wazeh winner nahi; R+A+S ka DAPT2020 FPR R se zyada hai.
+Macro F1: R `no_missing` 0.8678, `rAS_all` 0.8673, `rAS_no_missing` 0.8668. The difference
+is so small that there is no clear validation winner; R+A+S has higher DAPT2020 FPR than R.
 
-`scale_pos_weight` (R+A+S, `all`, 300 rounds). Weights ke baad benign/attack ratio 0.76 hai, kyun ke LITNET mein sirf attacks hain.
+`scale_pos_weight` (R+A+S, `all`, 300 rounds). After weighting, the benign/attack ratio is
+0.76 because LITNET contains only attacks.
 
 | Run | Weight | Best round | Macro F1 | Macro recall | Pooled R | Pooled FPR | AUROC | DAPT FPR | HIKARI F1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -105,18 +145,27 @@ Macro F1: R `no_missing` 0.8678, `rAS_all` 0.8673, `rAS_no_missing` 0.8668. Yeh 
 | `rAS_all` | 1.0 | 297 | 0.8673 | 0.8731 | 92.79 | 0.98 | 0.9956 | 4.89 | 41.22 |
 | `rAS_all_spw150` | 1.5 | 266 | 0.8588 | 0.8605 | 91.64 | 0.96 | 0.9951 | 5.35 | 40.62 |
 
-0.76 validation par thora behtar hai, magar round 300 par ab bhi barh raha tha. Ek run ka time ~18 min (matrix ~13.5 min, training ~4.5 min).
+0.76 is slightly better on validation but was still rising at round 300. One run takes
+about 18 min (matrix about 13.5 min, training about 4.5 min).
 
 ## Step 5: leave-one-dataset-out
 
-- Sirf train aur validation. Test aur unseen nahi parhe.
-- Har fold mein ek dataset ki training rows ka weight 0 hota hai (A rows samet). Script label flip se check karti hai ke yeh rows training par asar nahi dalti.
-- Best round aur thresholds baqi datasets ki validation se aate hain; phir held-out dataset ki validation score hoti hai. FPR budgets: 1%, 0.5%, 0.2%, 0.1%.
-- Folds: CIC-IDS2017, CSE-CIC-IDS2018, DAPT2020, HIKARI-2021, ToN-IoT, UWF-Zeek. LITNET-2020 (sirf attacks) aur UNSW-CIC2024 (validation rows nahi) kabhi held out nahi hote. Scapy har fold mein hai.
-- Caveats: preprocessor aur matrix ke bin edges ne held-out dataset dekha hai, aur round 10-10 ke interval par chuna jata hai. Is liye yeh asal unseen capture se kam sakht hai.
-- Row alignment alag se check hui: poore columns ke saath dataset codes 17,925,534 rows par match hue.
+- Train and validation only. Test and unseen were not read.
+- Each fold zero-weights one dataset's training rows (including A rows). The script checks
+  by label flip that these rows do not affect training.
+- Best round and thresholds come from validation on the remaining datasets; the held-out
+  dataset's validation is then scored. FPR budgets: 1%, 0.5%, 0.2%, 0.1%.
+- Folds: CIC-IDS2017, CSE-CIC-IDS2018, DAPT2020, HIKARI-2021, ToN-IoT, UWF-Zeek.
+  LITNET-2020 (attacks only) and UNSW-CIC2024 (no validation rows) are never held out.
+  Scapy is in every fold.
+- Caveats: the preprocessor and the matrix bin edges have seen the held-out dataset, and
+  the round is chosen at 10-round intervals. This is therefore less strict than a true
+  unseen capture.
+- Row alignment was checked separately: dataset codes matched across all columns on
+  17,925,534 rows.
 
-Feature sets, R+A+S, `spw 0.76`, threshold budget 1%, 6 folds ka mean (`output/lodo/summary.csv`, `folds.csv`):
+Feature sets, R+A+S, `spw 0.76`, threshold budget 1%, mean of 6 folds
+(`output/lodo/summary.csv`, `folds.csv`):
 
 | Features | Mean F1 | Mean R | Mean P | Mean FPR | Max FPR | Mean AUROC |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -136,12 +185,20 @@ Per-fold AUROC:
 | ToN-IoT | .7130 | .7387 | .7826 | .7715 |
 | UWF-Zeek | .6729 | .7316 | .7904 | .7773 |
 
-- Validation par macro F1 ~0.87 tha, magar jo dataset training mein nahi tha us par mean F1 ~0.25 aur mean recall ~20% hai. Yani asal masla dataset shift hai.
-- 1% budget naye dataset par nahi tikta: mean FPR ~10% (`all`, `no_missing`), ToN-IoT par 35-39%. Sakht budget se FPR kam hota hai magar recall aur girta hai (0.1% par mean R 2.6-3.3%, FPR 0.8-1.1%).
-- Ports hatane se FPR ~3.5% tak aaya, magar recall bhi gira aur mean AUROC kam hui. ToN-IoT aur UWF-Zeek par AUROC barhi, CIC-IDS2017 par kaafi giri. Is liye ports hatana sab ke liye faida nahi.
-- `all` aur `no_missing` mein wazeh winner nahi. Tuning `no_missing` par hai: kam features, kam RAM aur fingerprint kam.
-- Mean F1 mein ToN-IoT zyada hai kyun ke us ki validation mein ~97% attacks hain; F1 se zyada AUROC, recall aur FPR dekhein.
-- Hparam tuning (R+A+S, `no_missing`, budget 1%, 6 folds ka mean; `spw076` ka baqi settings se muqabla):
+- Validation macro F1 was about 0.87, but on a dataset absent from training mean F1 is
+  about 0.25 and mean recall about 20%. The real problem is dataset shift.
+- The 1% budget does not hold on a new dataset: mean FPR about 10% (`all`, `no_missing`),
+  and 35-39% on ToN-IoT. A stricter budget lowers FPR but also recall (at 0.1%, mean R
+  2.6-3.3% and FPR 0.8-1.1%).
+- Removing ports brought FPR down to about 3.5%, but recall also fell and mean AUROC
+  decreased. AUROC rose on ToN-IoT and UWF-Zeek and fell considerably on CIC-IDS2017.
+  Removing ports is therefore not universally beneficial.
+- There is no clear winner between `all` and `no_missing`. Tuning is on `no_missing`:
+  fewer features, less RAM, and a smaller fingerprint.
+- Mean F1 is higher for ToN-IoT because its validation is about 97% attacks; look at
+  AUROC, recall and FPR rather than F1 alone.
+- Hyperparameter tuning (R+A+S, `no_missing`, budget 1%, mean of 6 folds; compared with
+  the other settings of `spw076`):
 
 | Config | Mean F1 | Mean R | Mean P | Mean FPR | Max FPR | Mean AUROC |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -154,60 +211,88 @@ Per-fold AUROC:
 | `depth4` | 0.1764 | 12.90 | 54.54 | 5.48 | 19.97 | 0.7124 |
 | `depth3` | 0.1472 | 9.34 | 47.47 | 5.93 | 23.75 | 0.7155 |
 
-  Regularization se generalization ka gap band nahi hua: kam depth se FPR kam hota hai magar recall bhi girti hai. `col05` sab se upar hai, magar farq kam hai aur 6 folds par kai settings mein se chuna gaya hai, is liye yeh pakka winner nahi.
-- `lodo.py` ki pehli koshish RAM guard par ruki thi; dataset naam `uint8` codes par laane ke baad chali. `all` par matrix ke baad 2.49 GiB RAM bachi.
+Regularization did not close the generalization gap: lower depth reduces FPR but also
+recall. `col05` is on top, but the margin is small and it was chosen among many settings
+on 6 folds, so it is not a definitive winner.
 
-## Step 6: XGB + autoencoder (sirf train aur validation)
+The first `lodo.py` attempt stopped on the RAM guard; after moving dataset names to
+`uint8` codes it ran. On `all`, 2.49 GiB RAM remained free after the matrix.
 
-`ae_lodo.py`: har fold ka apna AE (repo architecture, benign real rows, har 8th row, 10 epochs, torch CUDA, ~20 s). Base XGB `col05`. Flag agar XGB ya AE fire kare. 1% budget dono mein baanta, inner validation par.
+## Step 6: XGB + autoencoder (train and validation only)
 
-| XGB ka hissa | Mean F1 | Mean R | Mean P | Mean FPR | Max FPR |
+`ae_lodo.py`: each fold has its own AE (repo architecture, benign real rows, every 8th
+row, 10 epochs, torch CUDA, about 20 s). Base XGB `col05`. Flag if either XGB or AE fires.
+The 1% budget is split between both on inner validation.
+
+| XGB share | Mean F1 | Mean R | Mean P | Mean FPR | Max FPR |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100% (sirf XGB) | 0.2723 | 22.46 | 61.15 | 8.89 | 37.50 |
+| 100% (XGB only) | 0.2723 | 22.46 | 61.15 | 8.89 | 37.50 |
 | 75% | 0.2768 | 37.23 | 35.62 | 26.64 | 100 |
 | 50% | 0.2530 | 33.98 | 37.44 | 25.54 | 100 |
 | 25% | 0.1989 | 29.74 | 37.31 | 23.66 | 100 |
-| 0% (sirf AE) | 0.1313 | 26.30 | 28.49 | 24.67 | 100 |
+| 0% (AE only) | 0.1313 | 26.30 | 28.49 | 24.67 | 100 |
 
-AE AUROC: CIC-IDS2017 .7077, CSE-CIC-IDS2018 .6287, DAPT2020 .3555, HIKARI-2021 .8031, ToN-IoT .6346, UWF-Zeek .6812 (mean .6351; XGB mean .7263).
+AE AUROC: CIC-IDS2017 .7077, CSE-CIC-IDS2018 .6287, DAPT2020 .3555, HIKARI-2021 .8031,
+ToN-IoT .6346, UWF-Zeek .6812 (mean .6351; XGB mean .7263).
 
-- **Rad.** HIKARI-2021 par AE ne har row flag ki (FPR 100%). CIC-IDS2017 par recall 19 se ~40% hui, magar baqi folds par faida nahi ya nuqsan hai.
-- Is ek OR rule ke baare mein hai. HIKARI-2021 par AE ki AUROC .80 hai, XGB .48 se behtar, magar threshold doosre datasets se nahi aata.
+- Rejected. On HIKARI-2021 the AE flagged every row (FPR 100%). On CIC-IDS2017 recall went
+  from 19 to about 40%, but other folds show no gain or a loss.
+- This concerns one OR rule. On HIKARI-2021 the AE AUROC is .80, better than XGB's .48, but
+  the threshold comes from other datasets.
 
-## Timing pilots (quality ke numbers nahi)
+## Timing pilots (not quality numbers)
 
 Recipe R+A+S, GPU. Output: `output/pilot_stride10.json`, `output/pilot_stride3.json`.
 
 | Slice | Train rows | Matrix build | s/round | GPU peak | RAM peak |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Har 10th row group | 3.66M | 69 s | 0.045 | 551 MiB | 1.10 GiB |
-| Har 3rd row group | 12.02M | 254 s | 0.139 | 1,451 MiB | 2.57 GiB |
+| Every 10th row group | 3.66M | 69 s | 0.045 | 551 MiB | 1.10 GiB |
+| Every 3rd row group | 12.02M | 254 s | 0.139 | 1,451 MiB | 2.57 GiB |
 
-Full-data estimate (extrapolation): matrix ~14 min, GPU ~4 GB, RAM ~7 GiB, ek run ~25 min tak.
+Full-data estimate (extrapolation): matrix about 14 min, GPU about 4 GB, RAM about 7 GiB,
+one run up to about 25 min.
 
-## Saved models aur metrics
+## Saved models and metrics
 
-- `output/runs/smoke_stride50/`: sirf pipeline test (12 rounds, chhota slice). Is ke metrics report nahi karne.
-- `output/runs/baseline_legacy_R/`: sirf `run.json` hai. Koi model ya metric nahi; low memory par ruk gaya tha.
-- `output/runs/baseline_legacy_R_half/`: **reject**. Metrics report nahi karne (upar status dekhein).
-- `output/runs/baseline_legacy_R_rowstep2/`: `best.ubj`, `completed.json`, `validation_by_dataset.csv`, `feature_importance.csv`, `training_slice_coverage.csv`. Validation pooled (threshold validation par): P 99.40, R 91.34, F1 95.20, FPR 0.92, AUROC 0.9950. Macro F1 0.8595, HIKARI-2021 sab se kamzor (F1 40.96). Yeh unseen ka andaza nahi. Macro F1 round 300 tak barh raha tha.
-- Ek run ka asal time: ~17 min (matrix 770 s, 300 rounds 251 s), GPU peak 2,267 MiB.
-- Test aur unseen sirf `final_eval.py` mein score hue: 10 frozen runs, ek baar, `selection.json` ke baad. Baqi steps ne inhen nahi parha.
-- Brief ke baseline numbers (test 99.43/90.04/0.779, unseen 71.39/52.78/5.955) ki source files yahan nahi hain, is liye woh verified nahi. Sirf split counts ke saath arithmetic milti hai.
+- `output/runs/smoke_stride50/`: pipeline test only (12 rounds, small slice). Do not report
+  its metrics.
+- `output/runs/baseline_legacy_R/`: only `run.json`. No model or metrics; it stopped on low
+  memory.
+- `output/runs/baseline_legacy_R_half/`: rejected. Do not report metrics (see status
+  above).
+- `output/runs/baseline_legacy_R_rowstep2/`: `best.ubj`, `completed.json`,
+  `validation_by_dataset.csv`, `feature_importance.csv`, `training_slice_coverage.csv`.
+  Validation pooled (threshold on validation): P 99.40, R 91.34, F1 95.20, FPR 0.92, AUROC
+  0.9950. Macro F1 0.8595, HIKARI-2021 weakest (F1 40.96). This is not an estimate of
+  unseen. Macro F1 was still rising through round 300.
+- One run's actual time: about 17 min (matrix 770 s, 300 rounds 251 s), GPU peak
+  2,267 MiB.
+- Test and unseen were scored only in `final_eval.py`: 10 frozen runs, once, after
+  `selection.json`. Other steps did not read them.
+- The brief's baseline numbers (test 99.43/90.04/0.779, unseen 71.39/52.78/5.955) have no
+  source files here, so they are unverified. Only the arithmetic matches the split counts.
 
-## Resume karne ka tareeqa
+## Resuming
 
-Same `--name` aur same settings ke saath dobara chalayen; `train.py` `last.ubj` se resume karta hai. Matrix phir bhi dobara banegi.
+Run again with the same `--name` and the same settings; `train.py` resumes from `last.ubj`.
+The matrix is still rebuilt.
 
 ```powershell
 & model\xgb_study\.venv\Scripts\python.exe -m model.xgb_study.train --name baseline_legacy_R --recipe R --features all
 ```
 
-## Dhyan rakhne wali baatein
+## Cautions
 
-- Rule 1: unseen ke per-capture numbers pehle hi is plan ko shape kar chuke hain, aur label audit ne bhi unseen ka metadata parha. Summary mein yeh likhna hoga. Scores ke liye test aur unseen sirf final eval mein, ek baar.
-- Step 3: IP, TTL aur timestamps 65 predictors mein pehle se nahi hain. Sirf ports hatane hain. 30 missingness indicators ka alag ablation hoga (`no_missing`).
-- Step 5: preprocessor sab training datasets par fit hua hai, is liye LODO poori tarah clean nahi. Trees scaling se zyada asar nahi lete, magar imputation aur clip par yeh asar reh sakta hai.
-- Pichhle PROTECTA audit ne train, validation aur test ke darmiyan 1,061 exact-identity pairs dhoondhe the (`model/runs/`, doosri branch ka kaam). Test ke results isi caveat ke saath report hon.
-- `model/xgb_study/.venv` aur `model/.cache/uv-python` ko commit nahi karna. `git add -A` mat chalana, kyun ke is branch par data folders ignored nahi hain.
-- Venv Python 3.12 is liye hai ke reject hua install command reject hone se pehle kuch had tak chal chuka tha; us ka Python `model/.cache/uv-python` mein hai.
+- Rule 1: unseen per-capture numbers already shaped this plan, and the label audit also
+  read unseen metadata. The summary must state this. For scores, test and unseen only in
+  final eval, once.
+- Step 3: IP, TTL and timestamps are not among the 65 predictors. Only ports are removed.
+  The 30 missingness indicators get a separate ablation (`no_missing`).
+- Step 5: the preprocessor was fitted on all training datasets, so LODO is not fully clean.
+  Trees are less affected by scaling, but imputation and clipping may still matter.
+- The previous PROTECTA audit found 1,061 exact-identity pairs among train, validation and
+  test (`model/runs/`, work from another branch). Report test results with this caveat.
+- Do not commit `model/xgb_study/.venv` or `model/.cache/uv-python`. Do not run
+  `git add -A`, because data folders are not ignored on this branch.
+- The venv uses Python 3.12 because the rejected install command had partly run before
+  being rejected; its Python is in `model/.cache/uv-python`.

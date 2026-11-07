@@ -87,7 +87,12 @@ def main():
     if args.follow_pid is None and status_file.exists():
         previous = json.loads(status_file.read_text())
         candidate = previous.get('pid')
-        if candidate and candidate != os.getpid() and _trainer(candidate) is not None:
+        try:
+            active = _trainer(candidate) if candidate and candidate != os.getpid() else None
+        except ValueError:
+            # A saved PID may have been reused by an unrelated process.
+            active = None
+        if active is not None:
             raise RuntimeError('A training process is active; use --follow-pid to schedule a raw-only handoff')
     process = _trainer(args.follow_pid) if args.follow_pid is not None else None
     training._json(output / 'execution_control.json', dict(

@@ -25,6 +25,67 @@ from .. import counter_evidence, data, repair_inputs
 
 
 class DataTests(unittest.TestCase):
+    def test_recovery_capture_weights_do_not_amplify_four_row_capture(self):
+        counts = {('DAPT2020/a',1,'foothold'):8588, ('DAPT2020/b',1,'foothold'):4,
+                  ('DAPT2020/c',1,'foothold'):12, ('DAPT2020/a',0,'benign'):9000}
+        grouped = {('DAPT2020',1,'foothold'):8604, ('DAPT2020',0,'benign'):9000}
+        weights, _, _ = data.training_weights(grouped, policy='legacy', family_policy='sqrt')
+        factors = data.capture_factors(counts, policy='none')
+        self.assertTrue(all(value == 1. for value in factors.values()))
+        audit = data.weight_concentration_audit(counts, weights, factors)
+        old = data.weight_concentration_audit(counts, weights, data.capture_factors(counts, 'equal'))
+        self.assertAlmostEqual(audit['mean_weight'],1.)
+        self.assertGreater(audit['effective_sample_size'],old['effective_sample_size'])
+        self.assertLess(audit['max_weight'],old['max_weight'])
+        self.assertAlmostEqual(sum(e['weighted_share'] for e in audit['largest_contributions']),1.)
+        with self.assertRaises(ValueError): data.capture_factors(counts, 'invalid')
+
+    def test_combined_supplement_budgets_cap_families_and_sources(self):
+        real = {'benign': 80., 'scan': 20.}
+        supplements = {'A': {'benign': 10., 'scan': 60.},
+                       'S': {'benign': 20., 'scan': 40., 'new': 50.}}
+        family, global_scales, audit = data.supplementary_loss_caps(real, supplements)
+        self.assertAlmostEqual(family['A']['scan'], .2)
+        self.assertAlmostEqual(family['S']['scan'], .2)
+        self.assertAlmostEqual(family['S']['new'], .02)
+        effective = {k: {fam: mass * family[k][fam] * global_scales[k]
+                         for fam, mass in values.items()} for k, values in supplements.items()}
+        self.assertLessEqual(effective['A']['scan'] + effective['S']['scan'], 20.)
+        self.assertLessEqual(effective['S']['new'], 1.)
+        self.assertLessEqual(sum(sum(v.values()) for v in effective.values()), 100. / 9. + 1e-12)
+        self.assertLessEqual(sum(effective['A'].values()), 100. / 18. + 1e-12)
+        self.assertLessEqual(sum(effective['S'].values()), 100. / 18. + 1e-12)
+        self.assertAlmostEqual(audit['total_effective_supplementary_mass'],
+                               sum(sum(v.values()) for v in effective.values()))
+        for invalid in ({}, {'scan': -1.}, {'scan': float('nan')}, {'scan': None}, {'scan': '1'}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                data.supplementary_loss_caps(invalid, supplements)
+
+    def test_iter_buffers_applies_per_family_and_global_scales(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = self._fixture(directory)
+            path = Path(directory) / 'scapy.parquet'
+            pq.write_table(pa.table({'numeric__duration': [-5., -6.],
+                                     'missing__duration': [0., 0.], 'label': [0, 1],
+                                     'source_dataset': ['scapy/benign', 'scapy/scan'],
+                                     'attack_family': ['benign', 'scan']}), path)
+            config['training_files']['S'] = str(path)
+            config['supplementary_family_weights'] = {'S': {'benign': .5, 'scan': .25}}
+            config['supplementary_loss_scales'] = {'S': .4}
+            rows = [(float(x[0]), float(w)) for _, values, _, weights in
+                    data.iter_buffers(config, 'raw+scapy', 0)
+                    for x, w in zip(values, weights) if x[0] < 0]
+            self.assertEqual(len(rows), 2)
+            for feature, weight in rows:
+                self.assertAlmostEqual(weight, .2 if feature == -5. else .1)
+            config['supplementary_family_weights']['S'].pop('scan')
+            with self.assertRaisesRegex(ValueError, 'family'):
+                list(data.iter_buffers(config, 'raw+scapy', 0))
+
+    def test_new_intake_sources_have_distinct_dataset_groups(self):
+        self.assertEqual(data.source_group('HIKARI2022/capture.csv'), 'HIKARI-2022')
+        self.assertEqual(data.source_group('PDMFC/capture.csv'), 'PDMFC')
+
     def test_hierarchical_weights_preserve_source_mass_and_equal_class_mass(self):
         counts = {("ToN-IoT", 1, "common"): 8000, ("ToN-IoT", 1, "rare"): 100,
                   ("ToN-IoT", 0, "benign"): 900, ("small", 0, "benign"): 1000}
@@ -39,6 +100,79 @@ class DataTests(unittest.TestCase):
         self.assertGreater(rare["row_weight"], common["row_weight"])
         self.assertLess(common["weighted_share"] / rare["weighted_share"], 80)
         self.assertAlmostEqual(900 * benign["ToN-IoT"] + 1000 * benign["small"], 1900)
+
+    def test_equal_dataset_weights_preserve_class_and_family_budgets(self):
+        counts = {('large', 0, 'benign'): 900, ('large', 1, 'common'): 8000,
+                  ('large', 1, 'rare'): 100, ('small', 0, 'benign'): 1000}
+        weights, benign, audit = data.training_weights(counts, policy='equal_dataset')
+        self.assertAlmostEqual(sum(row['weighted_share'] for row in audit if row['dataset'] == 'large'), .5)
+        self.assertAlmostEqual(sum(row['weighted_share'] for row in audit
+                                   if row['dataset'] == 'large' and row['label'] == 1), .25)
+        self.assertAlmostEqual(900 * benign['large'], 950.)
+        self.assertAlmostEqual(1000 * benign['small'], 950.)
+        self.assertAlmostEqual(sum(n * weights[data._key(*key)] for key, n in counts.items()), 10000.)
+        family_shares = {row['attack_family']: row['weighted_share'] for row in audit if row['label'] == 1}
+        self.assertAlmostEqual(family_shares['common'] / family_shares['rare'], np.sqrt(80.))
+        _, _, skewed = data.training_weights(counts, policy='equal_dataset', attack_share=.7)
+        self.assertAlmostEqual(sum(row['weighted_share'] for row in skewed
+                                   if row['dataset'] == 'large' and row['label'] == 1), .35)
+        self.assertAlmostEqual(sum(row['weighted_share'] for row in skewed
+                                   if row['dataset'] == 'large' and row['label'] == 0), .15)
+        self.assertAlmostEqual(sum(row['weighted_share'] for row in skewed if row['dataset'] == 'small'), .5)
+
+    def test_equal_dataset_weights_use_only_supplied_training_counts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = self._fixture(directory)
+            # Evaluation paths are intentionally unavailable to the training census.
+            config['evaluation_files'] = {'test': str(Path(directory) / 'absent.parquet')}
+            counts = data._census(config['training_files']['R'])
+            weights, _, audit = data.training_weights(counts, policy='equal_dataset')
+            self.assertEqual({row['rows'] for row in audit}, {9, 10})
+            self.assertAlmostEqual(sum(n * weights[data._key(*key)] for key, n in counts.items()), 19.)
+
+    def test_guarded_family_weights_equalize_supported_families_without_changing_counts(self):
+        counts={('dataset',0,'benign'):500,('dataset',1,'small'):1000,
+                ('dataset',1,'large'):1000000,('dataset',1,'tiny'):20}
+        original=dict(counts)
+        weights,benign,audit=data.training_weights(counts,policy='equal_dataset',family_policy='guarded_equal',support_floor=100)
+        families={row['attack_family']:row for row in audit if row['label']==1}
+        self.assertEqual(families['small']['weighted_share'],families['large']['weighted_share'])
+        self.assertAlmostEqual(families['tiny']['weighted_share']/families['large']['weighted_share'],.2)
+        self.assertAlmostEqual(sum(row['weighted_share'] for row in families.values()),.5)
+        self.assertAlmostEqual(sum(n*weights[data._key(*key)] for key,n in counts.items()),sum(counts.values()))
+        self.assertEqual(counts,original)
+        self.assertEqual(families['tiny']['real_family_rows'],20)
+        self.assertEqual(families['tiny']['family_support_floor'],100)
+        self.assertEqual(families['tiny']['family_policy'],'guarded_equal')
+        self.assertAlmostEqual(500*benign['dataset'],500.)
+
+    def test_equal_and_guarded_family_policies_preserve_dataset_and_class_budgets(self):
+        counts={('a',0,'benign'):500,('a',1,'large'):1000,('a',1,'small'):20,
+                ('b',0,'benign'):30,('b',1,'only'):1}
+        for family_policy in ('sqrt','equal','guarded_equal'):
+            weights,_,audit=data.training_weights(counts,policy='equal_dataset',attack_share=.7,family_policy=family_policy)
+            for dataset in ('a','b'):
+                rows=[row for row in audit if row['dataset']==dataset]
+                self.assertAlmostEqual(sum(row['weighted_share'] for row in rows),.5)
+                self.assertAlmostEqual(sum(row['weighted_share'] for row in rows if row['label']==1),.35)
+            self.assertAlmostEqual(sum(n*weights[data._key(*key)] for key,n in counts.items())/sum(counts.values()),1.)
+        _,_,equal=data.training_weights(counts,family_policy='equal')
+        shares=[row['weighted_share'] for row in equal if row['dataset']=='a' and row['label']==1]
+        self.assertEqual(shares[0],shares[1])
+        for invalid in ('unknown',None):
+            with self.assertRaisesRegex(ValueError,'family_policy'):
+                data.training_weights(counts,family_policy=invalid)
+        for invalid in (0,-1,float('nan'),True):
+            with self.assertRaisesRegex(ValueError,'support_floor'):
+                data.training_weights(counts,family_policy='guarded_equal',support_floor=invalid)
+
+    def test_invalid_weighting_policies_and_attack_shares_are_rejected(self):
+        counts = {('dataset', 0, 'benign'): 10}
+        with self.assertRaisesRegex(ValueError, 'policy'):
+            data.training_weights(counts, policy='unknown')
+        for share in (-.1, 0., 1., float('nan')):
+            with self.subTest(share=share), self.assertRaisesRegex(ValueError, 'attack_share'):
+                data.training_weights(counts, policy='equal_dataset', attack_share=share)
 
     def test_web_bruteforce_and_technique_aliases_are_credential_holdouts(self):
         frame = pd.DataFrame({"label": [1, 1, 1, 0, 1],
@@ -141,6 +275,18 @@ class DataTests(unittest.TestCase):
                                  set(original.loc[held, "src_port"]))
                 reused = data.prepare(root / "credentials", "credentials_holdout")
                 self.assertEqual(reused["signature"], credential["signature"])
+                policies = {"EXTRA_UNSEEN": ["cic-2017/capture.csv"], "K": pool.K + 1,
+                            "PAT": pool.PAT[::-1], "UNSEEN": [*pool.UNSEEN, "capture.csv"]}
+                for name, value in policies.items():
+                    with self.subTest(policy=name), patch.object(pool, name, value):
+                        with self.assertRaisesRegex(ValueError, "canonical inputs changed"):
+                            data.prepare(root / "credentials", "credentials_holdout")
+                exclusions = ["cic-2017/capture.csv", "Processed_Network_dataset/Network_dataset_1.csv"]
+                with patch.object(pool, "EXTRA_UNSEEN", exclusions):
+                    excluded = data.prepare(root / "extra", "credentials_holdout")
+                with patch.object(pool, "EXTRA_UNSEEN", [exclusions[1], exclusions[0], exclusions[1]]):
+                    equivalent = data.prepare(root / "extra", "credentials_holdout")
+                self.assertEqual(equivalent["signature"], excluded["signature"])
                 domain = data.prepare(root / "hikari", "hikari_holdout")
                 self.assertEqual(domain["evaluation_rows"]["unseen_test"], len(hikari))
                 for split in ("train", "validation", "test"):
