@@ -123,6 +123,7 @@ def main():
     parser.add_argument("--patience", type=int, default=20)
     parser.add_argument("--min-delta", type=float, default=.0001)
     parser.add_argument("--scale-pos-weight", type=float, default=1.)
+    parser.add_argument("--colsample-bytree", type=float, default=1.)
     parser.add_argument("--row-step", type=int, default=1, help="Train on every Nth row; the full run did not fit in RAM")
     parser.add_argument("--stride", type=int, default=1, help="Skip whole row groups, for smoke tests only: drops families")
     parser.add_argument("--valid-stride", type=int, default=1, help="Keep at 1 for real runs; above 1 is for smoke tests")
@@ -132,7 +133,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     settings = {k: v for k, v in vars(args).items()}
     names = [n for n in common.model_features() if FEATURE_SETS[args.features](n)]
-    params = {**common.PARAMS, "scale_pos_weight": args.scale_pos_weight}
+    params = {**common.PARAMS, "scale_pos_weight": args.scale_pos_weight, "colsample_bytree": args.colsample_bytree}
     inputs = {key: data._fingerprint(path) for key, path in
               {**{k: common.TRAINING_FILES[k] for k in args.recipe.split("+")}, "validation": common.VALIDATION,
                "manifest": common.FEATURES / "preprocessor.json"}.items()}
