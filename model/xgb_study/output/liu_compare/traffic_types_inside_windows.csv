@@ -1,0 +1,10 @@
+our_label,type,rows
+1,dns to vpc resolver,24465
+1,victim nmap portscan,6489
+1,other background,5228
+1,inbound rdp from internet,3911
+0,victim nmap portscan,46076
+0,dns to vpc resolver,35126
+0,other background,8613
+0,inbound rdp from internet,5912
+0,other infiltration,38

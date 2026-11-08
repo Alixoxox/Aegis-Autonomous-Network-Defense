@@ -1,0 +1,10 @@
+label,our_side,flows
+Infiltration - Communication Victim Attacker,not_in_our_rows,3
+Infiltration - Communication Victim Attacker,ours_benign,40
+Infiltration - Dropbox Download,not_in_our_rows,34
+Infiltration - Dropbox Download,ours_benign,12
+Infiltration - Dropbox Download - Attempted,not_in_our_rows,9
+Infiltration - Dropbox Download - Attempted,ours_benign,6
+Infiltration - NMAP Portscan,not_in_our_rows,3008
+Infiltration - NMAP Portscan,ours_benign,35817
+Infiltration - NMAP Portscan,ours_both_labels,10915

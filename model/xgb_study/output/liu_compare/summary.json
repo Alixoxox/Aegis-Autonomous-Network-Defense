@@ -1,0 +1,196 @@
+{
+  "ours": {
+    "rows": 606982,
+    "attacks": 68857
+  },
+  "corrected": {
+    "rows": 6568726,
+    "first_utc": "2018-02-28 12:20:49.532235",
+    "last_utc": "2018-03-01 01:05:48.618359",
+    "share_with_partner_in_ours": {
+      "1": 0.03474022207654879,
+      "2": 0.06171881731708706
+    }
+  },
+  "clock": {
+    "twelve_hour": true,
+    "offset_hours": 4,
+    "match_share": 0.5991413254429291,
+    "runner_up_share": 0.3226668995126709
+  },
+  "by_tier": {
+    "0": 84220,
+    "1": 361440,
+    "2": 2228,
+    "3": 19545,
+    "4": 139549
+  },
+  "by_label_and_binary": {
+    "benign/attack": 48682,
+    "benign/benign": 413285,
+    "benign/mixed": 2261,
+    "benign/unmatched": 73897,
+    "attack/attack": 7145,
+    "attack/benign": 50587,
+    "attack/mixed": 802,
+    "attack/unmatched": 10323
+  },
+  "strict_tiers_label_and_binary": {
+    "benign/attack": 46486,
+    "benign/benign": 276825,
+    "attack/attack": 6499,
+    "attack/benign": 33858
+  },
+  "hosts": {
+    "our_attack": {
+      "single_match_rows": 40193,
+      "victim_as_src": 6489,
+      "touches_victim": 6489,
+      "touches_attacker": 0,
+      "distinct_src_ips": 784,
+      "distinct_dst_ips": 800,
+      "top_dst_ports": {
+        "53": 24470,
+        "3389": 4046,
+        "443": 3519,
+        "445": 1198,
+        "135": 545,
+        "80": 254,
+        "139": 192,
+        "137": 90
+      }
+    },
+    "our_benign": {
+      "single_match_rows": 322107,
+      "victim_as_src": 56782,
+      "touches_victim": 60299,
+      "touches_attacker": 41,
+      "distinct_src_ips": 4421,
+      "distinct_dst_ips": 1691,
+      "top_dst_ports": {
+        "53": 187098,
+        "3389": 40254,
+        "443": 26541,
+        "445": 10182,
+        "135": 2671,
+        "80": 1938,
+        "500": 1236,
+        "123": 1170
+      }
+    }
+  },
+  "tier1": {
+    "matched_rows": 361440,
+    "match_share_of_our_attack": 0.5831070188942301,
+    "match_share_of_our_benign": 0.5970527293844367,
+    "rows_with_several_candidates": 529,
+    "distinct_flow_keys": 227882,
+    "keys_with_several_of_our_rows": 133542,
+    "keys_with_both_our_labels": 40149,
+    "rows_in_keys_with_both_our_labels": 80303,
+    "all_rows": {
+      "rows": 361440,
+      "both_attack": 6494,
+      "ours_attack_liu_benign": 33657,
+      "ours_benign_liu_attack": 46438,
+      "both_benign": 274851,
+      "liu_attack_share_of_our_attack": 0.1617394336380165,
+      "liu_attack_share_of_our_benign": 0.14453653875482822,
+      "raw_agreement": 0.7784002877379371,
+      "kappa": 0.01509990840637792
+    },
+    "inside_our_windows": {
+      "rows": 136010,
+      "both_attack": 6494,
+      "ours_attack_liu_benign": 33657,
+      "ours_benign_liu_attack": 46130,
+      "both_benign": 49729,
+      "liu_attack_share_of_our_attack": 0.1617394336380165,
+      "liu_attack_share_of_our_benign": 0.4812276364243316,
+      "raw_agreement": 0.41337401661642525,
+      "kappa": -0.2930366498603733
+    },
+    "outside_our_windows": {
+      "rows": 225430,
+      "both_attack": 0,
+      "ours_attack_liu_benign": 0,
+      "ours_benign_liu_attack": 308,
+      "both_benign": 225122,
+      "liu_attack_share_of_our_attack": 0.0,
+      "liu_attack_share_of_our_benign": 0.0013662777802422037,
+      "raw_agreement": 0.9986337222197578,
+      "kappa": 0.0
+    }
+  },
+  "twins": {
+    "part_b_first_row": 377444,
+    "part_a_rows": 377444,
+    "part_b_rows": 229538,
+    "repeats_in_part_a": 208,
+    "repeats_in_part_b": 229518,
+    "attacks_in_part_a": 0,
+    "attacks_in_part_b": 68857,
+    "flow_groups": {
+      "1 rows, 0 attacks": 147643,
+      "2 rows, 0 attacks": 160732,
+      "2 rows, 1 attacks": 68819,
+      "3 rows, 0 attacks": 9,
+      "3 rows, 1 attacks": 4,
+      "4 rows, 0 attacks": 31,
+      "4 rows, 2 attacks": 17,
+      "6 rows, 0 attacks": 1
+    },
+    "attack_rows_with_benign_twin": 68857,
+    "attack_benign_pairs": 68819,
+    "benign_copy_is_earlier": 1.0,
+    "twin_order_preserved": 0.9999709378360313,
+    "pairs_exactly_equal": 6608,
+    "pairs_equal_within_1e7": 59409,
+    "features_differing_beyond_1e7": {
+      "numeric__flow_iat_max": 0.13672096368735379,
+      "numeric__flow_iat_std": 0.03953849954227757,
+      "numeric__flow_iat_mean": 0.011711881893081852,
+      "numeric__flow_iat_min": 0.005885002688211105,
+      "numeric__flow_bytes_per_sec": 1.4530870835089147e-05
+    },
+    "ceilings": {
+      "exact_vector_old_audit": {
+        "attack_rows_sharing_with_benign": 16981,
+        "share": 0.24661254483930464,
+        "recall_at_fpr": {
+          "0.0": 0.7533874551606954,
+          "0.01": 0.84074240817927,
+          "0.05": 0.9647094703515983
+        },
+        "fpr_to_catch_every_attack": 0.07552891986062718
+      },
+      "vector_rounded_1e7": {
+        "attack_rows_sharing_with_benign": 59426,
+        "share": 0.8630349855497625,
+        "recall_at_fpr": {
+          "0.0": 0.13696501445023745,
+          "0.01": 0.21511247948647197,
+          "0.05": 0.5277168624831172
+        },
+        "fpr_to_catch_every_attack": 0.23394006968641115
+      },
+      "same_flow": {
+        "attack_rows_sharing_with_benign": 68857,
+        "share": 1.0,
+        "recall_at_fpr": {
+          "0.0": 0.0,
+          "0.01": 0.07814746503623451,
+          "0.05": 0.3907518480328797
+        },
+        "fpr_to_catch_every_attack": 0.12796469221835075
+      }
+    }
+  },
+  "corrected_flagged_flows": {
+    "total": 49844,
+    "from_victim": 49844,
+    "distinct_flagged_keys_tier1": 49832
+  },
+  "model_scores_read": false,
+  "labels_edited": false
+}

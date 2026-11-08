@@ -1,0 +1,39 @@
+tier,label,in_our_window,liu_binary,liu_label,rows
+0,1,True,unmatched,unmatched,10323
+1,1,True,benign,BENIGN,33657
+1,1,True,attack,Infiltration - NMAP Portscan,6494
+2,1,True,benign,BENIGN,201
+2,1,True,attack,Infiltration - NMAP Portscan,5
+3,1,True,benign,BENIGN,2247
+3,1,True,attack,Infiltration - NMAP Portscan,3
+3,1,True,mixed,several,1
+4,1,True,benign,BENIGN,14482
+4,1,True,mixed,several,801
+4,1,True,attack,Infiltration - NMAP Portscan,643
+0,0,False,unmatched,unmatched,57384
+0,0,True,unmatched,unmatched,16513
+1,0,False,benign,BENIGN,225116
+1,0,True,benign,BENIGN,49729
+1,0,True,attack,Infiltration - NMAP Portscan,46092
+1,0,False,attack,Infiltration - NMAP Portscan,294
+1,0,True,attack,Infiltration - Communication Victim Attacker,38
+1,0,False,attack,Infiltration - Dropbox Download,12
+1,0,False,benign,Infiltration - Dropbox Download - Attempted,6
+1,0,False,attack,Infiltration - Communication Victim Attacker,2
+2,0,False,benign,BENIGN,1535
+2,0,True,benign,BENIGN,439
+2,0,True,attack,Infiltration - NMAP Portscan,48
+3,0,False,benign,BENIGN,13998
+3,0,True,benign,BENIGN,3265
+3,0,True,attack,Infiltration - NMAP Portscan,26
+3,0,False,mixed,several,3
+3,0,True,mixed,several,2
+4,0,False,benign,BENIGN,97854
+4,0,True,benign,BENIGN,21327
+4,0,True,attack,Infiltration - NMAP Portscan,2048
+4,0,True,mixed,several,1969
+4,0,False,mixed,several,287
+4,0,False,attack,Infiltration - NMAP Portscan,119
+4,0,False,benign,several,13
+4,0,True,attack,Infiltration - Communication Victim Attacker,3
+4,0,True,benign,several,3

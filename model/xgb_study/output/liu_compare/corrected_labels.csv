@@ -1,0 +1,6 @@
+label,attempted,flows
+BENIGN,-1,6518882
+Infiltration - Communication Victim Attacker,-1,43
+Infiltration - Dropbox Download,-1,46
+Infiltration - Dropbox Download - Attempted,4,15
+Infiltration - NMAP Portscan,-1,49740

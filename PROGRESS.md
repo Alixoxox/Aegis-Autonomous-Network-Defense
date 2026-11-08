@@ -42,25 +42,47 @@ when `completed.json` has been written.
 | 6. XGB + autoencoder | Done | OR rule rejected |
 | 7. Per-capture comparison | Done | `final_eval.py`, 10 runs |
 | summary.md | Done | `model/xgb_study/summary.md` |
+| Wed vs Liu et al. | Done | See below. The old audit limit was wrong |
 
 ## Step 2: CIC2018 Wed label audit
 
 Output: `model/xgb_study/output/label_audit/`. No model score was read and no label was
 changed. All of this concerns only this one capture.
 
+Correction, 2026-11-07: this audit's overlap (24.66%) and recall limit (84.07% at 1% FPR)
+are wrong. The audit matched exact floats, and twin rows that differ by about 1e-10 were
+missed. The correct numbers are under "CIC2018 Wed vs Liu et al." below.
+`cic18_wed_summary.json` keeps the old numbers for the record.
+
 - Rows: 606,982 (68,857 attack, 538,125 benign).
 - 9,515 exact 65-feature vectors appear under both labels: 24.66% of attack rows and 7.55%
-  of benign rows are among them.
-- Recall upper limit: even a model that memorized this capture's exact vectors would reach
-  75.3% at 0% FPR, 84.07% at 1%, and 96.5% at 5%. This is a limit derived only from labels
-  and features, not a model result.
-- Therefore 85-90% recall at 1% FPR is not possible on this capture with these features and
-  labels.
+  of benign rows are among them. (See the correction above.)
+- Recall upper limit (old): 75.3% at 0% FPR, 84.07% at 1%, and 96.5% at 5%. (See the
+  correction above.)
+- 85-90% recall at 1% FPR is not possible on this capture with these features and labels.
+  This still holds after the correction, and the real limit is far lower.
 - All attacks fall in two windows that start and end on exact minutes: 01:42:00-02:39:59
-  and 10:50:00-12:04:59. Within the windows, 32.7% of rows are attacks. This suggests
-  time-window labelling but does not prove it.
-- In this file `src_ip` and `dst_ip` are 100% null, so labels cannot be checked by attacker
-  and victim host. That requires the raw capture.
+  and 10:50:00-12:04:59. Within the windows, 32.7% of rows are attacks.
+- In this file `src_ip` and `dst_ip` are 100% null, so labels could not be checked by host
+  here.
+
+## CIC2018 Wed vs Liu et al. (2026-11-07)
+
+Scripts: `model/xgb_study/liu_download.py`, `liu_compare.py`. Output:
+`model/xgb_study/output/liu_compare/`. The corrected CSV is outside the repository in
+`D:\datasets\liu2022\` (CRC verified; do not commit). No model score was read and no label
+was edited. Results and limits are in the "CIC18 Wed Labels" section of
+`model/xgb_study/summary.md`.
+
+- The clock was confirmed from the data: our timestamp is 12-hour local time at UTC-4
+  (59.9% match; the next best option 32.3%).
+- Attack label rule: the second part of the file (after row 377,444) and a time window.
+  Every attack row has a benign twin in part A.
+- Tier 1 kappa 0.015; -0.29 inside the windows.
+- Tiers 2-4 give many chance matches (10-12% at tier 2 even with a wrong clock), so
+  conclusions use tier 1 only.
+- Remaining: the same check on Thu 01-03, scoring the frozen model with Liu's labels, and
+  confirming the copies on the raw CSV.
 
 ## Step 3: feature ablation (validation only)
 

@@ -1,0 +1,11 @@
+part,in_our_window,label,liu_binary,rows
+A,False,0,attack,221
+A,False,0,benign,131941
+A,True,0,attack,46122
+A,True,0,benign,49728
+B,False,0,attack,87
+B,False,0,benign,93181
+B,True,0,attack,8
+B,True,0,benign,1
+B,True,1,attack,6494
+B,True,1,benign,33657

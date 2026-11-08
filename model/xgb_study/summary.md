@@ -79,14 +79,63 @@ files are not present here, and this run uses legacy features and half the train
 
 ## Per-Capture Issues
 
-- CIC18 Wed: AUROC is about .50 for every model, meaning ranking is close to random.
-  According to the audit, exact feature vectors of 24.66% of attack rows also appear in
-  benign rows, and the recall upper bound at 1% FPR is 84.07%. This suggests time-window
-  labelling, but IP columns are empty, so it is unproven.
+- CIC18 Wed: AUROC is about .50 for every model. This capture's labels are not usable
+  for this purpose; see "CIC18 Wed Labels" below. The 24.66% overlap and 84.07% upper
+  bound reported earlier were wrong: the audit matched exact floats, and twin rows that
+  differ by about 1e-10 were missed.
 - CIC17 bot: only 1 attack detected out of 1,966. AUROC is .8552, so some ranking exists,
   but recall at the frozen threshold is almost zero.
 - CIC17 DDoS: AUROC .9894 but recall 63.81. Ranking is good here; the threshold appears
   strict for this capture, but this was not tested.
+
+## CIC18 Wed Labels (Comparison with Liu et al. 2022)
+
+Only labels and flow metadata were read; no model score was read and no label was edited.
+The final numbers above are unchanged. Output: `output/liu_compare/`; script:
+`liu_compare.py`. The corrected CSV is kept outside the repository.
+
+File structure (all 606,982 rows):
+
+- Rows 0-377,443 (part A) contain no attacks. After row 377,444 (part B, 229,538 rows),
+  99.99% of rows repeat a part A flow, in the same order.
+- Attack label rule: part B and a time window. Inside it, 68,857 of 68,866 rows are
+  attacks; outside it there are none.
+- Every attack row has a benign twin (100%): same start second, port, protocol, packets,
+  bytes and duration in microseconds. 86.3% of pairs are equal within 1e-7 on the model
+  features; the rest differ only in IAT, by milliseconds.
+- Our validation report already lists this file at 613,104 rows, so the copies do not
+  appear to come from our split or cleaning. The original CSV is not available here, so
+  this is not confirmed on the raw file.
+
+Comparison with Liu's labels: Liu's 6,568,726 flows include 49,844 flagged flows (NMAP
+49,740, victim-attacker 43, Dropbox 46, Attempted 15). Conclusions use exact matches
+(tier 1) only: 59.5% of our rows matched, against 0.04-0.12% when the clock is shifted to
+a wrong value.
+
+| Flow in our file | Liu: attack | Liu: benign | Liu attack % |
+| --- | ---: | ---: | ---: |
+| Has an attack copy | 6,492 | 33,657 | 16.2 |
+| Benign only | 39,851 | 147,882 | 21.2 |
+
+Row-level Cohen's kappa is 0.015, and -0.29 inside the windows. Our attack rows are 61%
+DNS to the VPC resolver, 16.2% NMAP, 9.8% inbound RDP from the internet and 13% other
+traffic. None of them touches the real attacker `13.58.225.34`. Of Liu's 43
+victim-attacker flows, 40 are benign-only in our file and 3 were not found.
+
+Corrected upper bound for any model on these Wed labels:
+
+| How twins are counted | Recall @ FPR 1% | Recall @ FPR 5% | FPR to catch every attack |
+| --- | ---: | ---: | ---: |
+| Same flow = inseparable | 7.81 | 39.08 | 12.80 |
+| Vector equal within 1e-7 | 21.51 | 52.77 | 23.39 |
+| Old audit (exact float, wrong) | 84.07 | 96.47 | 7.55 |
+
+The pooled unseen target is therefore impossible with these labels: even with the other
+three captures perfect, R 85 would need a pooled FPR of at least about 2.6%.
+
+Limits: 40% of rows have no exact partner (attack 41.7%, benign 40.3%), because Liu's
+CICFlowMeter builds flows differently. Liu's labels are also IP and time rules, not
+perfect ground truth.
 
 ## Caveats When Reading Results
 
@@ -106,12 +155,17 @@ files are not present here, and this run uses legacy features and half the train
 
 ## Next Steps
 
-1. CIC18 Wed labels: check the raw capture by attacker and victim hosts. This likely
-   offers the largest gain.
-2. Teammate data: run the same comparison once the `reliable_log_bytes` baseline is
+1. CIC18 Thu 01-03: run the same check. The other infiltration day is in train,
+   validation and test (attacks 66,487 / 9,340 / 16,221). If it has the Wed structure,
+   both training labels and test numbers are affected. Not tested yet.
+2. Score the frozen model on Wed with Liu's labels: once, at the frozen threshold,
+   descriptive only. This shows whether the 51,500 false alarms are actually NMAP.
+3. Raw CIC18 Wed CSV: confirm from the teammate's copy that the duplicates are in the
+   source.
+4. Teammate data: run the same comparison once the `reliable_log_bytes` baseline is
    available.
-3. Calibration on a new network: set the threshold from a small amount of benign data.
+5. Calibration on a new network: set the threshold from a small amount of benign data.
    AUROC is much better than the threshold on DDoS and HIKARI-2021. This needs a new
    holdout.
-4. Bot and low-rate attacks: examine these families and features separately in training.
-5. Full data run: on a higher-RAM machine, and only if the steps above show a benefit.
+6. Bot and low-rate attacks: examine these families and features separately in training.
+7. Full data run: on a higher-RAM machine, and only if the steps above show a benefit.
