@@ -1,0 +1,170 @@
+{
+  "cic17_fri_ddos_unseen": {
+    "source": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+    "splits": {
+      "unseen": 225743
+    },
+    "rows": 225743,
+    "attacks": 128027,
+    "windows": [
+      {
+        "start": "2017-07-07 03:56:00",
+        "end": "2017-07-07 04:16:00",
+        "attacks": 128027,
+        "benign": 52088
+      }
+    ],
+    "by_label": {
+      "attack": {
+        "rows": 128027,
+        "no_forward_payload": 0,
+        "no_forward_payload_share": 0.0,
+        "inside_attack_windows": 128027,
+        "top_dst_ports": {
+          "80": 128024,
+          "64869": 1,
+          "64873": 1,
+          "27636": 1
+        },
+        "median_fwd_packets": 4.0,
+        "median_duration_us": 1878978.0
+      },
+      "benign": {
+        "rows": 97716,
+        "no_forward_payload": 5420,
+        "no_forward_payload_share": 0.055466863154447585,
+        "inside_attack_windows": 52088,
+        "top_dst_ports": {
+          "53": 31950,
+          "443": 13485,
+          "80": 8927,
+          "8080": 510,
+          "123": 362
+        },
+        "median_fwd_packets": 2.0,
+        "median_duration_us": 171392.5
+      }
+    },
+    "attack_no_payload_by_protocol": {},
+    "ceilings": {
+      "exact_vector": {
+        "attack_rows_sharing_with_benign": 0,
+        "share": 0.0,
+        "recall_at_fpr": {
+          "0.0": 1.0,
+          "0.01": 1.0,
+          "0.05": 1.0
+        },
+        "fpr_to_catch_every_attack": 0.0
+      },
+      "vector_rounded_1e7": {
+        "attack_rows_sharing_with_benign": 0,
+        "share": 0.0,
+        "recall_at_fpr": {
+          "0.0": 1.0,
+          "0.01": 1.0,
+          "0.05": 1.0
+        },
+        "fpr_to_catch_every_attack": 0.0
+      },
+      "same_flow": {
+        "attack_rows_sharing_with_benign": 0,
+        "share": 0.0,
+        "recall_at_fpr": {
+          "0.0": 1.0,
+          "0.01": 1.0,
+          "0.05": 1.0
+        },
+        "fpr_to_catch_every_attack": 0.0
+      }
+    }
+  },
+  "cic18_tue_loic_http_train_validation": {
+    "source": "cic-2018\\Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv",
+    "splits": {
+      "train": 5524380,
+      "validation": 1168468
+    },
+    "rows": 6692848,
+    "attacks": 572227,
+    "windows": [
+      {
+        "start": "2018-02-20 01:14:17",
+        "end": "2018-02-20 01:29:15",
+        "attacks": 797,
+        "benign": 170726
+      },
+      {
+        "start": "2018-02-20 10:13:54",
+        "end": "2018-02-20 11:16:48",
+        "attacks": 571430,
+        "benign": 776672
+      }
+    ],
+    "by_label": {
+      "attack": {
+        "rows": 572227,
+        "no_forward_payload": 284127,
+        "no_forward_payload_share": 0.49652847558748536,
+        "inside_attack_windows": 572227,
+        "top_dst_ports": {
+          "80": 572227
+        },
+        "median_fwd_packets": 3.0,
+        "median_duration_us": 1750552.0
+      },
+      "benign": {
+        "rows": 6120621,
+        "no_forward_payload": 1374370,
+        "no_forward_payload_share": 0.224547476473384,
+        "inside_attack_windows": 947398,
+        "top_dst_ports": {
+          "53": 2064421,
+          "443": 1025149,
+          "3389": 891852,
+          "80": 705121,
+          "445": 349101
+        },
+        "median_fwd_packets": 2.0,
+        "median_duration_us": 23656.0
+      }
+    },
+    "attack_no_payload_by_protocol": {
+      "6": 284127
+    },
+    "ceilings": {
+      "exact_vector": {
+        "attack_rows_sharing_with_benign": 0,
+        "share": 0.0,
+        "recall_at_fpr": {
+          "0.0": 1.0,
+          "0.01": 1.0,
+          "0.05": 1.0
+        },
+        "fpr_to_catch_every_attack": 0.0
+      },
+      "vector_rounded_1e7": {
+        "attack_rows_sharing_with_benign": 0,
+        "share": 0.0,
+        "recall_at_fpr": {
+          "0.0": 1.0,
+          "0.01": 1.0,
+          "0.05": 1.0
+        },
+        "fpr_to_catch_every_attack": 0.0
+      },
+      "same_flow": {
+        "attack_rows_sharing_with_benign": 0,
+        "share": 0.0,
+        "recall_at_fpr": {
+          "0.0": 1.0,
+          "0.01": 1.0,
+          "0.05": 1.0
+        },
+        "fpr_to_catch_every_attack": 0.0
+      }
+    }
+  },
+  "model_scores_read": false,
+  "labels_edited": false
+}

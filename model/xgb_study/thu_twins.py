@@ -44,14 +44,14 @@ def split_sequence(total):
     return np.where(gap, "gap", split)
 
 
-def load_split(name, path, fitted, features):
+def load_split(name, path, fitted, features, source=SOURCE):
     numeric = [n for n in features if n.startswith("numeric__")]
     position = {n: i for i, n in enumerate(numeric)}
     columns = ["source_dataset", "timestamp", "dst_port", "label", *features]
     parts = []
     with pq.ParquetFile(path) as file:
         for batch in file.iter_batches(batch_size=262144, columns=columns, use_threads=False):
-            keep = pc.equal(batch.column("source_dataset").cast("string"), SOURCE)
+            keep = pc.equal(batch.column("source_dataset").cast("string"), source)
             if pc.any(keep).as_py():
                 parts.append(batch.filter(keep).to_pandas())
     frame = pd.concat(parts, ignore_index=True)
@@ -65,6 +65,8 @@ def load_split(name, path, fitted, features):
         index = position[f"numeric__{short}"]
         raw = frame[f"numeric__{short}"].to_numpy(dtype=np.float64) * fitted.scale_[index] + fitted.mean_[index]
         raw = raw * 1e6 if short == "duration" else raw
+        # Null measurements were mean-imputed; give them a sentinel that no real flow has.
+        raw = np.where(frame[f"missing__missingindicator_{short}"].to_numpy() > 0, -1.0, raw)
         if np.abs(raw - np.rint(raw)).max() > 1e-2:
             raise ValueError(f"{name}: {short} did not invert to whole numbers")
         rows["duration_us" if short == "duration" else short] = np.rint(raw).astype(np.int64)

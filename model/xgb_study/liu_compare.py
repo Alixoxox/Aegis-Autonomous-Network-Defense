@@ -84,12 +84,13 @@ def load_ours():
     return ours
 
 
-def load_corrected():
-    if not KEYS.exists():
-        partial = KEYS.with_name(KEYS.name + ".part")
+def load_corrected(csv=CORRECTED):
+    keys = csv.with_name(csv.stem + ".keys.parquet")
+    if not keys.exists():
+        partial = keys.with_name(keys.name + ".part")
         types = {name: pa.string() if name in TEXT else pa.int64() for name in COLUMNS}
         options = pv.ConvertOptions(include_columns=["Timestamp", *COLUMNS], column_types={**types, "Timestamp": pa.string()})
-        reader = pv.open_csv(CORRECTED, read_options=pv.ReadOptions(block_size=2**26), convert_options=options)
+        reader = pv.open_csv(csv, read_options=pv.ReadOptions(block_size=2**26), convert_options=options)
         writer, rows = None, 0
         for batch in reader:
             frame = batch.to_pandas()
@@ -102,8 +103,8 @@ def load_corrected():
             rows += len(frame)
             print(f"Parsed {rows:,} corrected rows", flush=True)
         writer.close()
-        partial.replace(KEYS)
-    corrected = pq.read_table(KEYS).to_pandas()
+        partial.replace(keys)
+    corrected = pq.read_table(keys).to_pandas()
     for name in ("src_ip", "dst_ip", "label"):
         corrected[name] = corrected[name].astype("category")
     corrected["utc_s"] = corrected.ts_us // 1_000_000
@@ -128,7 +129,7 @@ def to_utc(local_s, twelve_hour, offset):
     return seconds + offset * 3600
 
 
-def clock_test(ours, corrected):
+def clock_test(ours, corrected, output=OUTPUT):
     """Find the clock from the data: exact counter matches peak only at the true conversion."""
     known = np.unique(hashed(corrected, TIERS[2]))
     trial = ours.copy()
@@ -139,11 +140,11 @@ def clock_test(ours, corrected):
             rows.append(dict(twelve_hour=twelve_hour, offset_hours=offset,
                              match_share=float(np.isin(hashed(trial, TIERS[2]), known, assume_unique=False).mean())))
     table = pd.DataFrame(rows).sort_values("match_share", ascending=False, ignore_index=True)
-    table.to_csv(OUTPUT / "clock_test.csv", index=False)
+    table.to_csv(output / "clock_test.csv", index=False)
     return table
 
 
-def match(ours, corrected):
+def match(ours, corrected, windows=OUR_WINDOWS):
     """Assign each row its strictest matching tier and the labels of every candidate at that tier."""
     bits = np.full(len(corrected), BENIGN, dtype=np.uint8)
     text = corrected.label.astype(str)
@@ -181,25 +182,25 @@ def match(ours, corrected):
     result["liu_label"] = [names[a] if a == b and a >= 0 else ("unmatched" if a < 0 else "several") for a, b in zip(low, high)]
     seconds = result.local_s % 86400
     result["in_our_window"] = False
-    for start, end in OUR_WINDOWS:
+    for start, end in windows:
         begin, finish = (pd.Timedelta(t).total_seconds() for t in (start, end))
         result.loc[(seconds >= begin) & (seconds <= finish), "in_our_window"] = True
     return result
 
 
-def host_table(result, corrected):
+def host_table(result, corrected, output=OUTPUT, victim=VICTIM, attacker=ATTACKER):
     """Who our attack rows really are, using rows with a single candidate at the two strict tiers."""
     single = result[(result.tier.isin([1, 2])) & (result.candidates == 1)]
     flows = corrected.iloc[single["first"].to_numpy()][["src_ip", "dst_ip", "dst_port", "label"]].astype(
         {"src_ip": str, "dst_ip": str, "label": str}).reset_index(drop=True)
     flows["our_label"] = single.label.to_numpy()
-    touches = (flows.src_ip == VICTIM) | (flows.dst_ip == VICTIM)
-    flows["victim_as_src"] = flows.src_ip == VICTIM
+    touches = (flows.src_ip == victim) | (flows.dst_ip == victim)
+    flows["victim_as_src"] = flows.src_ip == victim
     flows["touches_victim"] = touches
-    flows["touches_attacker"] = (flows.src_ip == ATTACKER) | (flows.dst_ip == ATTACKER)
+    flows["touches_attacker"] = (flows.src_ip == attacker) | (flows.dst_ip == attacker)
     pairs = flows.groupby(["our_label", "src_ip", "dst_ip", "label"], observed=True).size().rename("rows").reset_index()
     top = pairs.sort_values(["our_label", "rows"], ascending=[False, False]).groupby("our_label").head(40)
-    top.to_csv(OUTPUT / "single_match_host_pairs.csv", index=False)
+    top.to_csv(output / "single_match_host_pairs.csv", index=False)
     summary = {}
     for value, name in ((1, "our_attack"), (0, "our_benign")):
         part = flows[flows.our_label == value]
@@ -210,7 +211,7 @@ def host_table(result, corrected):
     return summary
 
 
-def coverage(ours, corrected):
+def coverage(ours, corrected, output=OUTPUT):
     """Where the corrected attack flows went: absent from our rows, or present under which of our labels."""
     keys = hashed(ours, TIERS[2])
     table = pd.DataFrame(dict(key=keys, attack=ours.label == 1, benign=ours.label == 0)).groupby("key").max()
@@ -220,7 +221,7 @@ def coverage(ours, corrected):
     joined["our_side"] = np.select([joined.attack.isna(), (joined.attack == True) & (joined.benign == True), joined.attack == True],
                                    ["not_in_our_rows", "ours_both_labels", "ours_attack"], "ours_benign")
     out = joined.groupby([joined.label.astype(str), "our_side"]).size().rename("flows").reset_index()
-    out.to_csv(OUTPUT / "corrected_attack_coverage.csv", index=False)
+    out.to_csv(output / "corrected_attack_coverage.csv", index=False)
     return out
 
 
@@ -252,7 +253,7 @@ def strict_view(result):
         outside_our_windows=agreement(exact[~exact.in_our_window]))
 
 
-def controls(ours, corrected):
+def controls(ours, corrected, output=OUTPUT):
     """Estimate tier 1 false matches: shift our clock by a wrong amount and match again."""
     attack = (corrected.label.astype(str).str.upper() != "BENIGN") & ~corrected.label.astype(str).str.contains("Attempted", regex=False)
     keys, inverse = np.unique(hashed(corrected, TIERS[1]), return_inverse=True)
@@ -268,11 +269,11 @@ def controls(ours, corrected):
                          share_of_our_attack=float(found[ours.label == 1].mean()), share_of_our_benign=float(found[ours.label == 0].mean()),
                          liu_attack_among_matched=int(key_attack[spot[found]].sum())))
     table = pd.DataFrame(rows)
-    table.to_csv(OUTPUT / "tier1_false_match_controls.csv", index=False)
+    table.to_csv(output / "tier1_false_match_controls.csv", index=False)
     return table
 
 
-def traffic_types(result, corrected):
+def traffic_types(result, corrected, output=OUTPUT, by=()):
     """What the matched rows inside our windows really are, from single-candidate tier 1 rows."""
     single = result[(result.tier == 1) & (result.candidates == 1) & result.in_our_window]
     flows = corrected.iloc[single["first"].to_numpy()][["src_ip", "dst_ip", "dst_port", "label"]].astype(
@@ -283,8 +284,11 @@ def traffic_types(result, corrected):
          ~flows.src_ip.str.startswith("172.31.") & (flows.dst_port == 3389)],
         ["victim nmap portscan", "other infiltration", "dns to vpc resolver", "inbound rdp from internet"], "other background")
     flows["our_label"] = single.label.to_numpy()
-    table = flows.groupby(["our_label", "type"]).size().rename("rows").reset_index().sort_values(["our_label", "rows"], ascending=[False, False])
-    table.to_csv(OUTPUT / "traffic_types_inside_windows.csv", index=False)
+    for column in by:
+        flows[column] = single[column].to_numpy()
+    keys = [*by, "our_label", "type"]
+    table = flows.groupby(keys).size().rename("rows").reset_index().sort_values([*by, "our_label", "rows"], ascending=[True] * len(by) + [False, False])
+    table.to_csv(output / "traffic_types_inside_windows.csv", index=False)
     return table
 
 
