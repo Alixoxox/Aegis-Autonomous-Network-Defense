@@ -1,0 +1,86 @@
+tier,split,label,in_our_window,liu_binary,liu_label,rows
+0,test,1,True,unmatched,unmatched,1940
+1,test,1,True,benign,BENIGN,8230
+1,test,1,True,attack,Infiltration - NMAP Portscan,3609
+1,test,1,True,attack,Infiltration - Dropbox Download,3
+2,test,1,True,benign,BENIGN,61
+3,test,1,True,benign,BENIGN,365
+3,test,1,True,attack,Infiltration - NMAP Portscan,3
+4,test,1,True,benign,BENIGN,1775
+4,test,1,True,attack,Infiltration - NMAP Portscan,123
+4,test,1,True,mixed,several,99
+4,test,1,True,attack,Infiltration - Communication Victim Attacker,13
+0,test,0,False,unmatched,unmatched,5899
+0,test,0,True,unmatched,unmatched,441
+1,test,0,False,benign,BENIGN,18206
+1,test,0,True,benign,BENIGN,1961
+2,test,0,False,benign,BENIGN,86
+2,test,0,True,benign,BENIGN,1
+3,test,0,False,benign,BENIGN,596
+3,test,0,True,benign,BENIGN,2
+4,test,0,False,benign,BENIGN,5225
+4,test,0,True,benign,BENIGN,23
+0,train,1,True,unmatched,unmatched,8663
+1,train,1,True,benign,BENIGN,27911
+1,train,1,True,attack,Infiltration - NMAP Portscan,18536
+1,train,1,True,attack,Infiltration - Dropbox Download,14
+1,train,1,True,attack,Infiltration - Communication Victim Attacker,2
+2,train,1,True,benign,BENIGN,170
+2,train,1,True,attack,Infiltration - NMAP Portscan,10
+3,train,1,True,benign,BENIGN,1251
+3,train,1,True,attack,Infiltration - NMAP Portscan,5
+3,train,1,True,mixed,several,2
+4,train,1,True,benign,BENIGN,7613
+4,train,1,True,attack,Infiltration - NMAP Portscan,1174
+4,train,1,True,mixed,several,1108
+4,train,1,True,attack,Infiltration - Communication Victim Attacker,28
+0,train,0,False,unmatched,unmatched,25762
+0,train,0,True,unmatched,unmatched,3150
+1,train,0,False,benign,BENIGN,82837
+1,train,0,True,benign,BENIGN,11480
+1,train,0,True,attack,Infiltration - NMAP Portscan,4018
+1,train,0,False,attack,Infiltration - NMAP Portscan,2107
+2,train,0,False,benign,BENIGN,880
+2,train,0,True,benign,BENIGN,239
+2,train,0,True,attack,Infiltration - NMAP Portscan,2
+3,train,0,False,benign,BENIGN,3091
+3,train,0,True,benign,BENIGN,446
+3,train,0,True,attack,Infiltration - NMAP Portscan,7
+4,train,0,False,benign,BENIGN,26015
+4,train,0,True,benign,BENIGN,3179
+4,train,0,True,attack,Infiltration - NMAP Portscan,133
+4,train,0,True,mixed,several,115
+4,train,0,False,attack,Infiltration - NMAP Portscan,73
+4,train,0,False,mixed,several,43
+0,validation,1,True,unmatched,unmatched,1198
+1,validation,1,True,benign,BENIGN,3418
+1,validation,1,True,attack,Infiltration - NMAP Portscan,3308
+1,validation,1,True,attack,Infiltration - Dropbox Download,2
+1,validation,1,True,benign,Infiltration - Dropbox Download - Attempted,1
+2,validation,1,True,benign,BENIGN,18
+2,validation,1,True,attack,Infiltration - NMAP Portscan,2
+3,validation,1,True,benign,BENIGN,151
+3,validation,1,True,attack,Infiltration - NMAP Portscan,6
+4,validation,1,True,benign,BENIGN,924
+4,validation,1,True,attack,Infiltration - NMAP Portscan,163
+4,validation,1,True,mixed,several,142
+4,validation,1,True,attack,Infiltration - Communication Victim Attacker,7
+0,validation,0,False,unmatched,unmatched,5717
+0,validation,0,True,unmatched,unmatched,824
+1,validation,0,False,benign,BENIGN,17731
+1,validation,0,True,attack,Infiltration - NMAP Portscan,5043
+1,validation,0,True,benign,BENIGN,1943
+1,validation,0,False,attack,Infiltration - Dropbox Download,5
+1,validation,0,False,benign,Infiltration - Dropbox Download - Attempted,4
+2,validation,0,False,benign,BENIGN,191
+2,validation,0,True,benign,BENIGN,36
+2,validation,0,True,attack,Infiltration - NMAP Portscan,2
+3,validation,0,False,benign,BENIGN,792
+3,validation,0,True,benign,BENIGN,143
+3,validation,0,True,attack,Infiltration - NMAP Portscan,7
+4,validation,0,False,benign,BENIGN,5904
+4,validation,0,True,benign,BENIGN,882
+4,validation,0,True,attack,Infiltration - NMAP Portscan,44
+4,validation,0,True,mixed,several,30
+4,validation,0,False,mixed,several,18
+4,validation,0,False,benign,several,4

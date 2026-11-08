@@ -6,7 +6,8 @@ than the baseline. The main cause is the CIC18 Wed labels, not the model alone. 
 against Liu et al.'s corrected labels on the 59.5% of Wed rows with an exact match, the
 same frozen model reaches P 92.26, R 87.32 and FPR 1.26 on Wed (descriptive, not an unseen
 result). The remaining gap is CIC17 DDoS recall, the CIC17 bot capture, and the quiet parts
-of the infiltration attack.
+of the infiltration attack. CIC18 Thu 01-03, a training day, also has time-window labels:
+60.8% of its exact-match attack rows are benign under Liu's labels.
 
 ## Final Model
 
@@ -89,8 +90,10 @@ files are not present here, and this run uses legacy features and half the train
   differ by about 1e-10 were missed.
 - CIC17 bot: only 1 attack detected out of 1,966. AUROC is .8552, so some ranking exists,
   but recall at the frozen threshold is almost zero.
-- CIC17 DDoS: AUROC .9894 but recall 63.81. Ranking is good here; the threshold appears
-  strict for this capture, but this was not tested.
+- CIC17 DDoS: AUROC .9894 but recall 63.81. Ranking is good here, and its labels do not
+  cap recall (no attack row shares a vector with a benign row). The threshold appears
+  strict for this capture, but this was not tested. See "CIC17 DDoS: Label Audit and
+  Options" below.
 
 ## CIC18 Wed Labels (Comparison with Liu et al. 2022)
 
@@ -180,7 +183,75 @@ split's row count (train 230,064, validation 48,660, test 48,661, gap 3,642).
   the whole file). 18.5% of train attack rows share an exact vector with benign rows
   (validation 5.8%, test 6.0%). Here exact and 1e-7 matching agree, so float noise is not
   hiding twins.
-- Not checked against Liu's Thursday labels; that member is 1.04 GiB compressed.
+- Compared with Liu's Thursday labels in the next section.
+
+## CIC18 Thu 01-03 vs Liu (training day)
+
+`liu_compare_thu.py`, output `output/liu_compare_thu/`. Same method as Wed: labels and flow
+metadata only, no model score, no label edited, corrected CSV kept outside the repository
+(CRC verified). The clock is the same as Wed's, found from the data: 12-hour local time at
+UTC-4 (64.8% match; next best 32.1%). Conclusions use exact matches (tier 1): 64.3% of our
+rows, against 0.04-0.09% when the clock is shifted by 1 second to 1 hour.
+
+Liu's 6,551,401 flows include 39,847 flagged flows, all from the victim `172.31.69.13`: NMAP
+39,634, victim-attacker 161, Dropbox 39, Dropbox attempted 13.
+
+| Split | Exact-match rows | Our attack rows that Liu calls attack | Our benign rows that Liu calls attack | Kappa | Kappa inside our windows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Train | 146,905 | 18,552 of 46,463 (39.9%) | 6,125 of 100,442 (6.1%) | 0.387 | 0.093 |
+| Validation | 31,455 | 3,310 of 6,729 (49.2%) | 5,048 of 24,726 (20.4%) | 0.264 | -0.229 |
+| Test | 32,009 | 3,612 of 11,842 (30.5%) | 0 of 20,167 (0%) | 0.356 | 0.111 |
+| All | 210,369 | 25,474 of 65,034 (39.2%) | 11,173 of 145,335 (7.7%) | 0.358 | 0.015 |
+
+- Better than Wed (kappa 0.358 against 0.015), but still a time-window label. Outside our
+  windows we label nothing as attack and Liu flags 1.7% (2,107 train NMAP rows, 5
+  validation Dropbox rows). Inside them our labels are close to chance against Liu's.
+- 60.8% of our exact-match attack rows are benign under Liu's labels. Among single-match
+  attack rows inside the windows, train has 18,529 NMAP, 18,521 DNS to the VPC resolver,
+  5,098 inbound RDP from the internet and 4,231 other rows. Only 2 touch the attacker
+  `13.58.225.34`, and 159 of Liu's 161 victim-attacker flows have no match in our rows.
+- Train: from this day the model learns 27,911 rows that Liu calls benign, mostly DNS and
+  RDP, as attacks, and 6,125 NMAP rows as benign.
+- Validation: 5,043 of our benign rows inside the windows are NMAP under Liu's labels, 0.20%
+  of all validation benign rows. The threshold was set at a pooled validation benign FPR
+  of 1% (0.945% reached). If the model flags these rows, as it flagged 88.9% of the
+  benign-labelled NMAP rows on Wed, they use up to a fifth of that budget and push the
+  threshold up for every capture. Not checked: it needs validation scores.
+- Test: 8,230 of 11,842 exact-match attack rows (69.5%) are benign under Liu's labels, so
+  test numbers for this day measure agreement with the window rule more than detection.
+- Limits: 35.7% of our rows have no exact partner, and Liu's labels are IP and time rules.
+
+## CIC17 DDoS: Label Audit and Options
+
+`ddos_audit.py`, output `output/ddos_audit/`. Labels and features only: no model score was
+read, and the options below were not chosen from unseen scores. Both captures are LOIC HTTP
+floods on port 80.
+
+| Capture | Split | Rows | Attacks | Attacks with no forward payload | Benign with no forward payload | Attacks sharing a vector with benign |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| CIC17 Fri DDoS | unseen | 225,743 | 128,027 | 0 (0%) | 5.5% | 0 |
+| CIC18 Tue 20-02 LOIC-HTTP | train 5,524,380, validation 1,168,468 | 6,692,848 | 572,227 | 284,127 (49.65%) | 22.5% | 0 |
+
+- Every CIC17 DDoS attack row carries forward payload. Half of the CIC18 LOIC-HTTP training
+  attack rows carry none (all TCP). Liu et al. label such flows "Attempted": the connection
+  opened but no HTTP request was sent, so they are not the attack's request traffic.
+- Neither capture has label conflicts: no attack row shares a flow or a vector with a benign
+  row. Unlike Wed, the CIC17 DDoS labels do not cap recall, so the missed 36% is a model or
+  threshold problem.
+- The CIC17 DDoS capture uses only 0.67 points of the 1% FPR budget at the frozen
+  threshold, with AUROC .9894.
+
+Three options to raise CIC17 DDoS recall, cheapest first. None has been run. Unseen has
+already been used, so each needs a new holdout fixed before it is tried; CIC-DDoS2019 is
+outside the pool but is not on this machine, and it is mostly reflection and SYN/UDP floods
+rather than HTTP floods.
+
+| | A. Threshold per network | B. Clean the LOIC-HTTP training labels | C. Flow-context features |
+| --- | --- | --- | --- |
+| What | Keep the model. Set the threshold at 1% benign FPR on benign traffic of each network (validation rows per source dataset now; a quiet baseline period on a new network) instead of one pooled threshold. | Mark the 284,127 zero-payload CIC18 LOIC-HTTP attack rows benign ("Attempted") or drop them, ideally from Liu's corrected Tue 20-02 labels, then retrain the final recipe once. | Add features over neighbouring flows (flows to the same destination and port in the last N seconds, distinct sources) so the model sees the flood volume, not one flow. |
+| Evidence | Ranking is good (AUROC .9894) and the capture uses 0.67 of 1% FPR. LODO showed that a pooled threshold does not transfer: mean FPR 8.89 on a held-out dataset. The pooled threshold also depends on validation labels, and 5,043 Thu validation rows that we label benign are NMAP under Liu's labels. | Half of the training attack rows look like ordinary handshakes (22.5% of benign rows in the same capture also have no payload), while every unseen DDoS row has payload. Hypothesis, not tested: they push benign scores, and through the pooled 1% FPR rule the threshold, up. | One LOIC flow (median 4 forward packets, 1.9 s) looks like normal HTTP. `data/scapy/utils/context.py` already defines 9 context columns, but the sidecars cover only DAPT, PDMFC and Scapy. |
+| Cost | No retraining; minutes of scoring. | One retrain, about 15-20 minutes (final run: matrix 653 s, 300 rounds 236 s). Liu's Tue 20-02 member: 995 MB compressed, 3.43 GB uncompressed, about 2 hours at the measured 1.05 Mbps. | Largest: extend context to CIC captures in `data/`, refit the preprocessor on train only, rebuild every split, retrain. Hours, within the RAM limit. |
+| Risk | Gain unknown: the missed flows may score like benign. Lower thresholds also raise FPR where validation FPR was below 1% (test CIC17 0.51, CIC18 0.40), which would add false alarms on Wed-like captures. Needs a clean benign sample per network. | Zero-payload rows may still carry DoS signal; relabelling can cut recall on other DoS families. Liu's corrected CIC-IDS2017 also has "Attempted" flows; whether our CIC17 training days are affected was not measured. | IPs are null on most CIC18 days and 83% of UWF rows, so IP-keyed context becomes a missingness fingerprint (the reason `no_missing` was chosen). Port-and-time context reflects each capture's traffic rate, another fingerprint. |
 
 ## Caveats When Reading Results
 
@@ -202,10 +273,14 @@ split's row count (train 230,064, validation 48,660, test 48,661, gap 3,642).
 
 1. CIC18 Wed labels: treat the original labels as unusable. A future evaluation should use
    Liu's labels or drop the capture, say which, and run on a new holdout.
-2. CIC18 Thu 01-03 vs Liu: download that member (1.04 GiB) and compare. This day is in
-   training, so its label noise reaches the model.
-3. CIC17 DDoS: now the largest recall gap (63.81 at AUROC .9894). Calibrate on a new
-   network from a small amount of benign data; this needs a new holdout.
+2. CIC18 Thu 01-03 (train, validation, test): 60.8% of exact-match attack rows are benign
+   under Liu's labels. Decide whether to relabel this day from Liu's labels in train and
+   validation (exact matches only; say what happens to the 35.7% without a match), then
+   reselect the threshold on validation. Any claim needs a new holdout.
+3. CIC17 DDoS: now the largest recall gap (63.81 at AUROC .9894). Options A-C are in "CIC17
+   DDoS: Label Audit and Options". Fix a new holdout first. The cheapest check is on
+   validation only: how much of the 1% FPR budget goes to the 5,043 Thu NMAP rows that we
+   label benign.
 4. Quiet infiltration traffic: none of the 52 matched victim-attacker and Dropbox flows was
    detected.
 5. Raw CIC18 Wed CSV: confirm from the teammate's copy that the duplicates are in the

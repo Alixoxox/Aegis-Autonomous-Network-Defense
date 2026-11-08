@@ -1,0 +1,27 @@
+split,our_label,type,rows
+test,1,dns to vpc resolver,5120
+test,1,victim nmap portscan,3609
+test,1,inbound rdp from internet,1906
+test,1,other background,1188
+test,1,other infiltration,3
+test,0,dns to vpc resolver,1167
+test,0,inbound rdp from internet,468
+test,0,other background,324
+train,1,victim nmap portscan,18529
+train,1,dns to vpc resolver,18521
+train,1,inbound rdp from internet,5098
+train,1,other background,4231
+train,1,other infiltration,16
+train,0,dns to vpc resolver,6731
+train,0,victim nmap portscan,4016
+train,0,other background,2423
+train,0,inbound rdp from internet,2299
+validation,1,victim nmap portscan,3306
+validation,1,dns to vpc resolver,1876
+validation,1,inbound rdp from internet,949
+validation,1,other background,587
+validation,1,other infiltration,3
+validation,0,victim nmap portscan,5038
+validation,0,dns to vpc resolver,855
+validation,0,other background,817
+validation,0,inbound rdp from internet,267

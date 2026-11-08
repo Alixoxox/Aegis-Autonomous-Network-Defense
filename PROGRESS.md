@@ -24,6 +24,11 @@ On Wed's exact-match rows, the frozen model reaches P 92.26, R 87.32, FPR 1.26 u
 labels (descriptive, scored once). CIC18 Thu 01-03 has no Wed-style copies. Both are
 recorded below. `liu_rescore.py` refuses to run again.
 
+Update, 2026-11-08 (later): CIC18 Thu 01-03 (train, validation, test) was compared with Liu
+et al.'s Thursday labels: kappa 0.358, and 60.8% of exact-match attack rows are benign under
+Liu's labels. The LOIC HTTP DDoS labels were audited, and three options to raise CIC17 DDoS
+recall are written up in `model/xgb_study/summary.md`. None of the options has been run.
+
 ## User decisions
 
 - Baseline on legacy features: `model/general/features`, profile `legacy`, seed 42.
@@ -36,6 +41,8 @@ recorded below. `liu_rescore.py` refuses to run again.
   compare labels. Do not commit the corrected CSV.
 - 2026-11-08: run the Thu 01-03 twin check, and score the frozen model once on Wed with
   Liu's labels.
+- 2026-11-08: check Thu 01-03 labels with Liu's Thursday file, and give three options for
+  CIC17 DDoS recall. Do not commit the corrected CSVs.
 
 ## Steps
 
@@ -54,6 +61,9 @@ recorded below. `liu_rescore.py` refuses to run again.
 | Wed vs Liu et al. | Done | See below. The old audit limit was wrong |
 | Wed rescore with Liu labels | Done | `liu_rescore.py`, once. Exact-match rows: P 92.26, R 87.32, FPR 1.26 |
 | Thu 01-03 twin check | Done | `thu_twins.py`. No copies or split leakage; labels still look time-window based |
+| Thu 01-03 vs Liu et al. | Done | `liu_compare_thu.py`. Kappa 0.358; 60.8% of exact-match attack rows are Liu benign |
+| LOIC HTTP DDoS label audit | Done | `ddos_audit.py`. No label conflicts; 49.65% of CIC18 training attack rows have no payload |
+| CIC17 DDoS options | Written, not run | Options A-C in `summary.md`. Each needs a new holdout |
 
 ## Step 2: CIC2018 Wed label audit
 
@@ -121,7 +131,42 @@ train, validation and test labels and features; no model score.
   with train: 2 validation rows, 5 test rows.
 - Attacks fall in 02:00:00-03:36:59 and 09:57:00-10:54:59, and about 73% of rows inside
   them are attacks. 18.5% of train attack rows share an exact vector with benign rows.
-- Not compared with Liu's Thursday labels (member 1.04 GiB compressed).
+- Compared with Liu's Thursday labels in the next section.
+
+## Thu 01-03 vs Liu et al. (2026-11-08)
+
+Scripts: `model/xgb_study/liu_download.py --member Thursday-01-03-2018.csv`,
+`liu_compare_thu.py`. Output: `model/xgb_study/output/liu_compare_thu/`. The corrected CSV
+(3.81 GB, CRC `c7b771ed` verified) and its keys parquet are in `D:\datasets\liu2022\`; do
+not commit them. The download took 8,483 s at about 1.05 Mbps. No model score was read and
+no label was edited.
+
+- Same clock as Wed: 12-hour local time at UTC-4 (64.8% match; next best 32.1%).
+- Tier 1 matched 64.3% of our rows; shifting the clock by 1 s to 1 h gives 0.04-0.09%.
+- Kappa: train 0.387, validation 0.264, test 0.356 (inside our windows 0.093, -0.229,
+  0.111). Liu calls attack 39.9% / 49.2% / 30.5% of our exact-match attack rows, and 6.1% /
+  20.4% / 0% of our benign rows.
+- Validation: 5,043 of our benign rows inside the windows are NMAP in Liu's labels, 0.20% of
+  all validation benign rows. They may use up to a fifth of the 1% FPR budget that set the
+  threshold; not checked, since it needs validation scores.
+- Liu's 39,847 flagged flows all come from the victim `172.31.69.13`; the attacker is
+  `13.58.225.34`, as on Wed. 159 of Liu's 161 victim-attacker flows have no match in our
+  rows.
+
+## LOIC HTTP DDoS label audit (2026-11-08)
+
+Script: `model/xgb_study/ddos_audit.py`. Output: `model/xgb_study/output/ddos_audit/`.
+Labels and features only. `thu_twins.load_split` now gives null measurements a -1 sentinel
+through the missing indicators (CIC17 nulls were mean-imputed); the `thu_twins` outputs
+were checked and are unchanged.
+
+- Unseen CIC17 Fri DDoS: 128,027 attack rows, all port 80, all with forward payload.
+- CIC18 Tue 20-02 LOIC-HTTP (train 395,270 and validation 176,957 attack rows): 49.65% have
+  no forward payload, against 22.5% of benign rows in that capture.
+- Neither capture has an attack row that shares a flow or a vector with a benign row.
+- Options A (threshold per network), B (clean the LOIC-HTTP training labels) and C (flow
+  context features) are in `summary.md`. None has been run, and none was chosen from
+  unseen scores.
 
 ## Step 3: feature ablation (validation only)
 
