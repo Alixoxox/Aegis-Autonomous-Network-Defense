@@ -19,6 +19,11 @@ unseen have already been scored once (`output/final_eval/`), so further tuning n
 holdout. The `_smoke` folders in `output/lodo/` are test only. Treat a run as complete only
 when `completed.json` has been written.
 
+Update, 2026-11-08: the CIC18 Wed labels were compared with Liu et al.'s corrected labels.
+On Wed's exact-match rows, the frozen model reaches P 92.26, R 87.32, FPR 1.26 under Liu's
+labels (descriptive, scored once). CIC18 Thu 01-03 has no Wed-style copies. Both are
+recorded below. `liu_rescore.py` refuses to run again.
+
 ## User decisions
 
 - Baseline on legacy features: `model/general/features`, profile `legacy`, seed 42.
@@ -27,6 +32,10 @@ when `completed.json` has been written.
 - XGBoost `device="cuda"`, MLP torch CUDA. If CUDA fails, tell the user; do not fall back
   to CPU.
 - When the teammate's data arrives, compare `reliable_log_bytes` against the baseline.
+- 2026-11-07: download only the Wed member of Liu et al.'s corrected CSE-CIC-IDS2018 and
+  compare labels. Do not commit the corrected CSV.
+- 2026-11-08: run the Thu 01-03 twin check, and score the frozen model once on Wed with
+  Liu's labels.
 
 ## Steps
 
@@ -43,6 +52,8 @@ when `completed.json` has been written.
 | 7. Per-capture comparison | Done | `final_eval.py`, 10 runs |
 | summary.md | Done | `model/xgb_study/summary.md` |
 | Wed vs Liu et al. | Done | See below. The old audit limit was wrong |
+| Wed rescore with Liu labels | Done | `liu_rescore.py`, once. Exact-match rows: P 92.26, R 87.32, FPR 1.26 |
+| Thu 01-03 twin check | Done | `thu_twins.py`. No copies or split leakage; labels still look time-window based |
 
 ## Step 2: CIC2018 Wed label audit
 
@@ -81,8 +92,36 @@ was edited. Results and limits are in the "CIC18 Wed Labels" section of
 - Tier 1 kappa 0.015; -0.29 inside the windows.
 - Tiers 2-4 give many chance matches (10-12% at tier 2 even with a wrong clock), so
   conclusions use tier 1 only.
-- Remaining: the same check on Thu 01-03, scoring the frozen model with Liu's labels, and
-  confirming the copies on the raw CSV.
+- Remaining: confirm the copies on the raw CSV (the teammate has it).
+
+## Wed rescore with Liu labels (2026-11-08)
+
+Script: `model/xgb_study/liu_rescore.py`. Output: `model/xgb_study/output/liu_rescore/`.
+Final model `final_rAS_no_missing_col05`, threshold 1.31368, GPU. `receipt.json` was
+written before scores were read. On our labels the run reproduced `final_eval` exactly
+(P 10.49, R 8.76, FPR 9.57, AUROC .5029). It refuses to run again. Nothing was tuned or
+selected from it.
+
+- Exact-match rows with Liu labels: P 92.26, R 87.32, F1 89.72, FPR 1.26, AUROC .9899.
+  The same rows with our labels: P 10.26, R 12.81, FPR 13.99, AUROC .4976.
+- 41,214 of the 51,500 false alarms (80.0%) are NMAP in Liu's labels.
+- None of the 40 victim-attacker or 12 Dropbox rows was flagged.
+- Pooled what-if (other three captures plus Wed's exact-match rows with Liu labels):
+  P 97.02, R 76.02, FPR 0.84. This is not an unseen result.
+
+## Thu 01-03 twin check (2026-11-08)
+
+Script: `model/xgb_study/thu_twins.py`. Output: `model/xgb_study/output/thu_twins/`. Reads
+train, validation and test labels and features; no model score.
+
+- The file order was rebuilt from the block split in `utils/dataset_pool.py`, and the rebuild
+  reproduced every split count. `thu_twins.py` keeps a copy of `K` and `PAT` and fails if
+  they stop matching.
+- 155 repeated rows in the file. 7 of 92,048 attack rows have a benign twin. Flows shared
+  with train: 2 validation rows, 5 test rows.
+- Attacks fall in 02:00:00-03:36:59 and 09:57:00-10:54:59, and about 73% of rows inside
+  them are attacks. 18.5% of train attack rows share an exact vector with benign rows.
+- Not compared with Liu's Thursday labels (member 1.04 GiB compressed).
 
 ## Step 3: feature ablation (validation only)
 

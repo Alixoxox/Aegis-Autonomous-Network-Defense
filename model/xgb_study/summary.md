@@ -2,8 +2,11 @@
 
 Outcome: the goal was not met. The unseen target was P and R of at least 85-90% with FPR at
 or below 1%; the final model achieved P 71.71, R 54.71 and FPR 6.08, only slightly better
-than the baseline. Meeting that goal with these features and labels does not appear
-possible, largely because of the CIC18 Wed capture.
+than the baseline. The main cause is the CIC18 Wed labels, not the model alone. Scored once
+against Liu et al.'s corrected labels on the 59.5% of Wed rows with an exact match, the
+same frozen model reaches P 92.26, R 87.32 and FPR 1.26 on Wed (descriptive, not an unseen
+result). The remaining gap is CIC17 DDoS recall, the CIC17 bot capture, and the quiet parts
+of the infiltration attack.
 
 ## Final Model
 
@@ -79,8 +82,9 @@ files are not present here, and this run uses legacy features and half the train
 
 ## Per-Capture Issues
 
-- CIC18 Wed: AUROC is about .50 for every model. This capture's labels are not usable
-  for this purpose; see "CIC18 Wed Labels" below. The 24.66% overlap and 84.07% upper
+- CIC18 Wed: AUROC is about .50 for every model on our labels, and .9899 for the final
+  model on Liu's labels. This capture's original labels are not usable for this purpose;
+  see "CIC18 Wed Labels" and "Frozen Model on Wed with Liu Labels" below. The 24.66% overlap and 84.07% upper
   bound reported earlier were wrong: the audit matched exact floats, and twin rows that
   differ by about 1e-10 were missed.
 - CIC17 bot: only 1 attack detected out of 1,966. AUROC is .8552, so some ranking exists,
@@ -137,6 +141,47 @@ Limits: 40% of rows have no exact partner (attack 41.7%, benign 40.3%), because 
 CICFlowMeter builds flows differently. Liu's labels are also IP and time rules, not
 perfect ground truth.
 
+## Frozen Model on Wed with Liu Labels (descriptive)
+
+`liu_rescore.py`, output `output/liu_rescore/`. The final model, its threshold (1.31368)
+and the match rules were fixed in `receipt.json` before scores were read. The script runs
+only once, and it first reproduced the saved final evaluation's Wed numbers exactly on our
+labels. Nothing was tuned or selected from it.
+
+| View | Rows | Attacks | P | R | F1 | FPR | AUROC |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| All Wed rows, our labels (= final eval) | 606,982 | 68,857 | 10.49 | 8.76 | 9.55 | 9.57 | .5029 |
+| Exact-match rows, our labels | 361,440 | 40,151 | 10.26 | 12.81 | 11.39 | 13.99 | .4976 |
+| Exact-match rows, Liu labels | 361,440 | 52,932 | 92.26 | 87.32 | 89.72 | 1.26 | .9899 |
+| Exact-match flows (twins merged), Liu labels | 227,882 | 46,343 | 92.39 | 88.90 | 90.61 | 1.87 | .9894 |
+
+- Of the 51,500 false alarms on our labels, 41,214 (80.0%) are attacks in Liu's labels,
+  all NMAP. 1,015 more are benign twins of our attack rows, 3,612 are Liu benign, and
+  5,659 have no exact match, so they cannot be judged.
+- By Liu label, the model flags 88.9% of NMAP rows that we label benign and 77.1% of NMAP
+  rows that we label attack. It flags none of the 40 victim-attacker rows and none of the
+  12 Dropbox rows, so it detects the portscan but not the quiet infiltration traffic.
+- Pooled what-if: the other three unseen captures as scored, plus Wed's exact-match rows
+  with Liu labels, give P 97.02, R 76.02, F1 85.24 and FPR 0.84. This is not an unseen
+  result: Wed is a matched subset under different labels, and it has been examined
+  repeatedly.
+
+## CIC18 Thu 01-03 Check
+
+`thu_twins.py`, output `output/thu_twins/`. Labels and features only; no model score. The
+file order was rebuilt from the deterministic block split, and the rebuild reproduced every
+split's row count (train 230,064, validation 48,660, test 48,661, gap 3,642).
+
+- No Wed-style copies: 155 repeated rows in the whole file, and 7 of 92,048 attack rows
+  have a benign twin. Only 2 validation rows and 5 test rows share a flow with train. Twins
+  therefore do not inflate test numbers through this day.
+- The labels still look time-window based: attacks fall in 02:00:00-03:36:59 and
+  09:57:00-10:54:59, and 73.0% and 72.8% of rows inside those windows are attacks (28.1% of
+  the whole file). 18.5% of train attack rows share an exact vector with benign rows
+  (validation 5.8%, test 6.0%). Here exact and 1e-7 matching agree, so float noise is not
+  hiding twins.
+- Not checked against Liu's Thursday labels; that member is 1.04 GiB compressed.
+
 ## Caveats When Reading Results
 
 - All XGBoost runs use every second training row, not the full data; RAM was limited.
@@ -155,17 +200,17 @@ perfect ground truth.
 
 ## Next Steps
 
-1. CIC18 Thu 01-03: run the same check. The other infiltration day is in train,
-   validation and test (attacks 66,487 / 9,340 / 16,221). If it has the Wed structure,
-   both training labels and test numbers are affected. Not tested yet.
-2. Score the frozen model on Wed with Liu's labels: once, at the frozen threshold,
-   descriptive only. This shows whether the 51,500 false alarms are actually NMAP.
-3. Raw CIC18 Wed CSV: confirm from the teammate's copy that the duplicates are in the
+1. CIC18 Wed labels: treat the original labels as unusable. A future evaluation should use
+   Liu's labels or drop the capture, say which, and run on a new holdout.
+2. CIC18 Thu 01-03 vs Liu: download that member (1.04 GiB) and compare. This day is in
+   training, so its label noise reaches the model.
+3. CIC17 DDoS: now the largest recall gap (63.81 at AUROC .9894). Calibrate on a new
+   network from a small amount of benign data; this needs a new holdout.
+4. Quiet infiltration traffic: none of the 52 matched victim-attacker and Dropbox flows was
+   detected.
+5. Raw CIC18 Wed CSV: confirm from the teammate's copy that the duplicates are in the
    source.
-4. Teammate data: run the same comparison once the `reliable_log_bytes` baseline is
+6. Teammate data: run the same comparison once the `reliable_log_bytes` baseline is
    available.
-5. Calibration on a new network: set the threshold from a small amount of benign data.
-   AUROC is much better than the threshold on DDoS and HIKARI-2021. This needs a new
-   holdout.
-6. Bot and low-rate attacks: examine these families and features separately in training.
-7. Full data run: on a higher-RAM machine, and only if the steps above show a benefit.
+7. Bot and low-rate attacks: examine these families and features separately in training.
+8. Full data run: on a higher-RAM machine, and only if the steps above show a benefit.

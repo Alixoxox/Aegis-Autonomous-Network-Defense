@@ -1,0 +1,5 @@
+split,label,rows,flow_also_in_train,same_label_in_train,other_label_in_train
+validation,0,39320,2,2,0
+validation,1,9340,0,0,0
+test,0,32440,1,1,0
+test,1,16221,4,0,4

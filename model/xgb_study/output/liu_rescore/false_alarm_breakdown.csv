@@ -1,0 +1,9 @@
+reason,part,rows
+benign twin of our attack row,A,1014
+benign twin of our attack row,B,1
+liu attack,A,41195
+liu attack,B,19
+liu benign,A,3384
+liu benign,B,228
+no exact match,A,4490
+no exact match,B,1169

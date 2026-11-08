@@ -1,0 +1,118 @@
+{
+  "receipt": {
+    "model": "final_rAS_no_missing_col05",
+    "model_sha256": "8c725eeb35458ea6a7ba69796c6950335bca85c1153865b553588c4d3c83b307",
+    "best_round": 284,
+    "threshold": 1.3136819601058962,
+    "features": [
+      "numeric__src_port",
+      "numeric__dst_port",
+      "numeric__duration",
+      "numeric__fwd_packets",
+      "numeric__bwd_packets",
+      "numeric__fwd_bytes",
+      "numeric__bwd_bytes",
+      "numeric__flow_bytes_per_sec",
+      "numeric__flow_packets_per_sec",
+      "numeric__fwd_packet_len_mean",
+      "numeric__bwd_packet_len_mean",
+      "numeric__packet_len_min",
+      "numeric__packet_len_max",
+      "numeric__packet_len_mean",
+      "numeric__packet_len_std",
+      "numeric__flow_iat_mean",
+      "numeric__flow_iat_std",
+      "numeric__flow_iat_max",
+      "numeric__flow_iat_min",
+      "numeric__syn_flag",
+      "numeric__ack_flag",
+      "numeric__rst_flag",
+      "numeric__fin_flag",
+      "numeric__psh_flag",
+      "numeric__total_packets",
+      "numeric__total_bytes",
+      "numeric__bytes_per_packet",
+      "numeric__fwd_bwd_packet_ratio",
+      "numeric__fwd_bwd_byte_ratio",
+      "numeric__fwd_packet_fraction",
+      "protocol__protocol_hopopt",
+      "protocol__protocol_icmp",
+      "protocol__protocol_missing",
+      "protocol__protocol_tcp",
+      "protocol__protocol_udp"
+    ],
+    "clock": {
+      "twelve_hour": true,
+      "offset_hours": 4,
+      "match_share": 0.5991413254429291,
+      "runner_up_share": 0.3226668995126709
+    },
+    "part_b_first_row": 377444,
+    "corrected_crc32": "2d1fc1d0",
+    "liu_binary": "Liu attack = any label other than BENIGN or '... - Attempted'; Attempted counts as benign",
+    "conclusions_from": "tier 1 exact matches only",
+    "purpose": "descriptive; nothing is selected or tuned from it",
+    "written_utc": "2026-11-08T08:40:09.134636+00:00"
+  },
+  "reproduced_final_eval": true,
+  "views": {
+    "all_wed_rows_our_labels": {
+      "rows": 606982,
+      "attacks": 68857,
+      "benign": 538125,
+      "precision": 0.10489267402450682,
+      "recall": 0.08764541005271795,
+      "f1": 0.0954965504145832,
+      "fpr": 0.0957026713124274,
+      "auroc": 0.5028947320320487
+    },
+    "tier1_rows_our_labels": {
+      "rows": 361440,
+      "attacks": 40151,
+      "benign": 321289,
+      "precision": 0.10263268198239556,
+      "recall": 0.12806654877836168,
+      "f1": 0.11394761334928866,
+      "fpr": 0.13993320655235628,
+      "auroc": 0.497634602872161
+    },
+    "tier1_rows_liu_labels": {
+      "rows": 361440,
+      "attacks": 52932,
+      "benign": 308508,
+      "precision": 0.9225564359992815,
+      "recall": 0.8732146905463614,
+      "f1": 0.8972076907398601,
+      "fpr": 0.012576659276258638,
+      "auroc": 0.9899144557191716
+    },
+    "tier1_flows_liu_labels": {
+      "rows": 227882,
+      "attacks": 46343,
+      "benign": 181539,
+      "precision": 0.9239118247258539,
+      "recall": 0.8890231534428069,
+      "f1": 0.9061317849916425,
+      "fpr": 0.018690198800257796,
+      "auroc": 0.9893861623383374
+    }
+  },
+  "false_alarms": {
+    "total": 51500,
+    "by_reason": {
+      "liu attack": 41214,
+      "no exact match": 5659,
+      "liu benign": 3612,
+      "benign twin of our attack row": 1015
+    }
+  },
+  "pooled_what_if": {
+    "rows": 871465.0,
+    "attacks": 229505.0,
+    "precision": 0.9701824531355135,
+    "recall": 0.7601795167861267,
+    "fpr": 0.008352545329927099,
+    "note": "Other three captures as scored in final_eval; Wed is its tier 1 subset (59.5% of rows) with Liu labels. Not an unseen result.",
+    "f1": 0.8524376300900004
+  }
+}
