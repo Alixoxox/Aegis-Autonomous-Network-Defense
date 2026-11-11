@@ -5,7 +5,7 @@ Date: 11 November 2026
 
 ## 1. Why We Did This
 
-A colleague's Gemini analysis claimed that CIC-IDS2018 (Wednesday/Thursday) and HIKARI-2021 contain contradictory labels: rows with identical features labelled as attack in one place and benign in another.
+CIC-IDS2018 (Wednesday/Thursday) and HIKARI-2021 contain contradictory labels: rows with identical features labelled as attack in one place and benign in another.
 
 Before adding datasets or building the DRL agent, we verified these claims using the raw CSV files and cleaned only confirmed conflicts, preserving as much data as possible.
 
