@@ -262,7 +262,8 @@ def build(pairs, output, *, status='final'):
 
 class QualityReader:
     def __init__(self, path, *, canonical_paths=None, training=False):
-        self.manifest = json.loads(Path(path).read_text(encoding='utf-8'))
+        manifest_path = Path(path)
+        self.manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
         body = {key: value for key, value in self.manifest.items() if key != 'signature'}
         if self.manifest.get('policy') != POLICY or hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest() != self.manifest.get('signature'):
             raise ValueError('Quality manifest signature changed or policy unsupported')
@@ -270,10 +271,16 @@ class QualityReader:
             raise ValueError('Provisional quality manifest cannot provide training annotations')
         self.by_hash = {}
         for entry in self.manifest['inputs']:
-            for name in ('raw', 'canonical', 'decision'):
-                if _sha256(entry[name + '_path']) != entry[name + '_sha256']:
+            decision_path = Path(entry['decision_path'])
+            if not decision_path.is_file():
+                # Support relocated manifest directories when decision Parquets live beside quality_manifest.json.
+                sibling = manifest_path.parent / Path(str(entry['decision_path']).replace('\\', '/')).name
+                if sibling.is_file():
+                    decision_path = sibling
+            for name, target in (('raw', entry['raw_path']), ('canonical', entry['canonical_path']), ('decision', decision_path)):
+                if _sha256(target) != entry[name + '_sha256']:
                     raise ValueError(f'Quality {name} input changed')
-            table = pq.read_table(entry['decision_path'], columns=['row_index', 'action'])
+            table = pq.read_table(decision_path, columns=['row_index', 'action'])
             row_ids = table.column('row_index').to_numpy()
             actions = np.asarray(table.column('action').to_pylist(), dtype=object)
             quarantine = row_ids[actions == 'quarantine']

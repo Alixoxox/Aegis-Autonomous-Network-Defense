@@ -134,6 +134,127 @@ class SplitTests(unittest.TestCase):
         assigned = splits.assign_splits(frame)
         self.assertEqual(assigned.tolist(), ['quarantine', 'train', 'train', 'train'])
 
+    def test_coverage_v5_quarantines_corrupt_and_populates_test(self):
+        sources = [
+            'cic-2017/Monday-WorkingHours.csv',
+            'cic-2017/Thursday-WorkingHours-Morning-WebAttacks.csv',
+            'cic-2017/Friday-WorkingHours-Afternoon-DDos.csv',
+            'cic-2018/Friday-16-02-2018.csv',
+            'cic-2018/Wednesday-21-02-2018.csv',
+            'cic-2018/Wednesday-28-02-2018.csv',
+            'cic-2018/Thursday-01-03-2018.csv',
+            'cic-2018/Friday-02-03-2018.csv',
+            'UWF-ZeekData/UWF-HostData25',
+            'UWF-ZeekData/UWF-ZeekDataSum25-1',
+            'UWF-ZeekData/UWF-ZeekDataSum25-2',
+            'DAPT2020/monday-public.csv',
+            'DAPT2020/friday-public.csv',
+            'DAPT2020/enp0s3-pvt-thursday.csv',
+        ]
+        frame = pd.DataFrame({'source_dataset': sources, 'label': 0})
+        assigned = splits.assign_splits(frame, policy='coverage_v5')
+        self.assertEqual(assigned.tolist(), [
+            'train', 'test', 'diagnostic',
+            'validation', 'quarantine', 'quarantine', 'quarantine', 'test',
+            'quarantine', 'test', 'diagnostic',
+            'train', 'test', 'test',
+        ])
+        dev = splits.split_development(frame, assigned, policy='coverage_v5')
+        self.assertEqual(dev.iloc[3], 'calibration')
+        provenance = splits.split_provenance(policy='coverage_v5')
+        self.assertEqual(provenance['version'], 'coverage_v5')
+        self.assertIn('cic-2018/21-02-2018', provenance['quarantined_captures'])
+        self.assertEqual(splits.assign_splits(frame).iloc[4], 'validation')
+
+    def test_coverage_v6_separates_trained_test_and_unseen_families(self):
+        ton_map = splits.build_ton_day_map({
+            '2019-04-23': 100,
+            '2019-04-24': 100,
+            '2019-04-25': 100,
+            '2019-04-26': 100,
+            '2019-04-27': 100,
+            '2019-04-28': 100,
+            '2019-04-29': 100,
+        }, policy='coverage_v6')
+        self.assertEqual(ton_map['2019-04-24'], 'train')
+        self.assertEqual(ton_map['2019-04-25'], 'validation')
+        self.assertEqual(ton_map['2019-04-26'], 'quarantine')
+        self.assertEqual(ton_map['2019-04-27'], 'diagnostic')
+        self.assertEqual(ton_map['2019-04-28'], 'diagnostic')
+
+        sources = [
+            'cic-2017/Monday-WorkingHours.csv',
+            'cic-2017/Thursday-WorkingHours-Morning-WebAttacks.csv',
+            'cic-2017/Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv',
+            'cic-2017/Friday-WorkingHours-Afternoon-DDos.csv',
+            'cic-2018/Thursday-15-02-2018.csv',
+            'cic-2018/Friday-16-02-2018.csv',
+            'cic-2018/Wednesday-21-02-2018.csv',
+            'cic-2018/Friday-23-02-2018.csv',
+            'cic-2018/Wednesday-28-02-2018.csv',
+            'cic-2018/Thursday-01-03-2018.csv',
+            'cic-2018/Friday-02-03-2018.csv',
+            'UWF-ZeekData/UWF-HostData25',
+            'UWF-ZeekData/UWF-ZeekDataSum25-1',
+            'UWF-ZeekData/UWF-ZeekDataSum25-2',
+            'DAPT2020/monday-public.csv',
+            'DAPT2020/friday-public.csv',
+            'DAPT2020/enp0s3-pvt-thursday.csv',
+        ]
+        frame = pd.DataFrame({
+            'source_dataset': sources,
+            'label': 0,
+            'src_port': 12345,
+            'dst_port': 80,
+            'protocol': 'tcp',
+            'duration': 1.0,
+            'fwd_packets': 2,
+            'bwd_packets': 2,
+            'fwd_bytes': 100,
+            'bwd_bytes': 100,
+            'flow_bytes_per_sec': 200.0,
+            'flow_packets_per_sec': 4.0,
+            'fwd_packet_len_mean': 50.0,
+            'bwd_packet_len_mean': 50.0,
+            'packet_len_min': 50.0,
+            'packet_len_max': 50.0,
+            'packet_len_mean': 50.0,
+            'packet_len_std': 0.0,
+            'flow_iat_mean': 0.5,
+            'flow_iat_std': 0.0,
+            'flow_iat_max': 0.5,
+            'flow_iat_min': 0.5,
+            'syn_flag': 1,
+            'ack_flag': 1,
+            'rst_flag': 0,
+            'fin_flag': 0,
+            'psh_flag': 0,
+        })
+        assigned = splits.assign_splits(frame, ton_day_map=ton_map, policy='coverage_v6')
+        self.assertEqual(assigned.tolist(), [
+            'train', 'test', 'diagnostic', 'test',
+            'validation', 'validation', 'quarantine', 'test', 'quarantine', 'quarantine', 'train',
+            'quarantine', 'test', 'test',
+            'train', 'quarantine', 'test',
+        ])
+        dev = splits.split_development(frame, assigned, ton_day_map=ton_map, policy='coverage_v6')
+        self.assertEqual(dev.iloc[4], 'selection')
+        self.assertEqual(dev.iloc[5], 'calibration')
+
+        # Verify UNSW deterministic 70/15/15 split keeps identical observations grouped.
+        unsw = frame.iloc[[0]].copy()
+        unsw = pd.concat([unsw.assign(src_port=1000 + i // 2) for i in range(40)], ignore_index=True)
+        unsw['source_dataset'] = 'usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv'
+        unsw_assigned = splits.assign_splits(unsw, policy='coverage_v6')
+        self.assertTrue(set(unsw_assigned).issubset({'train', 'validation', 'test'}))
+        for i in range(0, 40, 2):
+            self.assertEqual(unsw_assigned.iloc[i], unsw_assigned.iloc[i + 1])
+
+        provenance = splits.split_provenance(ton_day_map=ton_map, policy='coverage_v6')
+        self.assertEqual(provenance['version'], 'coverage_v6')
+        self.assertIn('ton (2019-04-26)', provenance['quarantined_captures'])
+        self.assertIn('ton (>2019-04-26: password, xss, backdoor, ransomware, mitm)', provenance['unseen_test_sources'])
+
 
 if __name__ == '__main__':
     unittest.main()

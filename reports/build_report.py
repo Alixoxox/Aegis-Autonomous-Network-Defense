@@ -510,6 +510,45 @@ def build():
         for run in paragraph.runs:
             run.font.size = Pt(11)
 
+    # 10. Data Repair & Universal Champion (data_repair_v3 / coverage_v6 / tree_repaired)
+    doc.add_heading("10. Data Repair and Universal Champion (2026-11-12)", level=1)
+    add_paragraph(
+        doc,
+        "Following the curation audit and clean coverage_v6 split redesign (model/neural/output/data_repair_v3: quarantining 5,840,669 corrupted/mixed rows including CIC-2018 21-02/28-02/01-03, UWF-HostData25, ToN Apr 26, and DAPT2020 friday; isolating held-out trained-family captures into test; and isolating never-trained attack families into unseen_test with zero family overlap), the universal 13-feature NaN-aware streaming XGBoost champion (model/neural/repaired_tree.py, UNIVERSAL_NO_BYTES_FEATURES) was full-retrained for 400 rounds on 16,679,537 NZ-ToN-filtered training rows with fwd_packet_fraction NaN mapping and max_weight_ratio=2500.0.",
+    )
+    add_paragraph(
+        doc,
+        "On never-trained unseen_test families (2,865,270 ToN-filtered flows across ToN Apr 27-29 password/xss/backdoor/ransomware/mitm plus CIC-2017 Thursday Infiltration), the retrained round-400 model reaches 94.64% F1 / 90.55% recall at 5.29% FPR (0.9821 AUROC; 95.0% F1 and 0.66% FPR on unseen ToN alone) at optimal_balanced (1.1205). Because CIC-2018 Friday-16-02 (AUC=0.2314, 48.95% benign FPR at 0.0) sits in calibration, optimal_balanced rises to +1.1205, holding test FPR at 1.02% (0.9631 AUROC) while trading off recall on CIC-2017 PortScan and DAPT2020.",
+    )
+    add_table(
+        doc,
+        ["Split / Subset", "Operating Point", "Precision", "Recall", "F1", "FPR", "AUROC"],
+        [
+            ["val_selection (2.18M flt)", "optimal_balanced (1.1205)", "96.18%", "50.70%", "66.40%", "1.21%", "0.9465"],
+            ["val_calibration (2.09M flt)", "optimal_balanced (1.1205)", "97.03%", "37.33%", "53.91%", "1.70%", "0.6814"],
+            ["test trained families (2.70M)", "default_p05 (0.0000)", "81.12%", "43.89%", "56.96%", "1.70%", "0.9631"],
+            ["test trained families (2.70M)", "optimal_balanced (1.1205)", "83.91%", "32.00%", "46.33%", "1.02%", "0.9631"],
+            ["unseen_test never-trained (2.87M flt)", "default_p05 (0.0000)", "98.55%", "96.26%", "97.39%", "9.20%", "0.9821"],
+            ["unseen_test never-trained (2.87M flt)", "optimal_balanced (1.1205)", "99.11%", "90.55%", "94.64%", "5.29%", "0.9821"],
+            ["unseen_test never-trained (2.87M flt)", "macro_weighted_1pct_fpr (1.8257)", "99.55%", "84.18%", "91.22%", "2.49%", "0.9821"],
+            ["external_test PDMFC (49.5k)", "default_p05 (0.0000)", "92.54%", "82.57%", "87.27%", "20.16%", "0.8922"],
+            ["external_test PDMFC (49.5k)", "optimal_balanced (1.1205)", "97.14%", "55.67%", "70.77%", "4.96%", "0.8922"],
+        ],
+        widths=[1.55, 1.35, 0.7, 0.65, 0.65, 0.65, 0.65],
+        size=8.5,
+        numeric_cols={2, 3, 4, 5, 6},
+        caption="Table 14. Full-retrained universal XGBoost (data_repair_v3 / coverage_v6, round 400) performance across clean splits.",
+    )
+    add_bullets(
+        doc,
+        [
+            "Novelty Autoencoder (novelty.pt, MSE threshold 0.119042, ToN non-zero filtered): benign unknown rate is 1.00% on calibration (attack 0.15%), 1.64% on selection (attack 0.15%), 1.45% on test (attack 0.52%), 3.09% on unseen_diagnostic (attack 0.06%), and 0.16% on external PDMFC (attack 0.00%).",
+            "Minimal Inference Contract: final_model/contract.json exports feature_profile='universal_true_missing' and classifier_architecture='gbtree'; predict_flows() accepts the 7 UNIVERSAL_REQUIRED_RAW_COLS when measurement_profile=None while enforcing validate_measurements() whenever an explicit measurement_profile is passed.",
+            "Pipeline & Selection Guards: generalization.py wires coverage_v6 split policy and --rebuild-from-canonical, hikari_quality.py adds hash-verified sibling manifest lookup, and universal_features.py maps fwd_packet_fraction to NaN and caps class weights at max_weight_ratio=2500.0.",
+            "Target Deployment Guidance: optimal_balanced (1.1205) delivers 94.64% F1 / 90.55% recall at 5.29% FPR on never-trained unseen_test (95.0% F1 / 0.66% FPR on unseen ToN) and 4.96% FPR on external PDMFC; for target networks with clean baseline traffic, calibrate thresholds directly via calibrate_target_threshold(benign_scores, max_fpr=0.01).",
+        ],
+    )
+
     # Appendix A
     doc.add_heading("Appendix A. Label audit detail", level=1)
     add_paragraph(

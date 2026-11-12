@@ -46,11 +46,24 @@ def choose_backend(candidates):
     for order, name in enumerate(BACKENDS):
         metrics = candidates[name]
         if metrics.get('selection_policy') == 'shared_cutoff_v4':
+            budget = float(metrics.get('selection_fpr_budget', 0.01))
+            for key in ('worst_capture_fpr', 'validation_fpr'):
+                if key in metrics and metrics[key] > budget + 1e-12:
+                    raise ValueError('Candidate exceeds the selection FPR budget')
             ranked.append(((metrics['macro_recall'],metrics['macro_f1'],-metrics['selection_log_loss'],-order),name))
             continue
         if metrics.get('selection_policy') == 'low_fpr_v3':
-            if not np.isfinite([metrics['selection_score'],metrics['selection_log_loss']]).all():
+            budget = float(metrics.get('selection_fpr_budget', 0.01))
+            if not np.isfinite([metrics['selection_score'],metrics['selection_log_loss'],budget]).all() or not (0.0 < budget < 1.0):
                 raise ValueError('Nonfinite selection statistics')
+            if metrics.get('eligible_sources', 1) < 1:
+                raise ValueError('Candidate has zero eligible selection sources')
+            fpr = metrics.get('selection_fpr', metrics.get('validation_fpr'))
+            if fpr is not None:
+                if not np.isfinite(fpr):
+                    raise ValueError('Nonfinite selection statistics')
+                if fpr > budget + 1e-12:
+                    raise ValueError('Candidate exceeds the selection FPR budget')
             ranked.append(((metrics['selection_score'],-metrics['selection_log_loss'],-order),name))
             continue
         if not all(np.isfinite(metrics[key]) for key in
@@ -102,8 +115,9 @@ def _score_split(config, classifier, novelty, split, destination, signature):
     values = np.lib.format.open_memmap(temporary, mode="w+", dtype=dtype, shape=(rows,))
     groups, offset = {}, 0
     try:
+        allow_nan = bool(config.get('allow_nan', False) or config.get('true_missing_to_nan', False))
         for x, y, metadata in iter_evaluation(config, split):
-            scores, errors = score_values(x, classifier, novelty, config["model_features"], numeric_clip=config.get('numeric_clip',10.))
+            scores, errors = score_values(x, classifier, novelty, config["model_features"], numeric_clip=config.get('numeric_clip',10.), allow_nan=allow_nan)
             names = (training.capture_group_names(metadata,config,split).to_numpy()
                      if config.get('selection_policy')=='shared_cutoff_v4' else
                      metadata['source_dataset' if config.get('selection_policy')=='low_fpr_v3' else 'dataset'].astype(str).to_numpy())
@@ -185,17 +199,20 @@ def _comparison_report(output, backend, reports):
              "## Pooled metrics", "",
              "| model | split | F1 | recall | FPR | precision | macro F1 |",
              "| --- | --- | --- | --- | --- | --- | --- |"]
+    def _fmt(val):
+        return "n/a" if (val is None or pd.isna(val)) else f"{float(val):.4f}"
+
     for split in ("test", "unseen_test"):
         candidate = next(report for report in reports if report["split"] == split)
-        lines.append(f"| {backend} (candidate) | {split} | {candidate['f1']:.4f} | "
-                     f"{candidate['recall']:.4f} | {candidate['false_positive_rate']:.4f} | "
-                     f"{candidate['precision']:.4f} | {candidate['macro_f1']:.4f} |")
+        lines.append(f"| {backend} (candidate) | {split} | {_fmt(candidate.get('f1'))} | "
+                     f"{_fmt(candidate.get('recall'))} | {_fmt(candidate.get('false_positive_rate'))} | "
+                     f"{_fmt(candidate.get('precision'))} | {_fmt(candidate.get('macro_f1'))} |")
         if split in selected:
             chosen = selected[split]
             lines.append(f"| {chosen.get('classifier_backend', 'selected')} (selected) | {split} | "
-                         f"{chosen['f1']:.4f} | {chosen['recall']:.4f} | "
-                         f"{chosen['false_positive_rate']:.4f} | {chosen['precision']:.4f} | "
-                         f"{chosen['macro_f1']:.4f} |")
+                         f"{_fmt(chosen.get('f1'))} | {_fmt(chosen.get('recall'))} | "
+                         f"{_fmt(chosen.get('false_positive_rate'))} | {_fmt(chosen.get('precision'))} | "
+                         f"{_fmt(chosen.get('macro_f1'))} |")
     lines.extend(["", "## Unseen per source", "",
                   "| model | source | attack rows | recall | F1 | FPR |",
                   "| --- | --- | --- | --- | --- | --- |"])
@@ -207,8 +224,8 @@ def _comparison_report(output, backend, reports):
         frame = pd.read_csv(path)
         frame = frame[frame["grouping"] == "source_dataset"]
         for row in frame.itertuples(index=False):
-            lines.append(f"| {name} | {row.value} | {row.attack_rows} | {row.recall:.4f} | "
-                         f"{row.f1:.4f} | {row.false_positive_rate:.4f} |")
+            lines.append(f"| {name} | {row.value} | {row.attack_rows} | {_fmt(row.recall)} | "
+                         f"{_fmt(row.f1)} | {_fmt(row.false_positive_rate)} |")
     _text(Path(output) / "candidates" / backend / "COMPARISON.md", "\n".join(lines) + "\n")
 
 
@@ -226,7 +243,13 @@ def score_candidate(config, backend, tree_path=None):
     if selection.get("classifier_backend") == backend:
         raise ValueError(f"{backend} is the selected backend; use selected/ metrics")
     folder = output / "candidates" / backend
-    marker_path, metrics_path = folder / "validation.json", folder / "validation_metrics.json"
+    policy = config.get("selection_policy", "legacy")
+    use_selection = policy in ("low_fpr_v3", "shared_cutoff_v4") or (
+        not (folder / "validation.json").exists() and (folder / "selection.json").exists()
+    )
+    split_tag = "selection" if use_selection else "validation"
+    marker_path, metrics_path = folder / f"{split_tag}.json", folder / f"{split_tag}_metrics.json"
+    values_path = folder / f"{split_tag}.npy"
     if not marker_path.exists() or not metrics_path.exists():
         raise ValueError(f"Candidate {backend} has no validated scores")
     marker = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -236,7 +259,7 @@ def score_candidate(config, backend, tree_path=None):
         raise ValueError("Candidate validation fingerprint mismatch")
     if metrics.get("signature") != marker["signature"]:
         raise ValueError("Candidate validation metrics fingerprint mismatch")
-    if training._hash(folder / "validation.npy") != marker["sha256"]:
+    if training._hash(values_path) != marker["sha256"]:
         raise ValueError("Candidate validation scores changed")
     if tree_path is None and backend == "xgboost":
         tree_path = output / "tree/best.ubj"
@@ -245,15 +268,41 @@ def score_candidate(config, backend, tree_path=None):
         raise ValueError("Candidate classifier artifact changed")
     if training._hash(output / "novelty/best.pt") != parts[3]:
         raise ValueError("Candidate novelty artifact changed")
-    values = np.load(folder / "validation.npy", mmap_mode="r")
-    checked = training.validation_statistics(values["label"], values["score"], values["dataset"],
-                                            training._settings(config)["max_fpr"])
-    for key in ("macro_f1", "macro_recall", "threshold", "validation_log_loss", "validation_fpr"):
+    values = np.load(values_path, mmap_mode="r")
+    max_fpr = training._settings(config)["max_fpr"]
+    if split_tag == "selection":
+        if metrics.get("selection_policy") == "shared_cutoff_v4":
+            from .data import source_group
+            dataset_ids = np.empty(len(values), dtype=object)
+            for name, code in marker["datasets"].items():
+                dataset_ids[values["dataset"] == code] = source_group(name)
+            checked = training.recovery_selection_statistics(
+                values["label"], values["score"], values["dataset"], dataset_ids, max_fpr=max_fpr
+            )
+            check_keys = ("macro_recall", "macro_f1", "threshold", "selection_log_loss")
+        else:
+            checked = training.selection_statistics(values["label"], values["score"], values["dataset"], max_fpr)
+            check_keys = ("selection_score", "selection_log_loss")
+    else:
+        checked = training.validation_statistics(values["label"], values["score"], values["dataset"], max_fpr)
+        check_keys = ("macro_f1", "macro_recall", "threshold", "validation_log_loss", "validation_fpr")
+    for key in check_keys:
         if not math.isclose(checked[key], metrics[key], rel_tol=1e-12, abs_tol=1e-15):
             raise ValueError("Candidate validation scores changed")
-    threshold = metrics["threshold"]
-    novelty_threshold = training.select_threshold(values["error"], values["label"],
-                                                 training._settings(config)["max_fpr"])
+    cal_path = output / "selected" / "calibration.json"
+    if "threshold" in metrics:
+        threshold = metrics["threshold"]
+        novelty_threshold = (
+            json.loads(cal_path.read_text(encoding="utf-8"))["novelty_threshold"]
+            if cal_path.exists()
+            else training.select_threshold(values["error"], values["label"], max_fpr)
+        )
+    elif cal_path.exists():
+        cal_data = json.loads(cal_path.read_text(encoding="utf-8"))
+        threshold = cal_data["threshold"]
+        novelty_threshold = cal_data["novelty_threshold"]
+    else:
+        raise ValueError("Candidate scoring requires calibrated selected/calibration.json")
     del values
     reports = []
     for split in ("test", "unseen_test"):
@@ -306,7 +355,7 @@ def _export(config, backend, tree_path, threshold, novelty_threshold, signature,
             selection_policy=config.get('selection_policy','low_fpr_v3'),context_requirements=config.get('context_requirements',{}),
             label_policy=config.get('label_policy',{}),split_provenance=config.get('split_provenance',{}),
             experiment=_experiment(config),seed=training._settings(config)['seed'],
-            classifier_architecture=config.get('classifier_architecture','mlp') if backend=='mlp' else 'mlp',
+            classifier_architecture=config.get('classifier_architecture','mlp') if backend=='mlp' else 'gbtree',
             label_policy_version=config.get('label_policy_version','legacy'),feature_set=config.get('feature_set','full'))
         if backend=='mlp' and config.get('classifier_architecture')=='residual_mlp':
             contract['architecture']['classifier']=dict(width=128,residual_blocks=2,linear_layers_per_block=2)
@@ -378,10 +427,11 @@ def _evaluate_selected(config, tree_path, candidates, signature):
 
 def _evaluate_selected_v3(config,tree_path,candidates,signature):
     """Shared comparator policy with independent, one-time calibration."""
-    output=Path(config['output_dir']); comparator_winner=choose_backend(candidates); winner='mlp'
+    output=Path(config['output_dir']); policy=config.get('selection_policy','low_fpr_v3')
+    winner=choose_backend(candidates)
     training._json(output/'selection.json',dict(signature=signature,classifier_backend=winner,
-        candidates=candidates,comparator_winner=comparator_winner,deployment_constraint='neural_only',
-        test_used_for_selection=False,selection_policy='low_fpr_v3'))
+        candidates=candidates,comparator_winner=winner,
+        test_used_for_selection=False,selection_policy=policy))
     models=_models(config,winner,tree_path)
     paths={'classifier':_model_path(config,winner,tree_path),'novelty':output/'novelty/best.pt'}
     calibration_config={**config,'output_dir':str(output/'candidates')}
@@ -395,7 +445,7 @@ def _evaluate_selected_v3(config,tree_path,candidates,signature):
             calibrated['threshold'],calibrated['novelty_threshold'])
         result.update(training.dataset_statistics(values['label'],values['score'],values['dataset'],calibrated['threshold']))
         result.update(split=split,classifier_backend=winner,threshold=calibrated['threshold'],
-            novelty_threshold=calibrated['novelty_threshold'],selection_policy='low_fpr_v3',signature=score_signature)
+            novelty_threshold=calibrated['novelty_threshold'],selection_policy=policy,signature=score_signature)
         training._json(folder/f'{split}_metrics.json',result)
         training._breakdown(config,split,values,calibrated['threshold'],calibrated['novelty_threshold']).to_csv(folder/f'{split}_breakdown.csv',index=False)
         reports.append(result); del values

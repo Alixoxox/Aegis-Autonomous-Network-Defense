@@ -1,4 +1,4 @@
-﻿# Neural Flow IDS
+# Neural Flow IDS
 
 This module provides an offline binary intrusion detector and a separate benign
 autoencoder for novelty monitoring. Saved results cover completed flows only.
@@ -108,13 +108,24 @@ signal and does not confirm an attack or authorize blocking.
 
 ## Training and Resuming
 
-Open [ids.ipynb](ids.ipynb). It separates preparation, benign autoencoder training, raw
-classifier training, evaluation/export and reload examples. `FEATURE_PROFILE =
-'log_bytes'`, `EXPERIMENTS = ['raw']` and `RUN_HOLDOUTS = False` define the repair scope.
-Its output directory is `output/repair_log_bytes/`; existing results under `output/main/`
-remain intact.
+### Champion Universal XGBoost (`repaired_tree.py`)
 
-The command-line equivalent is:
+For the curated `data_repair_v2` corpus (`UNIVERSAL_NO_BYTES_FEATURES`, NaN-aware streaming
+`ExtMemQuantileDMatrix`, `NZ-ToN` zero-byte filtering, and filtered `selection`/`calibration`):
+
+```powershell
+# Full streaming training (400 rounds, depth 7):
+python -u -m model.neural.repaired_tree --experiment-dir model/neural/output/data_repair_v2 --num-rounds 400 --max-depth 7 --nthread 6
+
+# Fast re-selection, calibration, and novelty audit on an existing checkpoint:
+python -u -m model.neural.repaired_tree --experiment-dir model/neural/output/data_repair_v2 --reuse-booster model/neural/output/data_repair_v2/tree_repaired/model_400.ubj --nthread 6
+```
+
+### Legacy Neural / `raw_only` CLI
+
+The historical `ids.ipynb` notebook has been retired; use the CLI equivalent for `raw_only`
+MLP/autoencoder experiments (`FEATURE_PROFILE = 'log_bytes'`, output under
+`output/repair_log_bytes/` without overwriting `output/main/`):
 
 ```powershell
 python -u -m model.neural.raw_only --feature-profile log_bytes
@@ -215,6 +226,17 @@ counters because their origin cannot be checked. Identified non-ToN rows can omi
 counters. The scorer rejects missing or invalid required evidence rather than changing
 ToN's saved feature representation. These evidence fields and `source_dataset` are not
 model predictors.
+
+For the `tree_repaired` bundle (`feature_profile='universal_true_missing'`,
+`classifier_architecture='gbtree'`, `true_missing_to_nan=True`), `predict_flows()` accepts
+the 7 `UNIVERSAL_REQUIRED_RAW_COLS` (`src_port`, `dst_port`, `duration`,
+`fwd_packets`, `bwd_packets`, `flow_packets_per_sec`, `protocol`) when
+`measurement_profile=None` (default) and automatically fills unreferenced legacy
+`BASE_NUMERIC` schema columns with `np.nan`; passing an explicit `measurement_profile`
+(for example `'sequence_payload_v1'`) enforces `validate_measurements()`. When adapting
+to a new target network with benign baseline flows, call
+`calibrate_target_threshold(benign_scores, max_fpr=0.01)` from
+`model.neural.universal_features`.
 
 Predictions contain `attack_score`, binary `label`, `novelty_score`, `is_unknown` and
 `status` (`attack`, otherwise `suspicious` or `benign`). Load trusted artifacts only. The

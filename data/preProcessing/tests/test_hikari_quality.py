@@ -123,6 +123,39 @@ class HikariQualityTests(unittest.TestCase):
                 QualityReader(root / 'quality/quality_manifest.json',
                               canonical_paths=[canonical], training=True)
 
+    def test_relocated_manifest_falls_back_to_sibling_decision_parquet_and_verifies_hash(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = ['1.2.3.4', '10', '5.6.7.8', '20', '1.5', '10']
+            raw, canonical = self._pair(root, [
+                base + ['A', 'Benign', '0'],
+                base + ['A', 'Attack', '1'],
+                ['1.2.3.4', '10', '5.6.7.8', '20', '1.5', '30', 'B', 'Attack', '1'],
+            ], {
+                'label': [0, 1, 1], 'src_ip': ['1.2.3.4'] * 3, 'src_port': [10] * 3,
+                'dst_ip': ['5.6.7.8'] * 3, 'dst_port': [20] * 3, 'duration': [1.5] * 3,
+                'fwd_packets': [10, 10, 30],
+            })
+            old_dir = root / 'old_quality'
+            build([(raw, canonical)], old_dir)
+            new_dir = root / 'new_quality'
+            shutil.copytree(old_dir, new_dir)
+            shutil.rmtree(old_dir)
+
+            reader = QualityReader(new_dir / 'quality_manifest.json', canonical_paths=[canonical])
+            frame = pd.read_parquet(canonical)
+            self.assertEqual(reader.reasons(frame, canonical, 0).notna().tolist(), [True, True, False])
+
+            sibling = new_dir / 'hikari-0-quarantine.parquet'
+            sibling.write_bytes(b'corrupt')
+            with self.assertRaisesRegex(ValueError, 'decision input changed'):
+                QualityReader(new_dir / 'quality_manifest.json', canonical_paths=[canonical])
+
+            sibling.unlink()
+            with self.assertRaises(FileNotFoundError):
+                QualityReader(new_dir / 'quality_manifest.json', canonical_paths=[canonical])
+
 
 if __name__ == '__main__':
     unittest.main()

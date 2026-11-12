@@ -526,6 +526,152 @@ class WorkflowTests(unittest.TestCase):
             workflow_v2.run(args)
         score.assert_called_once()
 
+    def test_coverage_v5_role_policy_runs_end_to_end_and_quarantines_corrupt_captures(self):
+        def make_row(source, label=0, category='benign', **values):
+            result = {field.name: (None if pa.types.is_string(field.type) else 1)
+                      for field in pool.SCHEMA}
+            result.update(source_dataset=source, label=label, attack_category=category,
+                          protocol='tcp', timestamp='2019-04-24T12:00:00Z')
+            result.update(values)
+            return result
+
+        first = [
+            make_row('cic-2017/Monday-WorkingHours.csv'),
+            make_row('cic-2017/Thursday-WorkingHours-Morning-WebAttacks.csv', 1, 'cic:brute_force_web'),
+            make_row('cic-2017/Friday-DDos.csv', 1, 'cic:ddos'),
+            make_row('cic-2018/Friday-16-02-2018.csv', 0),
+            make_row('cic-2018/Wednesday-21-02-2018.csv', 1, 'cic:ddos'),
+            make_row('cic-2018/Wednesday-28-02-2018.csv', 0),
+            make_row('cic-2018/Friday-02-03-2018.csv', 1, 'cic:bot'),
+            make_row('UWF-ZeekData/UWF-ZeekData24', 1, 'mitre:reconnaissance'),
+            make_row('UWF-ZeekData/UWF-ZeekDataFall24', 0),
+            make_row('UWF-ZeekData/UWF-HostData25', 0),
+            make_row('UWF-ZeekData/UWF-ZeekDataSum25-1', 0),
+        ]
+        pq.write_table(pa.Table.from_pylist(first, schema=pool.SCHEMA), self.inputs[0])
+        ton_rows = [
+            make_row('Processed_Network_dataset/one.csv', label=0, attack_category='benign',
+                     timestamp='2019-04-24T12:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=0, attack_category='benign',
+                     timestamp='2019-04-25T10:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=1, attack_category='ton_iot:scanning',
+                     timestamp='2019-04-25T12:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=0, attack_category='benign',
+                     timestamp='2019-04-26T12:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=1, attack_category='ton_iot:scanning',
+                     timestamp='2019-04-27T12:00:00Z', duration=2),
+        ]
+        pq.write_table(pa.Table.from_pylist(ton_rows, schema=pool.SCHEMA), self.inputs[3])
+        pq.write_table(pa.table({'fwd_ip_bytes': [100.] * len(ton_rows),
+                                 'bwd_ip_bytes': [100.] * len(ton_rows)}), self.evidence)
+
+        config = self.prepare(role_policy='coverage_v5')
+        self.assertEqual(config['role_policy'], 'coverage_v5')
+        self.assertEqual(config['selection_policy'], 'shared_cutoff_v4')
+        self.assertEqual(config['protocol_version'], 5)
+        self.assertEqual(config['split_provenance']['version'], 'coverage_v5')
+        self.assertEqual(config['split_provenance']['development_policy'], 'coverage_v5')
+
+        quarantined = set(pd.read_csv(self.output / 'quarantine.csv').source_dataset)
+        self.assertEqual(quarantined, {
+            'cic-2018/Wednesday-21-02-2018.csv',
+            'cic-2018/Wednesday-28-02-2018.csv',
+            'UWF-ZeekData/UWF-HostData25',
+        })
+        test_sources = set(self.canonical('test').source_dataset)
+        self.assertTrue({
+            'cic-2017/Thursday-WorkingHours-Morning-WebAttacks.csv',
+            'cic-2018/Friday-02-03-2018.csv',
+            'UWF-ZeekData/UWF-ZeekDataSum25-1',
+            'Processed_Network_dataset/one.csv',
+        }.issubset(test_sources))
+        self.assertFalse(quarantined & set(self.canonical('selection').source_dataset))
+        self.assertFalse(quarantined & set(self.canonical('calibration').source_dataset))
+
+    def test_input_overrides_apply_to_hikari_credential_index_and_ton_day_map(self):
+        override_hikari = self.root / 'override_hikari.parquet'
+        hikari_frame = pq.read_table(self.inputs[2]).to_pandas()
+        extra_row = hikari_frame.iloc[[0]].copy()
+        extra_row['attack_category'] = 'hikari2021:bruteforce'
+        extra_row['duration'] = 999.0
+        pd.concat([hikari_frame, extra_row], ignore_index=True).to_parquet(override_hikari, index=False)
+
+        override_ton = self.root / 'override_ton.parquet'
+        ton_frame = pq.read_table(self.inputs[3]).to_pandas()
+        ton_frame['timestamp'] = ['2021-06-01T12:00:00Z', '2021-06-02T12:00:00Z', '2021-06-03T12:00:00Z']
+        ton_frame.to_parquet(override_ton, index=False)
+
+        config = self.prepare(
+            protocol='credentials_holdout',
+            input_overrides={self.inputs[2]: override_hikari, self.inputs[3]: override_ton},
+        )
+        self.assertEqual(set(config['split_provenance']['ton_day_map']),
+                         {'2021-06-01', '2021-06-02', '2021-06-03'})
+        family_test = self.canonical('family_test')
+        self.assertIn(999.0, set(family_test.duration))
+
+    def test_recovery_flag_is_cleanly_guarded_and_cli_accepts_coverage_v5(self):
+        with self.assertRaisesRegex(NotImplementedError, 'coverage_v5'):
+            workflow_v2.run(argparse.Namespace(recovery=True))
+        with patch.object(workflow_v2, 'run') as run_mock, \
+             patch('sys.argv', ['generalization.py', '--output', str(self.output), '--role-policy', 'coverage_v5']):
+            workflow_v2.main()
+        self.assertEqual(run_mock.call_args.args[0].role_policy, 'coverage_v5')
+
+    def test_rebuild_from_canonical_applies_coverage_v6_and_quarantines_corrupt(self):
+        # First prepare under coverage_v5, append corrupt/split test cases into v5 canonical, then rebuild under coverage_v6.
+        src_out = self.root / 'v5_exp'
+        with patch.object(pool, 'INPUTS', self.inputs):
+            workflow_v2.prepare(
+                src_out,
+                self.hikari,
+                self.pdmfc,
+                protocol='main',
+                weighting='equal_dataset',
+                family_policy='guarded_equal',
+                support_floor=1,
+                role_policy='coverage_v5',
+            )
+        # Augment v5_exp canonical train with representative v6 edge-case rows before rebuilding.
+        train_path = src_out / 'canonical' / 'train.parquet'
+        base_train = pq.read_table(train_path)
+        template = base_train.slice(0, 1).to_pylist()[0]
+        extra_rows = []
+        for source, ts, cat, lbl in (
+            ('cic-2018/Wednesday-21-02-2018.csv', '2018-02-21T10:00:00Z', 'cic:ddos', 1),
+            ('cic-2017/Thursday-WorkingHours-Afternoon-Infilteration.csv', '2017-07-06T15:00:00Z', 'cic:infiltration', 1),
+            ('UWF-ZeekData/UWF-ZeekDataSum25-1', '2025-06-01T00:00:00Z', 'mitre_discovery', 1),
+            ('Processed_Network_dataset/ton1.csv', '2019-04-23T12:00:00Z', 'ton_iot_scanning', 1),
+            ('Processed_Network_dataset/ton2.csv', '2019-04-25T12:00:00Z', 'ton_iot_ddos', 1),
+            ('Processed_Network_dataset/ton3.csv', '2019-04-26T12:00:00Z', 'ton_iot_password', 1),
+            ('Processed_Network_dataset/ton4.csv', '2019-04-27T12:00:00Z', 'ton_iot_xss', 1),
+        ):
+            r = dict(template)
+            r.update(source_dataset=source, timestamp=ts, attack_category=cat, attack_family=cat, label=lbl)
+            extra_rows.append(r)
+        pq.write_table(
+            pa.concat_tables([base_train, pa.Table.from_pylist(extra_rows, schema=base_train.schema)]),
+            train_path,
+        )
+
+        dst_out = self.root / 'v6_exp'
+        state = workflow_v2.rebuild_from_canonical(src_out, dst_out, policy='coverage_v6')
+        self.assertEqual(state['policy'], 'coverage_v6')
+        self.assertTrue((dst_out / 'features' / 'train.parquet').exists())
+        self.assertTrue((dst_out / 'preprocessor.joblib').exists())
+        self.assertTrue((dst_out / 'preparation.json').exists())
+
+        def can(name):
+            return pq.read_table(dst_out / 'canonical' / f'{name}.parquet').to_pandas()
+
+        self.assertNotIn('cic-2018/Wednesday-21-02-2018.csv', set(can('train').source_dataset))
+        self.assertIn('cic-2018/Wednesday-21-02-2018.csv', set(can('quarantine').source_dataset))
+        self.assertIn('cic-2017/Thursday-WorkingHours-Afternoon-Infilteration.csv', set(can('diagnostic').source_dataset))
+        self.assertIn('UWF-ZeekData/UWF-ZeekDataSum25-1', set(can('test').source_dataset))
+        self.assertIn('ton_iot_xss', set(can('diagnostic').attack_family))
+        self.assertIn('ton_iot_password', set(can('quarantine').attack_family))
+        self.assertNotIn('ton_iot_xss', set(can('train').attack_family))
+
 
 if __name__ == '__main__':
     unittest.main()

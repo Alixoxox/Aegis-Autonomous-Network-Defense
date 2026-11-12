@@ -23,6 +23,8 @@ class PolicyV3Tests(unittest.TestCase):
         better={**result,'selection_log_loss':.1}
         worse={**result,'selection_score':.5,'selection_log_loss':.01}
         self.assertEqual(combined.choose_backend({'mlp':better,'xgboost':worse}),'mlp')
+        with self.assertRaisesRegex(ValueError,'FPR budget'):
+            combined.choose_backend({'mlp':better,'xgboost':{**better,'selection_fpr':.05}})
 
     def test_tiny_combined_v3_train_calibrate_export_and_integrity(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -97,6 +99,65 @@ class PolicyV3Tests(unittest.TestCase):
             self.assertEqual(training._signature(config),signature)
             with self.assertRaisesRegex(ValueError,'provenance changed'):
                 training.calibrate_frozen(config,'raw+scapy+aug')
+
+    def test_v3_combined_honors_xgboost_winner_export_gbtree_and_score_candidate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary); source='cic-2017/smoke.csv'
+            names=['numeric__x','missing__x']
+            frame=pd.DataFrame({'numeric__x':[-2.,-1.,1.,2.]*2,'missing__x':[0.]*8,
+                'label':[0,0,1,1]*2,'source_dataset':[source]*8,
+                'attack_family':['benign','benign','scan','scan']*2,
+                'attack_category':['benign','benign','cic:scan','cic:scan']*2})
+            files={}
+            for split in ('train','selection','calibration','test','unseen_test'):
+                path=root/(split+'.parquet'); frame.to_parquet(path,index=False); files[split]=str(path)
+            artifact=root/'preprocessor.joblib'; joblib.dump({'fixture':True},artifact)
+            manifest=root/'preprocessor.json'; manifest.write_text(json.dumps({'model_features':names,'feature_profile':'reliable_log_bytes'}))
+            counts={(data.source_group(source),0,'benign'):4,(data.source_group(source),1,'scan'):4}
+            weights,benign,_=data.training_weights(counts)
+            config=dict(output_dir=str(root/'run'),signature='tiny-xgb-v3',protocol='main',
+                feature_profile='reliable_log_bytes',selection_policy='low_fpr_v3',contract_version=3,
+                alert_policy='classifier_only',measurement_policy='explicit_profile_v1',
+                numeric_clip=None,experiment='raw',model_features=names,
+                training_files={'R':files['train']},training_rows={'R':8},real_benign_rows=4,
+                real_group_weights=weights,benign_source_weights=benign,
+                evaluation_files={s:files[s] for s in ('selection','calibration','test','unseen_test')},
+                selection_file=files['selection'],calibration_file=files['calibration'],evaluation_group='source',
+                preprocessor_path=str(artifact),preprocessor_manifest_path=str(manifest),
+                tree_settings=dict(max_rounds=2,patience=2,threads=1,start_available_gib=0.,
+                    start_disk_gib=0.,min_available_gib=0.,min_disk_gib=0.),
+                training_settings=dict(max_epochs=1,novelty_epochs=1,threads=1,minibatch=8,patience=1))
+            from unittest.mock import patch
+            orig_val=combined._validation
+            def force_xgb_win(cfg,backend,tree_path,sig):
+                res=orig_val(cfg,backend,tree_path,sig)
+                if backend=='mlp':
+                    res={**res,'selection_score':0.2,'selection_log_loss':0.9}
+                    training._json(Path(cfg['output_dir'])/'candidates'/'mlp'/'selection_metrics.json',dict(signature=f'{sig}:mlp',**res))
+                else:
+                    res={**res,'selection_score':1.0,'selection_log_loss':0.1}
+                    p=Path(cfg['output_dir'])/'candidates'/'xgboost'/'selection_metrics.json'
+                    saved=json.loads(p.read_text(encoding='utf-8'))
+                    saved.update(selection_score=1.0,selection_log_loss=0.1)
+                    training._json(p,saved)
+                return res
+            with patch.object(combined,'_validation',side_effect=force_xgb_win):
+                exported=combined.run(config)
+            det=load_detector(exported)
+            self.assertEqual(det['contract']['classifier_backend'],'xgboost')
+            self.assertEqual(det['contract']['classifier_architecture'],'gbtree')
+            sel=json.loads((Path(config['output_dir'])/'selection.json').read_text(encoding='utf-8'))
+            self.assertEqual(sel['classifier_backend'],'xgboost')
+            self.assertEqual(sel['comparator_winner'],'xgboost')
+            # Verify score_candidate reads selection.* cleanly on the losing candidate after fixing its metrics.
+            mlp_cand=Path(config['output_dir'])/'candidates'/'mlp'
+            mlp_marker=json.loads((mlp_cand/'selection.json').read_text(encoding='utf-8'))
+            mlp_vals=np.load(mlp_cand/'selection.npy',mmap_mode='r')
+            mlp_real=training.selection_statistics(mlp_vals['label'],mlp_vals['score'],mlp_vals['dataset'],0.01)
+            del mlp_vals
+            training._json(mlp_cand/'selection_metrics.json',dict(signature=mlp_marker['signature'],**mlp_real))
+            cand_dir=combined.score_candidate(config,'mlp')
+            self.assertTrue((cand_dir/'test_metrics.json').exists())
 
 
 if __name__=='__main__': unittest.main()

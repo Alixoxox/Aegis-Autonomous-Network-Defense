@@ -558,7 +558,8 @@ def iter_buffers(config, experiment, epoch, start_buffer=0, benign_only=False):
                 if not np.isfinite(normalizer) or normalizer <= 0: raise ValueError('Invalid objective normalizer')
                 w *= normalizer
                 if not np.isfinite(w).all() or not (w > 0).all(): raise ValueError("Invalid training weight")
-                parts.append((_values(batch, names, config.get('numeric_clip', 10.))[mask], y, w))
+                allow_nan = bool(config.get('allow_nan', False) or config.get('true_missing_to_nan', False))
+                parts.append((_values(batch, names, config.get('numeric_clip', 10.), allow_nan=allow_nan)[mask], y, w))
                 buffered += len(y)
                 if buffered >= SHUFFLE_ROWS:
                     values = flush()
@@ -581,4 +582,5 @@ def iter_evaluation(config, split):
             y = metadata.label.to_numpy()
             if not np.isin(y, [0, 1]).all(): raise ValueError("Unknown evaluation label")
             metadata["dataset"] = metadata.source_dataset.map(source_group)
-            yield _values(batch, config["model_features"], config.get('numeric_clip', 10.)), y.astype(np.uint8), metadata
+            allow_nan = bool(config.get('allow_nan', False) or config.get('true_missing_to_nan', False))
+            yield _values(batch, config["model_features"], config.get('numeric_clip', 10.), allow_nan=allow_nan), y.astype(np.uint8), metadata

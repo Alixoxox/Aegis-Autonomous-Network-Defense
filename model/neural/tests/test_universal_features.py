@@ -26,8 +26,10 @@ from ..inference import (
 from ..tree_baseline import score_tree
 from ..universal_features import (
     UNIVERSAL_NO_BYTES_FEATURES,
+    UNIVERSAL_REQUIRED_RAW_COLS,
     apply_true_missingness,
     batch_weights_from_lookup,
+    calibrate_target_threshold,
     compute_family_weight_lookup,
     infer_zero_byte_threshold,
     normalize_family_weight_lookup,
@@ -69,7 +71,7 @@ class UniversalFeatureTests(unittest.TestCase):
             'numeric__bwd_packets': [0.0, 1.0, 2.0],
             'numeric__flow_packets_per_sec': [0.1, 0.0, 0.3],
             'numeric__total_packets': [1.0, 3.0, 5.0],
-            'numeric__fwd_packet_fraction': [1.0, 0.5, 0.6],
+            'numeric__fwd_packet_fraction': [1.0, 0.5, 0.0],
             'protocol__protocol_hopopt': [0.0, 0.0, 0.0],
             'protocol__protocol_icmp': [0.0, 0.0, 0.0],
             'protocol__protocol_missing': [0.0, 0.0, 0.0],
@@ -77,6 +79,7 @@ class UniversalFeatureTests(unittest.TestCase):
             'protocol__protocol_udp': [0.0, 0.0, 1.0],
             'missing__missingindicator_src_port': [1.0, 0.0, 0.0],
             'missing__missingindicator_flow_packets_per_sec': [0.0, 1.0, 0.0],
+            'missing__missingindicator_fwd_packet_fraction': [0.0, 0.0, 1.0],
         })
         arr = apply_true_missingness(frame, UNIVERSAL_NO_BYTES_FEATURES, numeric_clip=None)
         self.assertEqual(arr.shape, (3, len(UNIVERSAL_NO_BYTES_FEATURES)))
@@ -85,6 +88,8 @@ class UniversalFeatureTests(unittest.TestCase):
         self.assertEqual(arr[2, 0], 12.0)
         self.assertTrue(np.isnan(arr[1, UNIVERSAL_NO_BYTES_FEATURES.index('numeric__flow_packets_per_sec')]))
         self.assertEqual(arr[0, UNIVERSAL_NO_BYTES_FEATURES.index('numeric__flow_packets_per_sec')], 0.1)
+        self.assertTrue(np.isnan(arr[2, UNIVERSAL_NO_BYTES_FEATURES.index('numeric__fwd_packet_fraction')]))
+        self.assertEqual(arr[0, UNIVERSAL_NO_BYTES_FEATURES.index('numeric__fwd_packet_fraction')], 1.0)
 
     def test_ton_nonzero_mask_and_family_weight_floor(self):
         frame = pd.DataFrame({
@@ -115,8 +120,25 @@ class UniversalFeatureTests(unittest.TestCase):
             ('cic-2018/clean.csv', 0): 10000,
         }.items()) / total_rows
         self.assertAlmostEqual(mean_w, 1.0, places=6)
-        # Support floor prevents dapt2020 (n=4) from receiving a 25000x spike vs n=100000.
+        # Support floor + max_weight_ratio prevent extreme weight dominance across families.
         self.assertLess(lookup[('dapt2020/tiny.csv', 1)] / lookup[('cic-2018/clean.csv', 0)], 10.0)
+        capped_lookup, _ = normalize_family_weight_lookup({
+            ('hikari2021/tiny.csv', 1): 2348,
+            ('cic-2018/clean.csv', 0): 7372555,
+        }, support_floor=2000)
+        self.assertLessEqual(
+            capped_lookup[('hikari2021/tiny.csv', 1)] / capped_lookup[('cic-2018/clean.csv', 0)],
+            2500.0 + 1e-6,
+        )
+        # Moderate multi-family imbalance (~500x) must remain intact under default weight cap.
+        balanced_lookup, _ = normalize_family_weight_lookup({
+            ('hikari2021/tiny.csv', 1): 2348,
+            ('cic-2018/clean.csv', 0): 1200000,
+        }, support_floor=2000)
+        self.assertGreater(
+            balanced_lookup[('hikari2021/tiny.csv', 1)] / balanced_lookup[('cic-2018/clean.csv', 0)],
+            400.0,
+        )
 
         with tempfile.TemporaryDirectory() as tmp:
             parquet = Path(tmp) / 'train.parquet'
@@ -195,8 +217,28 @@ class UniversalFeatureTests(unittest.TestCase):
             pred_feat = predict_features(pd.DataFrame(pipeline.transform(rows), columns=all_names), detector)
             np.testing.assert_allclose(pred_feat['attack_score'].to_numpy(), direct_scores, rtol=1e-6, atol=1e-6)
             self.assertTrue(np.isfinite(pred_feat['novelty_score']).all())
-            pred_flows = predict_flows(rows, detector, measurement_profile='sequence_payload_v1')
+            no_ind_df = pd.DataFrame(pipeline.transform(rows), columns=all_names)[model_names]
+            with self.assertWarns(UserWarning):
+                predict_features(no_ind_df, detector)
+            # Pre-NaN'd frames with stripped indicators should not emit a missing-indicator warning.
+            with np.errstate(all='ignore'):
+                nan_df = pd.DataFrame(X_tr, columns=model_names)
+            import warnings as _warnings
+            with _warnings.catch_warnings(record=True) as caught:
+                _warnings.simplefilter('always')
+                predict_features(nan_df, detector)
+            self.assertEqual([w for w in caught if issubclass(w.category, UserWarning)], [])
+
+            with self.assertRaisesRegex(ValueError, 'Unscorable flows'):
+                predict_flows(rows, detector, measurement_profile='sequence_payload_v1')
+            pred_flows = predict_flows(rows, detector, measurement_profile='captured_payload_v1')
             np.testing.assert_allclose(pred_flows['attack_score'].to_numpy(), direct_scores, rtol=1e-6, atol=1e-6)
+            pred_seq = predict_flows(
+                rows.assign(fwd_ip_bytes=120, bwd_ip_bytes=60),
+                detector,
+                measurement_profile='sequence_payload_v1',
+            )
+            np.testing.assert_allclose(pred_seq['attack_score'].to_numpy(), direct_scores, rtol=1e-6, atol=1e-6)
 
     def test_repaired_tree_end_to_end_streaming_pipeline(self):
         from ..repaired_tree import train_and_evaluate
@@ -241,8 +283,11 @@ class UniversalFeatureTests(unittest.TestCase):
             )
             for sp in ('train', 'selection', 'calibration', 'test', 'diagnostic', 'external_test'):
                 sp_df = feat_df.copy()
-                if sp == 'diagnostic':
+                if sp in ('selection', 'calibration'):
+                    sp_df.loc[sp_df.index[:4], 'source_dataset'] = 'cic-2018/Wednesday-21-02-2018.csv'
+                elif sp == 'diagnostic':
                     sp_df.loc[sp_df.index[:6], 'source_dataset'] = 'cic-2018/Wednesday-28-02-2018.csv'
+                    sp_df.loc[sp_df.index[6:12], 'source_dataset'] = 'UWF-ZeekData/UWF-HostData25'
                 elif sp == 'external_test':
                     sp_df['source_dataset'] = 'PDMFC/labeled_cicflow_genelen.csv'
                 pq.write_table(pa.Table.from_pandas(sp_df, preserve_index=False), fdir / f'{sp}.parquet')
@@ -257,13 +302,171 @@ class UniversalFeatureTests(unittest.TestCase):
                 nthread=1,
             )
             self.assertEqual(summary['best_rounds'], 6)
-            self.assertIn('optimal_balanced', summary['operating_points'])
-            self.assertIsNotNone(summary['evaluations']['optimal_balanced']['unseen_diagnostic']['clean_unseen'])
+            self.assertIn('optimal_balanced', summary['evaluations'])
+            self.assertIn('ton_filtered', summary['evaluations']['optimal_balanced']['test'])
+            diag_eval = summary['evaluations']['optimal_balanced']['unseen_diagnostic']
+            self.assertIn('ton_filtered', diag_eval)
+            self.assertEqual(set(summary['summary_view']), {
+                'operating_point',
+                'threshold',
+                'val_selection',
+                'val_calibration',
+                'test',
+                'unseen_test',
+                'external_test',
+            })
+            self.assertIsNotNone(diag_eval['clean_unseen'])
+            self.assertIsNotNone(diag_eval['curated_clean_unseen'])
+            self.assertLess(diag_eval['curated_clean_unseen']['rows'], diag_eval['clean_unseen']['rows'])
+            self.assertEqual(
+                set(summary['novelty_metrics']),
+                {
+                    'calibration',
+                    'selection',
+                    'test',
+                    'test_ton_filtered',
+                    'unseen_diagnostic',
+                    'unseen_diagnostic_curated',
+                    'external_test',
+                },
+            )
+            self.assertTrue(summary['filter_eval_ton_zero_bytes'])
+            self.assertTrue(summary['exclude_corrupt_eval'])
+
             detector = load_detector(summary['bundle_dir'])
-            scored = predict_flows(raw_df.iloc[:10], detector, measurement_profile='sequence_payload_v1')
+            self.assertEqual(detector['contract']['feature_profile'], 'universal_true_missing')
+            self.assertEqual(detector['contract']['classifier_architecture'], 'gbtree')
+
+            with self.assertRaisesRegex(ValueError, 'Unscorable flows'):
+                predict_flows(raw_df.iloc[:10], detector, measurement_profile='sequence_payload_v1')
+            with self.assertRaisesRegex(ValueError, 'Unscorable flows'):
+                predict_flows(
+                    raw_df.iloc[:10].assign(fwd_ip_bytes=-1, bwd_ip_bytes=0),
+                    detector,
+                    measurement_profile='sequence_payload_v1',
+                )
+            scored = predict_flows(raw_df.iloc[:10], detector)
             self.assertEqual(len(scored), 10)
             self.assertTrue(np.isfinite(scored['attack_score']).all())
             self.assertTrue(np.isfinite(scored['novelty_score']).all())
+            scored_seq = predict_flows(
+                raw_df.iloc[:10].assign(fwd_ip_bytes=200, bwd_ip_bytes=100),
+                detector,
+                measurement_profile='sequence_payload_v1',
+            )
+            np.testing.assert_allclose(scored_seq['attack_score'].to_numpy(), scored['attack_score'].to_numpy(), rtol=1e-6, atol=1e-6)
+
+            # Minimal raw input: only UNIVERSAL_REQUIRED_RAW_COLS should succeed identically.
+            minimal_cols = list(UNIVERSAL_REQUIRED_RAW_COLS)
+            scored_min = predict_flows(raw_df.iloc[:10][minimal_cols], detector)
+            np.testing.assert_allclose(scored_min['attack_score'].to_numpy(), scored['attack_score'].to_numpy(), rtol=1e-6, atol=1e-6)
+            with self.assertRaisesRegex(ValueError, 'Missing canonical inputs'):
+                predict_flows(raw_df.iloc[:10][['src_port', 'duration', 'protocol']], detector)
+
+            # Reuse booster skips XGBoost training while preserving kept_train_rows and re-exporting cleanly.
+            reused = train_and_evaluate(
+                exp_dir,
+                exp_dir / 'tree_repaired',
+                num_rounds=6,
+                max_depth=3,
+                min_child_weight=1.0,
+                support_floor=10,
+                nthread=1,
+                reuse_booster_path=exp_dir / 'tree_repaired' / 'model_6.ubj',
+            )
+            self.assertEqual(reused['kept_train_rows'], summary['kept_train_rows'])
+            self.assertIsNotNone(reused['reused_booster_path'])
+
+    def test_calibrate_target_threshold_and_tightened_optimal_balanced(self):
+        rng = np.random.default_rng(7)
+        # Build calibration arrays where 5% FPR is noisy on one source so optimal_balanced must tighten.
+        scores = np.concatenate([
+            rng.normal(-2.0, 0.5, 200),
+            rng.normal(2.0, 0.5, 200),
+            rng.normal(-0.2, 0.6, 200),
+            rng.normal(1.5, 0.6, 200),
+        ])
+        labels = np.array([0] * 200 + [1] * 200 + [0] * 200 + [1] * 200, dtype=np.int8)
+        sources = ['cic-2017/a'] * 400 + ['PDMFC/b'] * 400
+        ops = select_operating_points(scores, labels, sources)
+        self.assertIn('macro_median_2pct_fpr', ops)
+        self.assertIn('macro_weighted_1pct_fpr', ops)
+        self.assertGreaterEqual(ops['calibrated_1pct_fpr'], ops['calibrated_5pct_fpr'])
+
+        # Imbalanced calibration with large exact margin tie on dominant source must still guard minority source.
+        dom_scores = np.concatenate([
+            np.full(500, 0.35),
+            rng.normal(-1.5, 0.2, 1500),
+            rng.normal(2.0, 0.2, 200),
+            rng.normal(0.5, 0.3, 200),
+            rng.normal(2.5, 0.2, 200),
+        ])
+        dom_labels = np.array([0] * 2000 + [1] * 200 + [0] * 200 + [1] * 200, dtype=np.int8)
+        dom_sources = ['cic-2018/Friday-16-02-2018.csv'] * 2200 + ['uwf-zeek/Fall24-2.csv'] * 400
+        dom_ops = select_operating_points(dom_scores, dom_labels, dom_sources)
+        minority_ben = (np.array(dom_sources) == 'uwf-zeek/Fall24-2.csv') & (dom_labels == 0)
+        self.assertLessEqual(float(np.mean(dom_scores[minority_ben] >= dom_ops['macro_weighted_1pct_fpr'])), 0.025)
+        self.assertLessEqual(float(np.mean(dom_scores[minority_ben] >= dom_ops['optimal_balanced'])), 0.05)
+
+        thr_1pct = calibrate_target_threshold(scores[labels == 0], max_fpr=0.01)
+        self.assertGreater(thr_1pct, -1.0)
+        with self.assertRaisesRegex(ValueError, 'Target calibration'):
+            calibrate_target_threshold(np.array([], dtype=np.float64))
+
+        # Four clean families + one noisy outlier family: winsorizing keeps optimal_balanced near clean recall.
+        clean_neg = np.full(500, -1.5)
+        clean_pos = np.full(500, 0.5)
+        out_scores = np.concatenate([
+            clean_neg, clean_pos,
+            clean_neg, clean_pos,
+            clean_neg, clean_pos,
+            clean_neg, clean_pos,
+            np.concatenate([np.full(150, -1.5), np.full(50, 0.65)]),
+            np.full(200, 1.5),
+        ])
+        out_labels = np.array(([0] * 500 + [1] * 500) * 4 + [0] * 200 + [1] * 200, dtype=np.int8)
+        out_sources = (
+            ['cic-2018/a.csv'] * 1000
+            + ['hikari2021/b.csv'] * 1000
+            + ['hikari2022/c.csv'] * 1000
+            + ['Network_dataset_1/d.csv'] * 1000
+            + ['uwf-zeek/Fall24-2.csv'] * 400
+        )
+        out_ops = select_operating_points(out_scores, out_labels, out_sources)
+        self.assertLessEqual(out_ops['optimal_balanced'], 0.5)
+        unclipped_ops = select_operating_points(out_scores, out_labels, out_sources, winsorize_fpr_cap=None)
+        self.assertGreater(unclipped_ops['optimal_balanced'], 0.65)
+        with self.assertRaisesRegex(ValueError, 'winsorize_fpr_cap'):
+            select_operating_points(out_scores, out_labels, out_sources, winsorize_fpr_cap=0.0)
+
+    def test_data_iterators_forward_allow_nan(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'nan_split.parquet'
+            pd.DataFrame({
+                'numeric__x': [np.nan, 1.5],
+                'label': [0, 1],
+                'source_dataset': ['cic-2017/a.csv', 'cic-2017/a.csv'],
+                'attack_family': ['benign', 'scan'],
+                'attack_category': ['benign', 'cic:scan'],
+            }).to_parquet(path, index=False)
+            weights, benign, _ = data.training_weights({('CIC-IDS2017', 0, 'benign'): 1, ('CIC-IDS2017', 1, 'scan'): 1})
+            base_cfg = dict(
+                model_features=['numeric__x'],
+                training_files={'R': str(path)},
+                evaluation_files={'validation': str(path)},
+                real_group_weights=weights,
+                benign_source_weights=benign,
+                numeric_clip=None,
+            )
+            with self.assertRaises(ValueError):
+                list(data.iter_buffers(base_cfg, 'raw', 0))
+            nan_cfg = {**base_cfg, 'allow_nan': True}
+            bufs = list(data.iter_buffers(nan_cfg, 'raw', 0))
+            self.assertEqual(len(bufs), 1)
+            self.assertTrue(np.isnan(bufs[0][1]).any())
+            evals = list(data.iter_evaluation(nan_cfg, 'validation'))
+            self.assertEqual(len(evals), 1)
+            self.assertTrue(np.isnan(evals[0][0]).any())
 
 
 if __name__ == '__main__':

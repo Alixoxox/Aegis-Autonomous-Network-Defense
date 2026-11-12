@@ -378,10 +378,15 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         raise ValueError('LITNET inclusion is a separate main-protocol ablation')
     if include_context and feature_set != 'full':
         raise ValueError('Context requires the full feature set')
-    if role_policy not in ('legacy', 'selection_calibration_v3', 'selection_calibration_v4'):
+    dev_role_policies = ('selection_calibration_v3', 'selection_calibration_v4', 'coverage_v5', 'coverage_v6')
+    if role_policy not in ('legacy', *dev_role_policies):
         raise ValueError('Unknown development role policy')
+    split_policy = ('coverage_v6' if role_policy == 'coverage_v6'
+                    else 'coverage_v5' if role_policy == 'coverage_v5'
+                    else 'coverage_v4' if role_policy == 'selection_calibration_v4'
+                    else 'legacy')
     if selection_policy is None:
-        selection_policy = ('shared_cutoff_v4' if role_policy == 'selection_calibration_v4'
+        selection_policy = ('shared_cutoff_v4' if role_policy in ('selection_calibration_v4', 'coverage_v5', 'coverage_v6')
                             else 'low_fpr_v3' if role_policy == 'selection_calibration_v3' else None)
     if selection_policy not in (None, 'low_fpr_v3', 'shared_cutoff_v4'):
         raise ValueError('Unknown selection policy')
@@ -390,7 +395,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
     capture_balance = capture_balance or ('equal' if weighting == 'equal_dataset' else 'none')
     if capture_balance not in ('none', 'equal'): raise ValueError('Unknown capture balance')
     output = Path(output).resolve()
-    protected = [p.resolve() for p in pool.INPUTS] + [Path(hikari).resolve(), Path(pdmfc).resolve()]
+    protected = [p.resolve() for p in pool.INPUTS] + [Path(v).resolve() for v in (input_overrides or {}).values()] + [Path(hikari).resolve(), Path(pdmfc).resolve()]
     if any(output == p or output in p.parents for p in protected):
         raise ValueError('Output overlaps an input')
     output.mkdir(parents=True, exist_ok=True)
@@ -465,7 +470,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         if not state['canonical_complete']:
             try:
                 held_groups = _credential_observation_index(
-                    [pool.INPUTS[2], Path(new_hikari)], credential_index, signature)
+                    [paths[2], Path(new_hikari)], credential_index, signature)
             except sqlite3.DatabaseError as error:
                 raise ValueError('Credential observation index is corrupt') from error
             index_hash = data._hash(credential_index)
@@ -477,7 +482,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
     if not state['canonical_complete']:
         if 'ton_day_map' not in state:
             days = Counter()
-            with pq.ParquetFile(pool.INPUTS[3]) as file:
+            with pq.ParquetFile(paths[3]) as file:
                 for batch in file.iter_batches(batch_size=65536, columns=['timestamp']):
                     column = batch.column(0)
                     if pc.all(pc.ends_with(column, 'Z')).as_py():
@@ -486,7 +491,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                     else:
                         values = pd.to_datetime(column.to_pandas(), utc=True, format='mixed', errors='raise')
                         days.update(values.dt.strftime('%Y-%m-%d').value_counts().to_dict())
-            state['ton_day_map'] = build_ton_day_map(days, policy='coverage_v4') if role_policy == 'selection_calibration_v4' else build_ton_day_map(days)
+            state['ton_day_map'] = build_ton_day_map(days, policy=split_policy)
             data._json(manifest_path, state)
         day_map = state['ton_day_map']
         family = data._family_mapper()
@@ -558,7 +563,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                                          index=keys.index, dtype=bool)
                     frame.loc[keys.index, 'family_benign_reserved'] = (
                         frame.loc[keys.index, 'label'].eq(0) & reserved)
-                assignment = assign_splits(frame, day_map, protocol=protocol)
+                assignment = assign_splits(frame, day_map, protocol=protocol, policy=split_policy)
                 if protocol != 'main' and hikari_rows.any():
                     from .utils.splits import credentials_mask, ambiguous_credentials_mask
                     hikari_keys = keys.loc[hikari_rows[hikari_rows].index]
@@ -575,9 +580,9 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                     hikari_rows = _hikari_mask(frame)
                     assignment.loc[hikari_rows & assignment.isin(
                         ['train', 'validation', 'selection', 'calibration'])] = 'excluded'
-                if role_policy in ('selection_calibration_v3', 'selection_calibration_v4'):
+                if role_policy in dev_role_policies:
                     from .utils.splits import split_development
-                    assignment=split_development(frame,assignment,day_map, policy='coverage_v4') if role_policy == 'selection_calibration_v4' else split_development(frame,assignment,day_map)
+                    assignment = split_development(frame, assignment, day_map, policy=split_policy)
                 if leave_unsw_out:
                     unsw=source.str.lower().str.startswith(('unsw','usnw')) | source.str.lower().str.contains('cic-version-update-2024',regex=False)
                     assignment.loc[unsw & frame.label.isin([0,1])]='development_source_test'
@@ -680,7 +685,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
             # Family test replaces the internal held-out set; remains real and unaugmented.
             state['family_test'] = str(parts / 'family_test.parquet')
         state.update(canonical_complete=True, split_counts=dict(counts), ton_day_map=day_map,
-                     split_policy=split_provenance(day_map, policy='coverage_v4') if role_policy == 'selection_calibration_v4' else split_provenance(day_map),
+                     split_policy=split_provenance(day_map, policy=split_policy),
                      canonical_fingerprints={p.name:data._fingerprint(p) for p in parts.glob('*.parquet')})
         if protocol != 'main':
             state['split_policy']['hikari_credential_collisions'] = (
@@ -728,7 +733,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
     for name, fingerprint in state['canonical_fingerprints'].items():
         if data._fingerprint(parts/name) != fingerprint:
             raise ValueError('Canonical split artifact changed: '+name)
-    if role_policy in ('selection_calibration_v3', 'selection_calibration_v4'):
+    if role_policy in dev_role_policies:
         role_counts=pd.read_csv(output/'split_counts.csv')
         labels=pd.to_numeric(role_counts.label,errors='coerce')
         selection_labels=set(labels[role_counts.split.eq('selection') & role_counts.rows.gt(0)].dropna())
@@ -844,7 +849,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                    for (s,y,f),n in captures.items()]
     pd.DataFrame(capture_audit).to_csv(output/'capture_weights.csv',index=False)
     evaluations={s:str(features/(s+'.parquet')) for s in ('validation','test')}
-    if role_policy in ('selection_calibration_v3', 'selection_calibration_v4'):
+    if role_policy in dev_role_policies:
         evaluations={s:str(features/(s+'.parquet')) for s in ('selection','calibration','test')}
         evaluations['validation']=evaluations['selection']
     evaluations['unseen_test']=str(features/('family_test.parquet' if protocol!='main' else 'diagnostic.parquet'))
@@ -868,9 +873,11 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                 training_rows={'R':pq.ParquetFile(features/'train.parquet').metadata.num_rows},
                 evaluation_rows={s:pq.ParquetFile(p).metadata.num_rows for s,p in evaluations.items()},
                 real_benign_rows=sum(n for (_,y,_),n in counts.items() if y==0))
-    if role_policy in ('selection_calibration_v3', 'selection_calibration_v4'):
+    if role_policy in dev_role_policies:
         config.update(selection_policy=selection_policy,
-                      protocol_version=4 if role_policy == 'selection_calibration_v4' else 3,
+                      protocol_version=(6 if role_policy == 'coverage_v6'
+                                        else 5 if role_policy == 'coverage_v5'
+                                        else 4 if role_policy == 'selection_calibration_v4' else 3),
                       selection_file=evaluations['selection'],calibration_file=evaluations['calibration'])
     config['leave_unsw_out']=leave_unsw_out
     if leave_unsw_out:
@@ -894,15 +901,16 @@ def main():
     parser.add_argument('--support-floor',type=int,default=100)
     parser.add_argument('--augmentation-cap',type=int,default=5000)
     parser.add_argument('--train',action='store_true')
-    parser.add_argument('--recovery',action='store_true',help='Prepare v5 feature comparisons; --train runs classifier pilots then continuation and acceptance')
+    parser.add_argument('--recovery',action='store_true',help='Unimplemented legacy recovery flag; use --role-policy coverage_v5 instead')
     parser.add_argument('--feature-set',choices=('full','common'),default='full')
     parser.add_argument('--drop-ports',action='store_true')
     parser.add_argument('--no-missing-indicators',action='store_true')
     parser.add_argument('--scaling',choices=('standard','robust'),default='standard')
-    parser.add_argument('--role-policy',choices=('legacy','selection_calibration_v3','selection_calibration_v4'),default='selection_calibration_v3')
+    parser.add_argument('--role-policy',choices=('legacy','selection_calibration_v3','selection_calibration_v4','coverage_v5','coverage_v6'),default='selection_calibration_v3')
     parser.add_argument('--numeric-clip',choices=('10','none'),default='10')
     parser.add_argument('--leave-unsw-out',action='store_true',help='Reserve all UNSW as a development source-transfer diagnostic')
     parser.add_argument('--reuse-canonical-from',type=Path,help='Copy verified unchanged cleaned-input prefix chunks into a fresh output')
+    parser.add_argument('--rebuild-from-canonical',type=Path,default=None,help='Repartition existing verified canonical parquets under --role-policy and refit/transform features')
     parser.add_argument('--architecture',choices=('mlp','residual_mlp'),default='mlp')
     parser.add_argument('--seed',type=int,default=42)
     parser.add_argument('--attack-share',type=float,default=None,help='Optional training loss share, e.g. 0.7; never resamples tests')
@@ -917,8 +925,151 @@ def main():
         run(args)
 
 
+def rebuild_from_canonical(source_dir, output_dir, *, policy='coverage_v6', seed=42, batch_size=131072):
+    """Repartition verified canonical splits under a new split policy and fit/transform features on train only."""
+    from .utils.splits import assign_splits, build_ton_day_map, split_development, split_provenance
+
+    src_root = Path(source_dir).resolve()
+    src_canonical = src_root / 'canonical'
+    source_splits = [src_canonical / f'{s}.parquet' for s in ('train', 'selection', 'calibration', 'test', 'diagnostic', 'external_test') if (src_canonical / f'{s}.parquet').is_file()]
+    if not source_splits:
+        raise ValueError(f'No source canonical parquets found in {src_canonical}')
+
+    out = Path(output_dir).resolve()
+    if out == src_root:
+        raise ValueError('Output directory must differ from source directory')
+    parts = out / 'canonical'
+    features = out / 'features'
+    parts.mkdir(parents=True, exist_ok=True)
+    features.mkdir(parents=True, exist_ok=True)
+
+    days = Counter()
+    for path in source_splits:
+        with pq.ParquetFile(path) as file:
+            for batch in file.iter_batches(batch_size=batch_size, columns=['source_dataset', 'timestamp']):
+                tbl = pa.Table.from_batches([batch])
+                src_col = (
+                    tbl.column('source_dataset')
+                    .to_pandas()
+                    .astype(str)
+                    .str.replace('\\', '/', regex=False)
+                    .str.lower()
+                )
+                ton_mask = src_col.str.contains(r'processed_network_dataset|ton[-_ ]?iot', regex=True).to_numpy()
+                if ton_mask.any():
+                    ts = tbl.column('timestamp').filter(pa.array(ton_mask))
+                    parsed = pd.to_datetime(ts.to_pandas(), utc=True, format='mixed', errors='coerce')
+                    days.update(parsed.dt.strftime('%Y-%m-%d').dropna().value_counts().to_dict())
+    day_map = build_ton_day_map(days, policy=policy) if days else {}
+
+    feature_splits = ('train', 'selection', 'calibration', 'test', 'diagnostic', 'external_test')
+    canonical_splits = feature_splits + ('quarantine',)
+    base_schema = pq.read_schema(source_splits[0]).remove_metadata()
+    writers = {}
+    split_counts = Counter()
+    split_source_counts = Counter()
+    try:
+        for path in source_splits:
+            with pq.ParquetFile(path) as file:
+                for batch in file.iter_batches(batch_size=batch_size):
+                    frame = batch.to_pandas()
+                    assigned = assign_splits(frame, ton_day_map=day_map, seed=seed, policy=policy)
+                    dev = split_development(frame, assigned, ton_day_map=day_map, seed=seed, policy=policy)
+                    for split_name, grp in frame.groupby(dev, observed=True, sort=False):
+                        split_key = str(split_name)
+                        split_counts[split_key] += len(grp)
+                        for (src, lab), cnt in grp.groupby(['source_dataset', 'label'], dropna=False, observed=True).size().items():
+                            split_source_counts[(split_key, str(src), int(lab))] += int(cnt)
+                        if split_key not in canonical_splits:
+                            continue
+                        table = pa.Table.from_pandas(grp, schema=base_schema, preserve_index=False)
+                        if split_key not in writers:
+                            writers[split_key] = pq.ParquetWriter(
+                                parts / f'{split_key}.parquet.tmp', base_schema, compression='zstd'
+                            )
+                        writers[split_key].write_table(table)
+    finally:
+        for writer in writers.values():
+            writer.close()
+
+    for split_key in list(writers):
+        tmp_path = parts / f'{split_key}.parquet.tmp'
+        final_path = parts / f'{split_key}.parquet'
+        tmp_path.replace(final_path)
+
+    def _canonical_batches(path):
+        with pq.ParquetFile(path) as file:
+            for batch in file.iter_batches(batch_size=32768):
+                yield batch.to_pandas()
+
+    pipeline = StreamingPreprocessor(
+        include_context=False, log_byte_features=True, counter_reliability=True, scaling='standard'
+    ).fit_batches(_canonical_batches(parts / 'train.parquet'))
+    names = list(pipeline.get_feature_names_out())
+    artifact = out / 'preprocessor.joblib'
+    tmp_art = artifact.with_suffix('.joblib.tmp')
+    joblib.dump(pipeline, tmp_art)
+    tmp_art.replace(artifact)
+    pre_manifest = out / 'preprocessor.json'
+    data._json(pre_manifest, dict(
+        model_features=names, feature_profile='reliable_log_bytes', include_context=False,
+        scaling='standard', drop_ports=False, missing_indicators=True,
+        training_rows=pipeline.training_rows_, artifact_sha256=data._hash(artifact),
+    ))
+
+    feature_fingerprints = {}
+    for split_key in feature_splits:
+        canon_path = parts / f'{split_key}.parquet'
+        if not canon_path.exists():
+            continue
+        dest = features / f'{split_key}.parquet'
+        tmp_dest = dest.with_suffix('.parquet.tmp')
+        writer = None
+        try:
+            for frame in _canonical_batches(canon_path):
+                values = pipeline.transform(frame)
+                cols = {n: pa.array(values[:, j]) for j, n in enumerate(names)}
+                cols.update({n: pa.array(frame[n]) for n in data.META})
+                if 'timestamp' in frame:
+                    cols['timestamp'] = pa.array(frame['timestamp'], type=pa.string())
+                table = pa.table(cols)
+                if writer is None:
+                    writer = pq.ParquetWriter(tmp_dest, table.schema, compression='zstd')
+                writer.write_table(table)
+        finally:
+            if writer is not None:
+                writer.close()
+        if tmp_dest.exists():
+            tmp_dest.replace(dest)
+            feature_fingerprints[dest.name] = data._fingerprint(dest)
+
+    pd.DataFrame(
+        [dict(split=s, source_dataset=src, label=lab, rows=cnt) for (s, src, lab), cnt in sorted(split_source_counts.items())]
+    ).to_csv(out / 'split_counts.csv', index=False)
+    state = dict(
+        rebuilt_from=str(src_root),
+        policy=policy,
+        ton_day_map=day_map,
+        split_counts=dict(split_counts),
+        split_policy=split_provenance(day_map, seed=seed, policy=policy),
+        features=feature_fingerprints,
+    )
+    data._json(out / 'preparation.json', state)
+    print(f'Rebuilt canonical + features ({policy}) -> {out}: {dict(split_counts)}', flush=True)
+    return state
+
+
 def run(args):
-    if getattr(args, 'recovery', False): return run_recovery(args)
+    if getattr(args, 'recovery', False):
+        raise NotImplementedError('--recovery workflow is not implemented; use --role-policy coverage_v5 instead')
+    if getattr(args, 'rebuild_from_canonical', None) is not None:
+        rebuild_from_canonical(
+            args.rebuild_from_canonical,
+            args.output,
+            policy=getattr(args, 'role_policy', 'coverage_v6'),
+            seed=getattr(args, 'seed', 42),
+        )
+        return
     config=prepare(args.output,args.hikari,args.pdmfc,not args.old_only,args.protocol,args.weighting,args.feature_set,args.attack_share,getattr(args,'include_litnet',False),
         include_context=getattr(args,'include_context',False),drop_ports=getattr(args,'drop_ports',False),
         missing_indicators=not getattr(args,'no_missing_indicators',False),scaling=getattr(args,'scaling','standard'),

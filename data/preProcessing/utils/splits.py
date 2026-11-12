@@ -104,14 +104,59 @@ def census_ton_days(chunks):
     return counts
 
 
+def _fast_observation_fractions(frame, seed=SEED):
+    """Vectorized order-independent [0, 1) observation hash fractions."""
+    from data.preProcessing.feature_engineering.pipeline import FlowFeatures, NUMERIC
+    transformed = FlowFeatures().transform(frame)[NUMERIC + ['protocol']].copy()
+    for col in NUMERIC:
+        arr = pd.to_numeric(transformed[col], errors='coerce').to_numpy(dtype=np.float64, copy=True)
+        arr[arr == 0.0] = 0.0
+        transformed[col] = arr
+    transformed['protocol'] = transformed['protocol'].astype('string').fillna('')
+    hashed = pd.util.hash_pandas_object(transformed, index=False).to_numpy(dtype=np.uint64)
+    with np.errstate(over='ignore'):
+        mixed = hashed ^ np.uint64((int(seed) * 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF)
+        mixed ^= mixed >> np.uint64(30)
+        mixed *= np.uint64(0xBF58476D1CE4E5B9)
+        mixed ^= mixed >> np.uint64(27)
+        mixed *= np.uint64(0x94D049BB133111EB)
+        mixed ^= mixed >> np.uint64(31)
+    return pd.Series(mixed.astype(np.float64) / float(2**64), index=frame.index)
+
+
+def _fast_group_partition(frame, seed=SEED):
+    frac = _fast_observation_fractions(frame, seed=seed)
+    return pd.Series(
+        np.where(frac < 0.70, 'train', np.where(frac < 0.85, 'validation', 'test')),
+        index=frame.index,
+        dtype='object',
+    )
+
+
+def _fast_dev_partition(frame, seed=SEED):
+    frac = _fast_observation_fractions(frame, seed=seed)
+    return pd.Series(
+        np.where(frac < 0.50, 'selection', 'calibration'),
+        index=frame.index,
+        dtype='object',
+    )
+
+
+_VALID_POLICIES = ('legacy', 'coverage_v4', 'coverage_v5', 'coverage_v6')
+
+
+def _validate_policy(policy):
+    if policy not in _VALID_POLICIES:
+        raise ValueError('Unknown development split policy')
+
+
 def build_ton_day_map(day_counts, policy='legacy'):
     """Nearest whole-day cumulative row counts to 70% and 85%, chronological.
 
     Counts must be the global timestamp census, never one arbitrary export.
     At least three observed days are required for three nonempty partitions.
     """
-    if policy not in ('legacy', 'coverage_v4'):
-        raise ValueError('Unknown development split policy')
+    _validate_policy(policy)
     counts = Counter()
     for day, count in day_counts.items():
         if int(count) != count or count < 0:
@@ -122,7 +167,19 @@ def build_ton_day_map(day_counts, policy='legacy'):
     days = sorted(counts)
     if len(days) < 3:
         raise ValueError('ToN requires at least three global calendar days')
-    if policy == 'coverage_v4' and any(day.startswith('2019-04-') for day in days):
+    if policy == 'coverage_v6' and any(day.startswith('2019-04-') for day in days):
+        if not {'2019-04-25'}.issubset(days):
+            raise ValueError('coverage_v6 ToN development requires April 25')
+        if not any(day < '2019-04-25' for day in days) or not any(day > '2019-04-26' for day in days):
+            raise ValueError('coverage_v6 ToN requires earlier training and unseen-family test days')
+        return {
+            day: ('train' if day < '2019-04-25'
+                  else 'validation' if day == '2019-04-25'
+                  else 'quarantine' if day == '2019-04-26'
+                  else 'diagnostic')
+            for day in days
+        }
+    if policy in ('coverage_v4', 'coverage_v5') and any(day.startswith('2019-04-') for day in days):
         if not {'2019-04-25', '2019-04-26'}.issubset(days):
             raise ValueError('Recovery ToN development requires April 25 and April 26')
         if not any(day < '2019-04-25' for day in days) or not any(day > '2019-04-26' for day in days):
@@ -137,25 +194,84 @@ def build_ton_day_map(day_counts, policy='legacy'):
             for i, day in enumerate(days)}
 
 
-def _source_split(source):
+def _source_split(source, policy='legacy'):
     source = str(source).lower().replace('\\', '/')
+    if policy == 'coverage_v6':
+        if source.startswith('cic-2017/'):
+            if 'infilteration' in source or 'infiltration' in source:
+                return 'diagnostic'
+            if 'friday' in source or 'thursday' in source:
+                return 'test'
+            if any(day in source for day in ('monday', 'tuesday', 'wednesday')):
+                return 'train'
+        if source.startswith('cic-2018/'):
+            match = re.search(r'(\d{2})-(\d{2})-2018', source)
+            if match:
+                day, month = map(int, match.groups())
+                if (month, day) in {(2, 21), (2, 28), (3, 1)}:
+                    return 'quarantine'
+                if (month, day) in {(2, 15), (2, 16)}:
+                    return 'validation'
+                if (month, day) == (2, 23):
+                    return 'test'
+                if (month, day) in {(2, 14), (2, 20), (2, 22), (3, 2)}:
+                    return 'train'
+        if 'uwf' in source:
+            if re.search(r'hostdata(?:20)?25(?:\D|$)', source):
+                return 'quarantine'
+            if re.search(r'(?:zeekdata|fall|sum)(?:20)?22(?:\D|$)', source):
+                return 'train'
+            if re.search(r'(?:zeekdata|fall|sum)(?:20)?24(?:\D|$)', source):
+                return 'validation'
+            if re.search(r'sum(?:20)?25(?:\D|$)', source):
+                return 'test'
+            return 'quarantine'
+        if source.startswith(('unsw', 'usnw')) or 'cic-version-update-2024' in source:
+            return 'train'
+        if source.startswith('dapt2020'):
+            if 'friday' in source:
+                return 'quarantine'
+            if 'pvt-thursday' in source:
+                return 'test'
+            return 'train'
+        if 'attackers_only' in source or 'litnet' in source:
+            return 'excluded'
+        if 'pdmfc' in source:
+            return 'external_test'
+        if source.startswith(('scapy', 'synthetic', 'augmentation', 'augmented')):
+            return 'train'
+        return 'quarantine'
     if source.startswith('cic-2017/'):
         if 'friday' in source: return 'diagnostic'
+        if policy == 'coverage_v5' and 'thursday' in source: return 'test'
         if any(day in source for day in ('monday', 'tuesday', 'wednesday', 'thursday')): return 'train'
     if source.startswith('cic-2018/'):
         match = re.search(r'(\d{2})-(\d{2})-2018', source)
         if match:
             day, month = map(int, match.groups())
-            if (month, day) in {(2, 16), (2, 21)}: return 'validation'
-            if (month, day) in {(2, 28), (3, 1)}: return 'diagnostic'
-            if (month, day) in {(2, 14), (2, 15), (2, 20), (2, 22), (2, 23), (3, 2)}: return 'train'
+            if policy == 'coverage_v5':
+                if (month, day) in {(2, 21), (2, 28), (3, 1)}: return 'quarantine'
+                if (month, day) == (2, 16): return 'validation'
+                if (month, day) == (3, 2): return 'test'
+                if (month, day) in {(2, 14), (2, 15), (2, 20), (2, 22), (2, 23)}: return 'train'
+            else:
+                if (month, day) in {(2, 16), (2, 21)}: return 'validation'
+                if (month, day) in {(2, 28), (3, 1)}: return 'diagnostic'
+                if (month, day) in {(2, 14), (2, 15), (2, 20), (2, 22), (2, 23), (3, 2)}: return 'train'
     if 'uwf' in source:
         if re.search(r'(?:zeekdata|fall|sum)(?:20)?22(?:\D|$)', source): return 'train'
         if re.search(r'(?:zeekdata|fall|sum)(?:20)?24(?:\D|$)', source): return 'validation'
-        if re.search(r'(?:hostdata|sum)(?:20)?25(?:\D|$)', source): return 'diagnostic'
+        if policy == 'coverage_v5':
+            if re.search(r'hostdata(?:20)?25(?:\D|$)', source): return 'quarantine'
+            if re.search(r'sum(?:20)?25[-_ ]?1(?:\D|$)', source): return 'test'
+            if re.search(r'sum(?:20)?25(?:\D|$)', source): return 'diagnostic'
+        elif re.search(r'(?:hostdata|sum)(?:20)?25(?:\D|$)', source):
+            return 'diagnostic'
         return 'quarantine'
     if source.startswith(('unsw', 'usnw')) or 'cic-version-update-2024' in source: return 'train'
-    if source.startswith('dapt2020'): return 'train'
+    if source.startswith('dapt2020'):
+        if policy == 'coverage_v5' and ('friday' in source or 'pvt-thursday' in source): return 'test'
+        return 'train'
     if 'attackers_only' in source or 'litnet' in source: return 'excluded'
     if 'pdmfc' in source: return 'external_test'
     if source.startswith(('scapy', 'synthetic', 'augmentation', 'augmented')): return 'train'
@@ -164,13 +280,14 @@ def _source_split(source):
 
 def assign_splits(frame, ton_day_map=None, seed=SEED, protocol='main',
                   observation_columns=None, hikari_group_map=None,
-                  embargo_seconds=EMBARGO_SECONDS):
+                  embargo_seconds=EMBARGO_SECONDS, policy='legacy'):
     """Return partitions aligned to input index. Unknown/unsafe rows quarantine.
 
     hikari_group_map optionally maps observation SHA256 to a precomputed split;
     missing entries quarantine. The default direct SHA allocation needs no disk
     or global in-memory map and groups equal rows across years and chunks.
     """
+    _validate_policy(policy)
     if protocol not in {'main', 'family', 'credentials', 'credentials_holdout'}:
         raise ValueError('protocol must be main, family, credentials or credentials_holdout')
     if embargo_seconds < 0:
@@ -178,7 +295,7 @@ def assign_splits(frame, ton_day_map=None, seed=SEED, protocol='main',
     if 'source_dataset' not in frame or 'label' not in frame:
         raise ValueError('Canonical source_dataset and binary label are required')
     source = _strings(frame, 'source_dataset').str.replace('\\', '/', regex=False)
-    source_lookup = {name:_source_split(name) for name in source.unique()}
+    source_lookup = {name:_source_split(name, policy=policy) for name in source.unique()}
     out = source.map(source_lookup).rename('split')
     hikari = source.str.contains(r'hikari[-_ ]?202[12]', regex=True)
     if hikari.any():
@@ -188,6 +305,15 @@ def assign_splits(frame, ton_day_map=None, seed=SEED, protocol='main',
         allocation = (keys.map(hikari_group_map).fillna('quarantine') if hikari_group_map is not None
                       else keys.map(lambda key: group_partition(key, seed)))
         out.loc[hikari] = allocation
+    if policy == 'coverage_v6':
+        unsw = source.str.startswith(('unsw', 'usnw')) | source.str.contains('cic-version-update-2024', regex=False)
+        if unsw.any():
+            subset = frame.loc[unsw]
+            if observation_columns is not None:
+                keys = observation_groups(subset, observation_columns)
+                out.loc[unsw] = keys.map(lambda key: group_partition(key, seed))
+            else:
+                out.loc[unsw] = _fast_group_partition(subset, seed=seed)
     ton = source.str.contains(r'processed_network_dataset|ton[-_ ]?iot', regex=True)
     if ton.any():
         if ton_day_map is None or 'timestamp' not in frame:
@@ -250,8 +376,7 @@ def split_development(frame, assignment, ton_day_map=None, seed=42, policy='lega
     HIKARI uses observation groups; ToN uses UTC days; other sources use whole
     source exports (not an assertion of physical capture independence).
     """
-    if policy not in ('legacy', 'coverage_v4'):
-        raise ValueError('Unknown development split policy')
+    _validate_policy(policy)
     out = assignment.copy()
     selected = assignment.eq('validation')
     if not selected.any():
@@ -272,16 +397,33 @@ def split_development(frame, assignment, ton_day_map=None, seed=42, policy='lega
     def role(key):
         if pd.isna(key): return 'quarantine'
         text = str(key).lower()
-        if policy == 'coverage_v4':
+        if policy == 'coverage_v6':
+            if text == 'ton-day:2019-04-26': return 'quarantine'
+            if 'uwf' in text and re.search(r'fall(?:20)?24(?:\D|$)', text): return 'calibration'
+            if 'uwf' in text and re.search(r'zeekdata(?:20)?24(?:\D|$)', text): return 'selection'
+            if text == 'cic18-capture:15-02-2018': return 'selection'
+            if text == 'cic18-capture:16-02-2018': return 'calibration'
+        if policy in ('coverage_v4', 'coverage_v5'):
             if text == 'ton-day:2019-04-25': return 'selection'
             if text == 'ton-day:2019-04-26': return 'calibration'
             if 'uwf' in text and re.search(r'fall(?:20)?24(?:\D|$)', text): return 'calibration'
             if 'uwf' in text and re.search(r'zeekdata(?:20)?24(?:\D|$)', text): return 'selection'
-            if text == 'cic18-capture:21-02-2018': return 'selection'
+            if text == 'cic18-capture:21-02-2018':
+                return 'quarantine' if policy == 'coverage_v5' else 'selection'
             if text == 'cic18-capture:16-02-2018': return 'calibration'
         bit = int(hashlib.sha256(f'development:{seed}:{key}'.encode()).hexdigest()[:16], 16)
         return 'selection' if bit < 2**63 else 'calibration'
     out.loc[selected] = keys.map(role)
+    if policy == 'coverage_v6':
+        unsw = selected & (source.str.startswith(('unsw', 'usnw')) | source.str.contains('cic-version-update-2024', regex=False))
+        if unsw.any():
+            out.loc[unsw] = _fast_dev_partition(frame.loc[unsw], seed=seed + 101)
+        if ton.any():
+            ton_days = _timestamps(frame.loc[ton, 'timestamp']).dt.strftime('%Y-%m-%d')
+            apr25 = ton_days.eq('2019-04-25')
+            apr25_idx = ton[ton].index[apr25.to_numpy()]
+            if len(apr25_idx):
+                out.loc[apr25_idx] = _fast_dev_partition(frame.loc[apr25_idx], seed=seed + 101)
     if ton.any():
         times = _timestamps(frame.loc[ton, 'timestamp'])
         durations = pd.to_numeric(frame.loc[ton, 'duration'], errors='coerce')
@@ -300,18 +442,92 @@ def split_development(frame, assignment, ton_day_map=None, seed=42, policy='lega
 
 def split_provenance(ton_day_map=None, seed=SEED, policy='legacy'):
     """JSON-ready manifest ingredients; caller adds input fingerprints/counts."""
-    if policy not in ('legacy', 'coverage_v4'):
-        raise ValueError('Unknown development split policy')
-    return {'version': 'coverage_v4' if policy == 'coverage_v4' else 'v2',
-            'development_policy': policy, 'seed': seed, 'ton_day_map': dict(ton_day_map or {}),
-            'development_roles': ({'UWF-ZeekData24': 'selection', 'UWF-ZeekDataFall24': 'calibration',
-                                  '2019-04-25': 'selection', '2019-04-26': 'calibration',
-                                  '21-02-2018': 'selection', '16-02-2018': 'calibration'} if policy == 'coverage_v4' else {}),
-            'ton_clock': 'UTC calendar day', 'ton_embargo_seconds': EMBARGO_SECONDS,
-            'sequence_history': 'reset at dataset/calendar-day/partition boundary',
-            'hikari_groups': 'SHA256 ordered NUMERIC+protocol after default FlowFeatures, before imputation/scaling',
-            'hikari_allocation': 'SHA256(seed:observation_group), approximate 70/15/15',
-            'hikari_limitation': 'No capture-independence claim; source timestamps unavailable',
-            'diagnostic_limitation': 'Previously exposed captures; no new-unseen claim',
-            'family_benign': 'explicit separately reserved observation groups',
-            'weighting': 'training-only and handled separately'}
+    _validate_policy(policy)
+    if policy == 'coverage_v6':
+        roles = {
+            'UWF-ZeekData24': 'selection',
+            'UWF-ZeekDataFall24': 'calibration',
+            '2019-04-25': 'selection+calibration (observation hash 50:50)',
+            '2019-04-26': 'quarantine',
+            '15-02-2018': 'selection',
+            '16-02-2018': 'calibration',
+            '21-02-2018': 'quarantine',
+        }
+        version = 'coverage_v6'
+    elif policy == 'coverage_v5':
+        roles = {
+            'UWF-ZeekData24': 'selection',
+            'UWF-ZeekDataFall24': 'calibration',
+            '2019-04-25': 'selection',
+            '2019-04-26': 'calibration',
+            '21-02-2018': 'quarantine',
+            '16-02-2018': 'calibration',
+        }
+        version = 'coverage_v5'
+    elif policy == 'coverage_v4':
+        roles = {
+            'UWF-ZeekData24': 'selection',
+            'UWF-ZeekDataFall24': 'calibration',
+            '2019-04-25': 'selection',
+            '2019-04-26': 'calibration',
+            '21-02-2018': 'selection',
+            '16-02-2018': 'calibration',
+        }
+        version = 'coverage_v4'
+    else:
+        roles = {}
+        version = 'v2'
+    provenance = {
+        'version': version,
+        'development_policy': policy,
+        'seed': seed,
+        'ton_day_map': dict(ton_day_map or {}),
+        'development_roles': roles,
+        'ton_clock': 'UTC calendar day',
+        'ton_embargo_seconds': EMBARGO_SECONDS,
+        'sequence_history': 'reset at dataset/calendar-day/partition boundary',
+        'hikari_groups': 'SHA256 ordered NUMERIC+protocol after default FlowFeatures, before imputation/scaling',
+        'hikari_allocation': 'SHA256(seed:observation_group), approximate 70/15/15',
+        'hikari_limitation': 'No capture-independence claim; source timestamps unavailable',
+        'diagnostic_limitation': 'Previously exposed captures; no new-unseen claim',
+        'family_benign': 'explicit separately reserved observation groups',
+        'weighting': 'training-only and handled separately',
+    }
+    if policy == 'coverage_v6':
+        provenance['quarantined_captures'] = [
+            'cic-2018/21-02-2018',
+            'cic-2018/28-02-2018',
+            'cic-2018/01-03-2018',
+            'uwf-hostdata25',
+            'ton (2019-04-26)',
+            'dapt2020 (friday)',
+        ]
+        provenance['test_sources'] = [
+            'cic-2017 (thursday-webattacks, friday-ddos, friday-portscan, friday-morning-bot)',
+            'cic-2018 (23-02-2018)',
+            'hikari-2021/2022',
+            'unsw-nb15 (15% observation holdout)',
+            'uwf-sum25-1/2',
+            'dapt2020 (pvt-thursday)',
+        ]
+        provenance['unseen_test_sources'] = [
+            'ton (>2019-04-26: password, xss, backdoor, ransomware, mitm)',
+            'cic-2017 (thursday-afternoon-infiltration)',
+            'pdmfc (external enterprise capture)',
+        ]
+    elif policy == 'coverage_v5':
+        provenance['quarantined_captures'] = [
+            'cic-2018/21-02-2018',
+            'cic-2018/28-02-2018',
+            'cic-2018/01-03-2018',
+            'uwf-hostdata25',
+        ]
+        provenance['test_sources'] = [
+            'ton (>2019-04-26)',
+            'hikari-2021/2022',
+            'cic-2017/thursday',
+            'cic-2018/02-03-2018',
+            'dapt2020 (friday, pvt-thursday)',
+            'uwf-sum25-1',
+        ]
+    return provenance

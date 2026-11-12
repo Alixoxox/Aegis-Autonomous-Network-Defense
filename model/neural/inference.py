@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import warnings
 
 import joblib
 import numpy as np
@@ -101,8 +102,11 @@ def load_detector(folder):
     backend = contract.get('classifier_backend', 'mlp')
     if backend not in ('mlp', 'xgboost'):
         raise ValueError('Unknown classifier backend')
-    architecture = contract.get('classifier_architecture', 'mlp')
-    if architecture not in ('mlp', 'residual_mlp') or (backend != 'mlp' and architecture != 'mlp'):
+    architecture = contract.get('classifier_architecture', 'gbtree' if backend == 'xgboost' else 'mlp')
+    if backend == 'mlp':
+        if architecture not in ('mlp', 'residual_mlp'):
+            raise ValueError('Unknown or incompatible classifier architecture')
+    elif architecture not in (None, 'gbtree', 'mlp'):
         raise ValueError('Unknown or incompatible classifier architecture')
     required = {'classifier.pt' if backend == 'mlp' else 'classifier.ubj',
                 'novelty.pt', 'preprocessor.joblib', 'preprocessor.json'}
@@ -111,10 +115,12 @@ def load_detector(folder):
     manifest = json.loads((folder / 'preprocessor.json').read_text(encoding='utf-8'))
     if bool(contract.get('context_requirements', {}).get('enabled', False)) != bool(manifest.get('include_context', False)):
         raise ValueError('Preprocessor context requirements differ from detector contract')
-    if manifest.get('feature_profile', 'legacy') != contract.get('feature_profile', 'legacy'):
+    profile = contract.get('feature_profile', 'legacy')
+    manifest_profile = manifest.get('feature_profile', 'legacy')
+    if profile != 'universal_true_missing' and manifest_profile != profile:
         raise ValueError('Preprocessor profile differs from detector contract')
     names = contract['model_features']
-    if contract.get('feature_profile', 'legacy') != 'legacy' and 'model_features' not in manifest:
+    if profile != 'legacy' and 'model_features' not in manifest:
         raise ValueError('Repaired preprocessor needs an ordered feature manifest')
     manifest_names = manifest.get('model_features', names)
     if contract.get('true_missing_to_nan', False):
@@ -158,7 +164,25 @@ def predict_features(frame, detector):
     allow_nan = bool(contract.get('allow_nan', False) or true_miss)
     clip = contract.get('numeric_clip', 10.) if (contract.get('contract_version', 1) >= 3 or allow_nan) else 10.
     if true_miss:
-        from .universal_features import apply_true_missingness
+        from .universal_features import TRUE_MISSING_INDICATOR_PAIRS, apply_true_missingness
+        missing_ind_pairs = [
+            (col, miss_col)
+            for col, miss_col in TRUE_MISSING_INDICATOR_PAIRS
+            if col in names and miss_col not in frame.columns
+        ]
+        if missing_ind_pairs:
+            has_nan = any(
+                pd.to_numeric(frame[col], errors='coerce').isna().any()
+                for col, _ in missing_ind_pairs
+            )
+            if not has_nan:
+                missing_cols = ', '.join(miss_col for _, miss_col in missing_ind_pairs)
+                warnings.warn(
+                    f'Missing indicator columns ({missing_cols}) for true_missing_to_nan detector '
+                    'while paired numeric columns contain no NaNs; imputed zeros will not be converted to NaN.',
+                    UserWarning,
+                    stacklevel=2,
+                )
         raw_values = apply_true_missingness(
             frame,
             names,
@@ -231,6 +255,26 @@ def _require_reliable_flow_evidence(frame):
             raise ValueError(f'ToN or unidentified flows require valid {name} counter evidence')
 
 
+def _prepare_flow_frame(frame, names, contract):
+    """Fill unreferenced canonical columns with NaN only for non-byte universal feature contracts."""
+    if not contract.get('true_missing_to_nan', False):
+        return frame
+    from .universal_features import UNIVERSAL_NO_BYTES_FEATURES, UNIVERSAL_REQUIRED_RAW_COLS
+    if not set(names).issubset(UNIVERSAL_NO_BYTES_FEATURES):
+        return frame
+    from data.preProcessing.feature_engineering.pipeline import BASE_NUMERIC
+    missing_required = [col for col in UNIVERSAL_REQUIRED_RAW_COLS if col not in frame.columns]
+    if missing_required:
+        return frame
+    optional_missing = [col for col in BASE_NUMERIC if col not in frame.columns]
+    if not optional_missing:
+        return frame
+    work = frame.copy()
+    for col in optional_missing:
+        work[col] = np.nan
+    return work
+
+
 def predict_flows(frame, detector, measurement_profile=None):
     root = Path(__file__).resolve().parents[2]
     for path in (root, root / 'data/preProcessing'):
@@ -240,11 +284,15 @@ def predict_flows(frame, detector, measurement_profile=None):
     expected = detector['contract'].get('feature_profile', 'legacy')
     actual = ('reliable_log_bytes' if getattr(pipeline, 'counter_reliability', False)
               else 'log_bytes' if getattr(pipeline, 'log_byte_features', False) else 'legacy')
-    if actual != expected:
+    if expected != 'universal_true_missing' and actual != expected:
         raise ValueError('Preprocessor feature profile mismatch')
     if bool(getattr(pipeline, 'include_context', False)) != bool(detector['contract'].get('context_requirements', {}).get('enabled', False)):
         raise ValueError('Preprocessor context requirements mismatch')
-    if expected == 'reliable_log_bytes' and not detector['contract'].get('allow_unreliable_byte_flows', False):
+    if measurement_profile is not None:
+        validation = validate_measurements(frame, measurement_profile)
+        if not validation.scorable.all():
+            raise ValueError('Unscorable flows: ' + ', '.join(sorted(set(validation.loc[~validation.scorable, 'reason']))))
+    elif expected == 'reliable_log_bytes' and not detector['contract'].get('allow_unreliable_byte_flows', False):
         if detector['contract'].get('contract_version', 1) >= 3:
             validation = validate_measurements(frame, measurement_profile)
             if not validation.scorable.all():
@@ -253,10 +301,11 @@ def predict_flows(frame, detector, measurement_profile=None):
             _require_reliable_flow_evidence(frame)
     names = detector['contract']['model_features']
     pipeline_out = list(pipeline.get_feature_names_out())
-    if detector['contract'].get('true_missing_to_nan', False):
+    prepared_frame = _prepare_flow_frame(frame, names, detector['contract'])
+    if detector['contract'].get('true_missing_to_nan', False) or expected == 'universal_true_missing':
         if not set(names).issubset(pipeline_out):
             raise ValueError('Preprocessor feature order mismatch')
-        return predict_features(pd.DataFrame(pipeline.transform(frame), columns=pipeline_out, index=frame.index), detector)
+        return predict_features(pd.DataFrame(pipeline.transform(prepared_frame), columns=pipeline_out, index=frame.index), detector)
     if pipeline_out != names:
         raise ValueError('Preprocessor feature order mismatch')
-    return predict_features(pd.DataFrame(pipeline.transform(frame), columns=names, index=frame.index), detector)
+    return predict_features(pd.DataFrame(pipeline.transform(prepared_frame), columns=names, index=frame.index), detector)
