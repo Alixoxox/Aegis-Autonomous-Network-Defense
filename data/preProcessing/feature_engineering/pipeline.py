@@ -129,11 +129,27 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
     centered deviation, so their variance is observed M2 / total training rows.
     """
 
-    def __init__(self, include_context=False, log_byte_features=False, counter_reliability=False, scaling='standard'):
+    def __init__(self, include_context=False, log_byte_features=False, counter_reliability=False, scaling='standard', extra_numeric=()):
         self.include_context = include_context
         self.log_byte_features = log_byte_features
         self.counter_reliability = counter_reliability
         self.scaling = scaling
+        self.extra_numeric = extra_numeric
+
+    def _numeric_columns(self):
+        extra = list(getattr(self, 'extra_numeric', ()))
+        if len(extra) != len(set(extra)) or any(not isinstance(n, str) or not n.startswith('cic_') for n in extra):
+            raise ValueError('Extra measurements must have unique cic_ names; metadata is forbidden')
+        return NUMERIC + (list(CONTEXT_COLUMNS) if self.include_context else []) + extra
+
+    def _observations(self, frame):
+        data = FlowFeatures(include_context=self.include_context,
+                            log_byte_features=getattr(self, 'log_byte_features', False),
+                            counter_reliability=getattr(self, 'counter_reliability', False)).transform(frame)
+        for name in getattr(self, 'extra_numeric', ()):
+            values = pd.to_numeric(frame.get(name, pd.Series(np.nan, index=frame.index)), errors='coerce').astype('float64')
+            data[name] = values.where(np.isfinite(values) & (values >= 0))
+        return data
 
     def fit(self, X, y=None):
         return self.fit_batches([X])
@@ -142,7 +158,7 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
         if self.scaling not in ('standard', 'robust'):
             raise ValueError('scaling must be standard or robust')
         include_context = getattr(self, "include_context", False)
-        columns = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])
+        columns = self._numeric_columns()
         count = np.zeros(len(columns), dtype=np.int64)
         mean = np.zeros(len(columns), dtype=np.float64)
         m2 = np.zeros(len(columns), dtype=np.float64)
@@ -152,9 +168,7 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
         priorities = np.empty(0)
         rng = np.random.default_rng(42)
         for frame in batches:
-            data = FlowFeatures(include_context=include_context,
-                                log_byte_features=getattr(self, "log_byte_features", False),
-                                counter_reliability=getattr(self, "counter_reliability", False)).transform(frame)
+            data = self._observations(frame)
             if not len(data):
                 continue
             values = data[columns].to_numpy()
@@ -205,12 +219,10 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
     def transform(self, X):
         check_is_fitted(self, "mean_")
         include_context = getattr(self, "include_context", False)
-        data = FlowFeatures(include_context=include_context,
-                            log_byte_features=getattr(self, "log_byte_features", False),
-                            counter_reliability=getattr(self, "counter_reliability", False)).transform(X)
+        data = self._observations(X)
         if data.empty:
             return np.empty((0, len(self.get_feature_names_out())), dtype=np.float64)
-        columns = NUMERIC + (list(CONTEXT_COLUMNS) if include_context else [])
+        columns = self._numeric_columns()
         values = data[columns].to_numpy()
         missing = np.isnan(values)
         filled = np.where(missing, self.mean_, values)
@@ -220,7 +232,7 @@ class StreamingPreprocessor(TransformerMixin, BaseEstimator):
 
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "mean_")
-        columns = NUMERIC + (list(CONTEXT_COLUMNS) if getattr(self, "include_context", False) else [])
+        columns = self._numeric_columns()
         return np.array([f"numeric__{name}" for name in columns]
                         + [f"missing__missingindicator_{name}" for name in columns]
                         + [f"protocol__{name}" for name in self.encoder_.get_feature_names_out()], dtype=object)

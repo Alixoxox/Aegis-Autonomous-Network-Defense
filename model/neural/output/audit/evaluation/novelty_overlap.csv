@@ -1,4 +1,0 @@
-split,unknown_attack,attack_and_unknown,unknown_only_attack,attack_or_unknown,unknown_benign,unknown_only_benign,combined_benign
-validation,803089,796563,6526,3625694,24948,24343,49290
-test,801776,798958,2818,3570116,28668,27776,50303
-unseen_test,73492,41520,31972,103033,15620,15580,37390

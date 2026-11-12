@@ -171,14 +171,28 @@ def supplementary_inputs(config, experiment):
     return config
 
 
-def _frames(paths, evidence):
+def _frames(paths, evidence, extra_numeric=(), with_identity=False):
     from model.neural.counter_evidence import enrich_counter_batches
+    from collections import deque
+    identities = deque()
     def tables():
         for path in paths:
+            ordinal = 0
             with pq.ParquetFile(path) as file:
-                for batch in file.iter_batches(batch_size=32768, columns=pool.CANONICAL_COLUMNS):
-                    yield pa.Table.from_batches([batch])
-    yield from (table.to_pandas() for table in enrich_counter_batches(tables(), evidence))
+                columns = list(pool.CANONICAL_COLUMNS) + [n for n in extra_numeric if n in file.schema_arrow.names]
+                for batch in file.iter_batches(batch_size=32768, columns=columns):
+                    table = pa.Table.from_batches([batch])
+                    # Optional raw measurements are recovered before any role split.
+                    for name in extra_numeric:
+                        if name not in table.column_names:
+                            table = table.append_column(name, pa.nulls(len(table), type=pa.float64()))
+                    if with_identity:
+                        identities.append((path, ordinal))
+                    ordinal += len(table)
+                    yield table
+    for table in enrich_counter_batches(tables(), evidence):
+        frame = table.to_pandas()
+        yield (frame, *identities.popleft()) if with_identity else frame
 
 
 def _verified_evidence():
@@ -287,7 +301,8 @@ def reuse_canonical_prefix(source_output, destination, provenance, signature):
     if old.get('protocol')!='main' or provenance.get('protocol')!='main':
         raise ValueError('Canonical prefix reuse supports main protocol only')
     invariant_keys=('protocol','include_hikari','include_litnet','include_context','feature_set','drop_ports',
-                    'missing_indicators','scaling','role_policy','leave_unsw_out','seed','evidence','pipeline','labels')
+                    'missing_indicators','scaling','role_policy','leave_unsw_out','seed','evidence','pipeline','labels',
+                    'quality','selection_policy')
     if any(old.get(key)!=provenance.get(key) for key in invariant_keys):
         raise ValueError('Canonical reuse split/features/evidence settings changed')
     allowed={'data/preProcessing/generalization.py','data/preProcessing/utils/intake.py',
@@ -355,7 +370,7 @@ def reuse_canonical_prefix(source_output, destination, provenance, signature):
                 scope='Verified cleaned-input prefix only; CSV intake, transforms and models are rebuilt')
 
 
-def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighting='legacy', feature_set='full', attack_share=None, include_litnet=False, include_context=False, drop_ports=False, missing_indicators=True, scaling='standard', role_policy='legacy', leave_unsw_out=False, family_policy='sqrt', support_floor=100, reuse_canonical_from=None, capture_balance=None):
+def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighting='legacy', feature_set='full', attack_share=None, include_litnet=False, include_context=False, drop_ports=False, missing_indicators=True, scaling='standard', role_policy='legacy', leave_unsw_out=False, family_policy='sqrt', support_floor=100, reuse_canonical_from=None, capture_balance=None, input_overrides=None, extra_numeric=(), forbidden_development_sources=(), quality_manifest=None, selection_policy=None):
     from .utils.intake import prepare_csv, _code_fingerprints
     from .utils.splits import (assign_splits, build_ton_day_map, canonical_observation_groups,
                             group_partition, split_provenance)
@@ -365,6 +380,13 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         raise ValueError('Context requires the full feature set')
     if role_policy not in ('legacy', 'selection_calibration_v3', 'selection_calibration_v4'):
         raise ValueError('Unknown development role policy')
+    if selection_policy is None:
+        selection_policy = ('shared_cutoff_v4' if role_policy == 'selection_calibration_v4'
+                            else 'low_fpr_v3' if role_policy == 'selection_calibration_v3' else None)
+    if selection_policy not in (None, 'low_fpr_v3', 'shared_cutoff_v4'):
+        raise ValueError('Unknown selection policy')
+    if quality_manifest is not None and extra_numeric:
+        raise ValueError('Quality-curated recipe does not accept noncanonical extra numeric features')
     capture_balance = capture_balance or ('equal' if weighting == 'equal_dataset' else 'none')
     if capture_balance not in ('none', 'equal'): raise ValueError('Unknown capture balance')
     output = Path(output).resolve()
@@ -375,21 +397,46 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
     intake = output.parent / 'intake' / _signature(_code_fingerprints())[:16]
     new_hikari = prepare_csv(Path(hikari), 'hikari2022', intake / 'hikari2022')
     external = prepare_csv(Path(pdmfc), 'pdmfc', intake / 'pdmfc')
-    paths = [*pool.INPUTS, Path(new_hikari), Path(external)]
+    overrides = {str(Path(k).resolve()): Path(v).resolve() for k,v in (input_overrides or {}).items()}
+    if set(overrides) - {str(Path(p).resolve()) for p in pool.INPUTS}:
+        raise ValueError('Input overrides must replace an established canonical input')
+    paths = [*(overrides.get(str(Path(p).resolve()), p) for p in pool.INPUTS), Path(new_hikari), Path(external)]
     evidence = _verified_evidence()
+    quality = None
+    quality_reader = None
+    if quality_manifest is not None:
+        # NOTE — QualityReader enforces HIKARI quarantine decisions only.
+        # It reads row-ordinal Parquet decisions produced by hikari_quality.py and
+        # applies them after counter-evidence enrichment and split assignment below.
+        # UWF nonbinary quarantine is enforced separately in splits.assign_splits()
+        # (label not in {0,1} → 'quarantine').  ToN masking is applied via
+        # counter_evidence integration.  The curation_manifest.json documents combined
+        # counts across all three paths but is never passed here.  Always supply the
+        # final manifest path (data_quality_v2_final/quality_manifest.json), never v1.
+        from .utils.hikari_quality import QualityReader
+        quality_path = Path(quality_manifest).resolve()
+        quality_reader = QualityReader(quality_path, canonical_paths=[p for p in paths if 'hikari' in p.name.lower()])
+        quality = dict(path=str(quality_path), sha256=data._hash(quality_path),
+                       signature=quality_reader.manifest['signature'],
+                       policy=quality_reader.manifest['policy'],
+                       usage='curation')
     provenance = dict(inputs=[data._fingerprint(p) for p in paths],
                       evidence=data._fingerprint(evidence), protocol=protocol,
                       include_hikari=include_hikari, weighting=weighting, feature_set=feature_set,
                       family_policy=family_policy,support_floor=support_floor,capture_balance=capture_balance,
                       attack_share=attack_share, include_litnet=include_litnet, include_context=include_context, seed=42,
                       drop_ports=drop_ports,missing_indicators=missing_indicators,scaling=scaling,role_policy=role_policy,leave_unsw_out=leave_unsw_out,
+                      quality=quality, selection_policy=selection_policy,
                       code={str(p.relative_to(data.ROOT)):data._hash(p) for p in (
                           Path(__file__), Path(__file__).parent/'utils/intake.py',
                           Path(__file__).parent/'utils/splits.py',
                           Path(__file__).parent/'utils/cic_audit.py',
                           Path(__file__).parent/'utils/ambiguity.py',
+                          Path(__file__).parent/'utils/hikari_quality.py',
                           data.ROOT/'model/neural/data.py',data.ROOT/'model/neural/counter_evidence.py',
                           data.ROOT/'data/scapy/utils/context.py')},
+                      extra_numeric=list(extra_numeric),
+                      forbidden_development_sources=sorted(forbidden_development_sources),
                       pipeline=data._hash(Path(pool.__file__).parents[1]/'feature_engineering/pipeline.py'),
                       labels=data._hash(Path(pool.__file__).parents[1]/'7-label-merge.py'))
     signature = _signature(provenance)
@@ -447,6 +494,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         chunks.mkdir(exist_ok=True)
         records = []
         counts = Counter(); census = Counter(); category_census = Counter(); missing_census=Counter()
+        quality_census = Counter()
         # The marker is published last: orphaned files from an interrupted batch
         # are safely replaced when that batch is replayed.
         for index, marker in enumerate(sorted(chunks.glob('*.json'))):
@@ -469,12 +517,17 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                                     for item in record.get('categories',[])})
             missing_census.update({tuple(item[key] for key in ('split','source','label','feature')):item['missing']
                                   for item in record.get('missingness',[])})
+            quality_census.update({tuple(item[key] for key in ('source','label','category','family','reason')):item['rows']
+                                   for item in record.get('quality',[])})
             records.append(record)
         state['completed_chunks'] = len(records)
         state['processed_rows'] = sum(record['rows'] for record in records)
         data._json(manifest_path, state)
         seen_batches = 0
-        for i, frame in enumerate(_frames(paths, evidence)):
+        frames = _frames(paths, evidence, extra_numeric, with_identity=True) if quality_reader is not None else (
+            _frames(paths, evidence, extra_numeric) if extra_numeric else _frames(paths, evidence))
+        for i, item in enumerate(frames):
+                frame, source_path, row_start = item if quality_reader is not None else (item, None, 0)
                 seen_batches += 1
                 if i < len(records):
                     if len(frame) != records[i]['rows']:
@@ -519,13 +572,31 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                     litnet=source.str.lower().str.contains('attackers_only|litnet',regex=True)
                     assignment.loc[litnet & frame.label.isin([0,1])]='train'
                 if not include_hikari:
-                    assignment.loc[source.str.startswith('HIKARI2022/') & assignment.eq('train')] = 'excluded'
+                    hikari_rows = _hikari_mask(frame)
+                    assignment.loc[hikari_rows & assignment.isin(
+                        ['train', 'validation', 'selection', 'calibration'])] = 'excluded'
                 if role_policy in ('selection_calibration_v3', 'selection_calibration_v4'):
                     from .utils.splits import split_development
                     assignment=split_development(frame,assignment,day_map, policy='coverage_v4') if role_policy == 'selection_calibration_v4' else split_development(frame,assignment,day_map)
                 if leave_unsw_out:
                     unsw=source.str.lower().str.startswith(('unsw','usnw')) | source.str.lower().str.contains('cic-version-update-2024',regex=False)
                     assignment.loc[unsw & frame.label.isin([0,1])]='development_source_test'
+                batch_quality=Counter()
+                if quality_reader is not None:
+                    quality_reasons = quality_reader.reasons(frame, source_path, row_start)
+                    quality_flags = quality_reasons.notna()
+                    if quality_flags.any():
+                        assignment.loc[quality_flags] = 'quality_quarantine'
+                        subset = frame.loc[quality_flags, ['source_dataset', 'label', 'attack_category', 'attack_family']].copy()
+                        subset['reason'] = quality_reasons.loc[quality_flags].astype(str)
+                        subset['attack_family'] = subset['attack_family'].fillna('unmapped')
+                        for (src, lab, cat, fam, reason), n in subset.groupby(
+                                ['source_dataset', 'label', 'attack_category', 'attack_family', 'reason'],
+                                dropna=False, observed=True).size().items():
+                            batch_quality[str(src), str(lab), str(cat), str(fam), str(reason)] += int(n)
+                if (frame.source_dataset.isin(forbidden_development_sources) &
+                        assignment.isin(['train','validation','selection','calibration'])).any():
+                    raise ValueError('Protected benchmark source entered a development role before preprocessing fit')
                 bad_family=frame.attack_family.isna() | frame.attack_family.astype('string').str.strip().isin(['','unmapped'])
                 if (bad_family & frame.label.eq(1) & assignment.isin(['train','validation','selection','calibration'])).any():
                     raise ValueError('Training source contains unmapped families')
@@ -541,13 +612,15 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                             batch_missing[str(split),str(src),str(label),feature]+=int(n)
                     for (src,label,category,family_name),n in sub.groupby(['source_dataset','label','attack_category','attack_family'],dropna=False,observed=True).size().items():
                         batch_categories[str(split),str(src),str(label),str(category),str(family_name)]+=int(n)
-                    if split not in PARTITIONS and split != 'family_test':
+                    if split not in PARTITIONS and split not in ('family_test','quality_quarantine'):
                         continue
                     if 'family_benign_reserved' not in sub:
                         sub['family_benign_reserved'] = False
                     schema = pool.SCHEMA.append(pa.field('fwd_ip_bytes',pa.float64())).append(
                         pa.field('bwd_ip_bytes',pa.float64())).append(pa.field('attack_family',pa.string())).append(
                         pa.field('family_benign_reserved',pa.bool_()))
+                    for name in extra_numeric:
+                        schema = schema.append(pa.field(name, pa.float64()))
                     table = pa.Table.from_pandas(sub[schema.names], schema=schema, preserve_index=False)
                     destination = chunks / f'{i:08d}-{split}.parquet'
                     temporary = destination.with_suffix('.parquet.tmp')
@@ -564,11 +637,14 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                               missingness=[dict(split=s,source=src,label=lab,feature=f,missing=n)
                                            for (s,src,lab,f),n in batch_missing.items()],
                               census=[dict(split=s,source=src,label=lab,rows=n)
-                                      for (s,src,lab),n in batch_census.items()])
+                                      for (s,src,lab),n in batch_census.items()],
+                              quality=[dict(source=src,label=lab,category=cat,family=fam,reason=reason,rows=n)
+                                       for (src,lab,cat,fam,reason),n in batch_quality.items()])
                 data._json(chunks / f'{i:08d}.json', record)
                 records.append(record); counts.update(batch_counts); census.update(batch_census)
                 category_census.update(batch_categories)
                 missing_census.update(batch_missing)
+                quality_census.update(batch_quality)
                 state['completed_chunks'] = len(records)
                 state['processed_rows'] = sum(counts.values())
                 data._json(manifest_path, state)
@@ -577,7 +653,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         if seen_batches != len(records):
             raise ValueError('Canonical input has fewer batches than the completed checkpoint')
         # Merge only verified, complete parquet parts; final publication is atomic.
-        for split in (*PARTITIONS, 'family_test'):
+        for split in (*PARTITIONS, 'family_test', 'quality_quarantine'):
             sources = [chunks / record['parts'][split]['name'] for record in records
                        if split in record['parts']]
             if not sources:
@@ -620,12 +696,31 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         quarantined=[dict(row,reason='nonbinary_or_unknown_label' if row['label'] not in ('0','1')
                           else 'unsafe_or_ambiguous_group') for row in category_rows if row['split']=='quarantine']
         pd.DataFrame(quarantined,columns=['split','source_dataset','label','attack_category','attack_family','rows','reason']).to_csv(output/'quarantine.csv',index=False)
+        if quality_reader is not None:
+            quality_rows=[dict(source_dataset=src,label=lab,attack_category=cat,attack_family=fam,
+                               reason=reason,rows=n)
+                          for (src,lab,cat,fam,reason),n in quality_census.items()]
+            pd.DataFrame(quality_rows,columns=['source_dataset','label','attack_category','attack_family','reason','rows']).to_csv(
+                output/'quality_quarantine.csv',index=False)
+            input_rows=sum(counts.values())
+            quarantined_rows=int(counts.get('quality_quarantine',0))
+            data._json(output/'repair_ledger.json',dict(
+                policy=quality['policy'],manifest=quality,labels_modified=0,
+                counts=dict(input=input_rows,retained=input_rows-quarantined_rows,
+                            quarantined=quarantined_rows),
+                quarantine=quality_rows,
+                decisions=quality_reader.manifest.get('counts',{}),
+                limitations=['Quarantine is reversible; original inputs are unchanged.',
+                             'Quality manifest raw-label coverage may be narrower than its canonical census.']))
+            quality_reader.close()
         coverage=pd.DataFrame(category_rows)
         family_splits=coverage.groupby(['attack_family','split'],observed=True).rows.sum().unstack(fill_value=0)
         missing={name:[str(f) for f,row in family_splits.iterrows() if row.get('train',0)>0 and row.get(name,0)==0]
                  for name in ('selection','calibration','validation','test')}
         data._json(output/'coverage.json',dict(categories=category_rows,missing_training_family_coverage=missing,
                    excluded_rows={s:int(n) for s,n in counts.items() if s not in PARTITIONS and s!='family_test'},
+                   quality_quarantine_rows=int(counts.get('quality_quarantine',0)),
+                   quality_manifest=quality,
                    holdout_family='credentials' if protocol!='main' else None,
                    unsupported_source_evaluation=['UNSW remains training-only; no independent capture/session provenance'],
                    grouping_limitation='Source exports are not necessarily independent physical captures'))
@@ -651,7 +746,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         index=build_context_index(path,output/'context'/(path.stem+'.sqlite'))
         return with_context(batches(),index)
     if not artifact.exists() or not pre_manifest.exists():
-        pipeline=StreamingPreprocessor(include_context=include_context,log_byte_features=True,counter_reliability=True,scaling=scaling).fit_batches(input_batches(parts/'train.parquet'))
+        pipeline=StreamingPreprocessor(include_context=include_context,log_byte_features=True,counter_reliability=True,scaling=scaling,extra_numeric=tuple(extra_numeric)).fit_batches(input_batches(parts/'train.parquet'))
         if feature_set != 'full' or drop_ports or not missing_indicators:
             from .feature_engineering.pipeline import SelectedPreprocessor
             pipeline=SelectedPreprocessor(pipeline,feature_set=feature_set,drop_ports=drop_ports,missing_indicators=missing_indicators)
@@ -697,7 +792,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                     columns={n:pa.array(values[:,j]) for j,n in enumerate(names)}
                     columns.update({n:pa.array(frame[n]) for n in data.META})
                     if 'timestamp' in frame:
-                        columns['timestamp']=pa.array(frame['timestamp'])
+                        columns['timestamp']=pa.array(frame['timestamp'], type=pa.string())
                     for flag,reader in zip(FLAGS,(known,diagnostic)):
                         flags=reader.flags(frame)
                         columns[flag]=pa.array(flags,type=pa.bool_())
@@ -774,7 +869,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                 evaluation_rows={s:pq.ParquetFile(p).metadata.num_rows for s,p in evaluations.items()},
                 real_benign_rows=sum(n for (_,y,_),n in counts.items() if y==0))
     if role_policy in ('selection_calibration_v3', 'selection_calibration_v4'):
-        config.update(selection_policy='shared_cutoff_v4' if role_policy == 'selection_calibration_v4' else 'low_fpr_v3',
+        config.update(selection_policy=selection_policy,
                       protocol_version=4 if role_policy == 'selection_calibration_v4' else 3,
                       selection_file=evaluations['selection'],calibration_file=evaluations['calibration'])
     config['leave_unsw_out']=leave_unsw_out
@@ -815,6 +910,8 @@ def main():
     parser.add_argument('--experiment',choices=tuple(data.EXPERIMENTS),default='raw+scapy+aug')
     parser.add_argument('--include-litnet',action='store_true',help='Separate attack-only training ablation; no source FPR claim')
     parser.add_argument('--include-context',action='store_true',help='Use verified capture-local trailing flow context')
+    parser.add_argument('--quality-manifest',type=Path,default=None,help='Verified data quality curation manifest')
+    parser.add_argument('--selection-policy',choices=('low_fpr_v3','shared_cutoff_v4'),default=None,help='Model selection policy override')
     args=parser.parse_args()
     with writer_lock(args.output.parent):
         run(args)
@@ -827,7 +924,9 @@ def run(args):
         missing_indicators=not getattr(args,'no_missing_indicators',False),scaling=getattr(args,'scaling','standard'),
         role_policy=getattr(args,'role_policy','legacy'),leave_unsw_out=getattr(args,'leave_unsw_out',False),
         family_policy=getattr(args,'family_policy','sqrt'),support_floor=getattr(args,'support_floor',100),
-        reuse_canonical_from=getattr(args,'reuse_canonical_from',None))
+        reuse_canonical_from=getattr(args,'reuse_canonical_from',None),
+        quality_manifest=getattr(args,'quality_manifest',None),
+        selection_policy=getattr(args,'selection_policy',None))
     config['classifier_architecture']=args.architecture
     config['training_settings']['seed']=args.seed
     config['seed']=args.seed

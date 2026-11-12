@@ -222,6 +222,22 @@ def assign_splits(frame, ton_day_map=None, seed=SEED, protocol='main',
         out.loc[reserved & frame['label'].eq(0) & eligible] = 'family_test'
         out.loc[ambiguous & eligible] = 'quarantine'
     out.loc[~frame['label'].isin([0, 1])] = 'quarantine'
+    # Quarantine zero-payload attempted-attack flows in CIC-2018 20-Feb (indistinguishable from benign ACK handshakes)
+    cic_loic = _strings(frame, 'source_dataset').str.lower().str.replace('\\', '/').str.contains('cic-2018/.*20-02-2018', regex=True)
+    if cic_loic.any():
+        zero_bytes = frame.get('fwd_bytes', pd.Series(0, index=frame.index)).eq(0) & frame.get('bwd_bytes', pd.Series(0, index=frame.index)).eq(0)
+        out.loc[cic_loic & frame['label'].eq(1) & zero_bytes] = 'quarantine'
+    # NOTE — quarantine architecture has three separate enforcement paths:
+    #   1. HIKARI raw-conflict quarantine: driven by QualityReader (quality_manifest)
+    #      in generalization.prepare(); applies row-ordinal decisions from the HIKARI
+    #      Parquet sidecar after counter-evidence enrichment and split assignment.
+    #   2. UWF nonbinary quarantine: THIS LINE. Rows whose label is not 0 or 1 are
+    #      quarantined here, independent of the quality manifest.  If this line is
+    #      removed or moved, UWF quarantine silently disappears.
+    #   3. ToN masking: applied via counter_evidence integration in generalization.py
+    #      before feature engineering; masks payload/rate fields, does not set quarantine.
+    #   The combined curation_manifest.json reports totals across all three paths but
+    #   is an audit document only — it is never passed to prepare() or QualityReader.
     return out
 
 

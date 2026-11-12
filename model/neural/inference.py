@@ -43,20 +43,26 @@ def build_autoencoder(n_features):
                          nn.Linear(16, 64), nn.ReLU(), nn.Linear(64, n_features))
 
 
-def prepare_values(values, names, numeric_clip=10.):
+def prepare_values(values, names, numeric_clip=10., *, allow_nan=False):
     values = np.array(values, dtype=np.float32, order='C', copy=True)
-    if values.ndim != 2 or values.shape[1] != len(names) or not np.isfinite(values).all():
+    valid = (not np.isinf(values).any()) if allow_nan else np.isfinite(values).all()
+    if values.ndim != 2 or values.shape[1] != len(names) or not valid:
         raise ValueError('Model features must be finite and match the saved feature order')
     columns = [i for i, name in enumerate(names) if name.startswith('numeric__')]
     if numeric_clip is not None:
         if not np.isfinite(numeric_clip) or numeric_clip <= 0:
             raise ValueError('Numeric clip must be positive or null')
-        values[:, columns] = np.clip(values[:, columns], -numeric_clip, numeric_clip)
+        if allow_nan:
+            for idx in columns:
+                finite = np.isfinite(values[:, idx])
+                values[finite, idx] = np.clip(values[finite, idx], -numeric_clip, numeric_clip)
+        else:
+            values[:, columns] = np.clip(values[:, columns], -numeric_clip, numeric_clip)
     return values
 
 
-def score_values(values, classifier, novelty, names, batch_size=32768, numeric_clip=10.):
-    values = prepare_values(values, names, numeric_clip)
+def score_values(values, classifier, novelty, names, batch_size=32768, numeric_clip=10., *, allow_nan=False):
+    values = prepare_values(values, names, numeric_clip, allow_nan=allow_nan)
     if isinstance(classifier, nn.Module):
         classifier.eval()
     else:
@@ -66,11 +72,12 @@ def score_values(values, classifier, novelty, names, batch_size=32768, numeric_c
     with torch.inference_mode():
         for start in range(0, len(values), batch_size):
             x = torch.from_numpy(values[start:start + batch_size])
+            ae_x = torch.nan_to_num(x, nan=0.0) if allow_nan else x
             if isinstance(classifier, nn.Module):
-                scores.append(classifier(x).flatten().numpy().astype(np.float64))
+                scores.append(classifier(ae_x).flatten().numpy().astype(np.float64))
             else:
-                scores.append(score_tree(classifier, x.numpy(), names, numeric_clip=numeric_clip))
-            errors.append((novelty(x) - x).square().mean(1).numpy().astype(np.float64))
+                scores.append(score_tree(classifier, x.numpy(), names, numeric_clip=numeric_clip, allow_nan=allow_nan))
+            errors.append((novelty(ae_x) - ae_x).square().mean(1).numpy().astype(np.float64))
     return (np.concatenate(scores) if scores else np.empty(0),
             np.concatenate(errors) if errors else np.empty(0))
 
@@ -80,13 +87,16 @@ def load_detector(folder):
     contract = json.loads((folder / 'contract.json').read_text(encoding='utf-8'))
     if contract.get('contract_version', 1) not in (1, 2, 3):
         raise ValueError('Unknown detector contract version')
+    allow_nan = bool(contract.get('allow_nan', False) or contract.get('true_missing_to_nan', False))
     if contract.get('contract_version', 1) >= 3:
         if contract.get('alert_policy') != 'classifier_only':
             raise ValueError('Unsupported alert policy')
         if contract.get('measurement_policy') != 'explicit_profile_v1':
             raise ValueError('Unsupported measurement policy')
-        prepare_values(np.empty((0,len(contract['model_features']))), contract['model_features'], contract.get('numeric_clip',10.))
-    if contract.get('feature_profile', 'legacy') not in ('legacy', 'log_bytes', 'reliable_log_bytes'):
+        prepare_values(np.empty((0,len(contract['model_features']))), contract['model_features'], contract.get('numeric_clip',10.), allow_nan=allow_nan)
+    if contract.get('feature_profile', 'legacy') not in (
+        'legacy', 'log_bytes', 'reliable_log_bytes', 'universal_true_missing'
+    ):
         raise ValueError('Unknown saved feature profile')
     backend = contract.get('classifier_backend', 'mlp')
     if backend not in ('mlp', 'xgboost'):
@@ -106,7 +116,11 @@ def load_detector(folder):
     names = contract['model_features']
     if contract.get('feature_profile', 'legacy') != 'legacy' and 'model_features' not in manifest:
         raise ValueError('Repaired preprocessor needs an ordered feature manifest')
-    if manifest.get('model_features', names) != names:
+    manifest_names = manifest.get('model_features', names)
+    if contract.get('true_missing_to_nan', False):
+        if not set(names).issubset(manifest_names):
+            raise ValueError('Preprocessor feature names do not cover detector contract')
+    elif manifest_names != names:
         raise ValueError('Preprocessor feature names differ from detector contract')
     if not names or len(names) != len(set(names)) or any(not isinstance(n, str) for n in names):
         raise ValueError('Invalid saved feature names')
@@ -140,8 +154,23 @@ def predict_features(frame, detector):
     missing = set(names).difference(frame.columns)
     if missing:
         raise ValueError(f'Missing features: {sorted(missing)}')
-    scores, errors = score_values(frame[names].to_numpy(), detector['classifier'], detector['novelty'], names,
-                                 numeric_clip=(contract.get('numeric_clip', 10.) if contract.get('contract_version',1)>=3 else 10.))
+    true_miss = bool(contract.get('true_missing_to_nan', False))
+    allow_nan = bool(contract.get('allow_nan', False) or true_miss)
+    clip = contract.get('numeric_clip', 10.) if (contract.get('contract_version', 1) >= 3 or allow_nan) else 10.
+    if true_miss:
+        from .universal_features import apply_true_missingness
+        raw_values = apply_true_missingness(
+            frame,
+            names,
+            numeric_clip=clip,
+            true_missing_to_nan=True,
+            zero_byte_threshold=contract.get('zero_byte_threshold'),
+            mask_zero_bytes=bool(contract.get('mask_zero_bytes', False)),
+        )
+    else:
+        raw_values = frame[names].to_numpy()
+    scores, errors = score_values(raw_values, detector['classifier'], detector['novelty'], names,
+                                  numeric_clip=clip, allow_nan=allow_nan)
     attack, unknown = scores >= contract['threshold'], errors >= contract['novelty_threshold']
     result = pd.DataFrame({'attack_score': scores, 'label': attack.astype(np.uint8),
                          'novelty_score': errors, 'is_unknown': unknown,
@@ -215,7 +244,7 @@ def predict_flows(frame, detector, measurement_profile=None):
         raise ValueError('Preprocessor feature profile mismatch')
     if bool(getattr(pipeline, 'include_context', False)) != bool(detector['contract'].get('context_requirements', {}).get('enabled', False)):
         raise ValueError('Preprocessor context requirements mismatch')
-    if expected == 'reliable_log_bytes':
+    if expected == 'reliable_log_bytes' and not detector['contract'].get('allow_unreliable_byte_flows', False):
         if detector['contract'].get('contract_version', 1) >= 3:
             validation = validate_measurements(frame, measurement_profile)
             if not validation.scorable.all():
@@ -223,6 +252,11 @@ def predict_flows(frame, detector, measurement_profile=None):
         else:
             _require_reliable_flow_evidence(frame)
     names = detector['contract']['model_features']
-    if list(pipeline.get_feature_names_out()) != names:
+    pipeline_out = list(pipeline.get_feature_names_out())
+    if detector['contract'].get('true_missing_to_nan', False):
+        if not set(names).issubset(pipeline_out):
+            raise ValueError('Preprocessor feature order mismatch')
+        return predict_features(pd.DataFrame(pipeline.transform(frame), columns=pipeline_out, index=frame.index), detector)
+    if pipeline_out != names:
         raise ValueError('Preprocessor feature order mismatch')
     return predict_features(pd.DataFrame(pipeline.transform(frame), columns=names, index=frame.index), detector)

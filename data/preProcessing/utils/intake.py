@@ -96,7 +96,13 @@ def _canonical_batch(frame, mapping, dataset):
         expected = families.ne('benign').astype(int).astype(str)
         if not labels.isin(['0', '1']).all() or not labels.eq(expected).all():
             raise ValueError('HIKARI2022 binary label/category mismatch')
-        duration = pd.to_timedelta(frame['flow_duration'], errors='coerce').dt.total_seconds()
+        # Pandas' vector parser can infer the unit from a 9-digit fraction at
+        # the start of a chunk and divide later 6-digit values by 1000.
+        try:
+            duration = pd.Series([pd.Timedelta(value).value / 1_000_000_000
+                                  for value in frame['flow_duration']], index=frame.index)
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise ValueError('Invalid HIKARI2022 timedelta duration') from exc
         if duration.isna().any() or duration.lt(0).any():
             raise ValueError('Invalid HIKARI2022 timedelta duration')
         raw['duration'] = _series(pa.array(duration.astype(str), type=pa.string()))

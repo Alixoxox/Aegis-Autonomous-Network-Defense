@@ -17,7 +17,8 @@ from model.neural import data
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = Path(__file__).parent / "output"
-FEATURES = ROOT / "model/general/features"
+_GENERAL = ROOT / "model/general/features"
+FEATURES = _GENERAL if _GENERAL.exists() else ROOT / "data/preProcessing/outputs/general/features"
 TRAINING_FILES = dict(R=FEATURES / "train.parquet", A=FEATURES / "train_augmented.parquet",
                       S=ROOT / "model/general_train/features.parquet")
 VALIDATION = FEATURES / "validation.parquet"

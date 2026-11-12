@@ -17,7 +17,7 @@ PARTITIONS = ("train", "validation", "test", "unseen_test")
 MAX_ROW_GROUP = 65536
 
 
-def _matched_frames(total, new_sources, selected, legacy, evidence=None):
+def _matched_frames(total, new_sources, selected, legacy, evidence=None, input_batches=None):
     """Yield canonical groups matching legacy order and row-group boundaries."""
     from data.preProcessing.utils import dataset_pool as pool
     from data.preProcessing.feature_engineering.cli import PASSTHROUGH
@@ -34,7 +34,7 @@ def _matched_frames(total, new_sources, selected, legacy, evidence=None):
             if any(reference.metadata.row_group(i).num_rows > MAX_ROW_GROUP
                    for i in range(reference.num_row_groups)):
                 raise ValueError(f"Legacy row groups exceed bounded preparation size: {split}")
-        batches = pool.batches()
+        batches = pool.batches() if input_batches is None else input_batches
         if evidence is not None:
             from .counter_evidence import enrich_counter_batches
             batches = enrich_counter_batches(batches, evidence)

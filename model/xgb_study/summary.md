@@ -111,7 +111,33 @@ files are not present here, and this run uses legacy features and half the train
 2. Teammate data: run the same comparison once the `reliable_log_bytes` baseline is
    available.
 3. Calibration on a new network: set the threshold from a small amount of benign data.
-   AUROC is much better than the threshold on DDoS and HIKARI-2021. This needs a new
-   holdout.
+   A validation-to-unseen transfer test on 8 November 2026 showed that calibrating on a
+   different capture of the same dataset is unsafe: CIC-IDS2017 gained 0.03 F1, UWF fell
+   from 0.999 to 0.867, and CIC18 Wednesday stayed at chance. Only benign rows from the
+   target capture itself help, and that requires new data.
 4. Bot and low-rate attacks: examine these families and features separately in training.
 5. Full data run: on a higher-RAM machine, and only if the steps above show a benefit.
+
+## Addendum 2026-11-08
+
+- The local label audit reproduces the vector ceiling exactly: 75.34% at 0% FPR, 84.07% at
+  1%, and 96.47% at 5%. It is a memorization bound, not a model result. The frozen model
+  reaches 1.19% recall at a 1% per-capture FPR and 8.76% at the pooled 9.57% FPR. The
+  report's earlier 7.8-21.5% range has no surviving artifact and is withdrawn.
+- Threshold transfer was measured, not assumed. Per-dataset calibration raised CIC-IDS2017
+  F1 from 0.767 to 0.796, left CIC18 Wednesday near chance (0.109) with FPR 12.0%, and
+  collapsed UWF from 0.999 to 0.867. Oracle 1% thresholds reach F1 0.804 for DDoS, 0.022
+  for CIC18 Wednesday, and 0.001 for the bot capture. Threshold calibration is not the fix.
+- The splits are row-grouped, not capture-grouped: validation and test share 100% of their
+  source files, and 90.1% of training rows come from sources also present in validation.
+  Only unseen is capture-disjoint.
+- Local relabel diagnostics for CIC18 Wednesday do not rescue the capture. Dropping mixed
+  exact vectors leaves AUROC 0.495; dropping mixed near-identical twins leaves 9,277 attacks
+  with AUROC 0.677 but zero recall at a 1% threshold; a window-only diagnostic label reaches
+  F1 0.379 (precision 0.883, recall 0.242). The stored labels, not the threshold, are the
+  limiter.
+- Artifacts: `output/label_forensics/wed/summary.json`,
+  `output/relabel/Wednesday-28-02/summary.json`, `output/calibration/report.json`,
+  `output/split_audit/split_audit.json`.
+- Liu relabel code and artifacts (`liu_rescore`, `thu_twins`, `ddos_audit`) are not present
+  in this checkout; those report rows remain externally sourced.

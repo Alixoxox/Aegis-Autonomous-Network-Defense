@@ -19,7 +19,7 @@ from .training import _json
 
 
 DEFAULTS = dict(max_rounds=300, patience=20, min_delta=.0001, threads=4,
-                start_available_gib=6., start_disk_gib=20.,
+                start_available_gib=3.5, start_disk_gib=20.,
                 min_available_gib=1.5, min_disk_gib=5.)
 PARAMS = dict(objective='binary:logistic', booster='gbtree', tree_method='hist',
               device='cpu', grow_policy='depthwise', max_depth=6, max_bin=128,
@@ -34,15 +34,14 @@ def resolved_parameters(config, settings):
     params={**PARAMS,'nthread':settings['threads'],
             'seed':config.get('training_settings',{}).get('seed',config.get('seed',42))}
     if profile=='regularized': params.update(subsample=.8,colsample_bytree=.8,min_child_weight=5)
+    params.update(config.get('tree_params', {}))
     return params
 
 
 def _selection_config(config):
-    if config.get('selection_policy')=='shared_cutoff_v4':
-        raise ValueError('Recovery pilots support neural classifiers only; use the recovery runner')
-    if config.get('selection_policy')=='low_fpr_v3':
+    if config.get('selection_policy') in ('low_fpr_v3', 'shared_cutoff_v4'):
         path=config.get('selection_file') or config['evaluation_files'].get('selection')
-        if not path: raise ValueError('Tree v3 requires independent selection data')
+        if not path: raise ValueError('Tree selection requires independent selection data')
         return {**config,'evaluation_files':{**config['evaluation_files'],'validation':path}}
     return config
 
@@ -62,11 +61,11 @@ def load_tree(path):
     return xgb.Booster(model_file=Path(path))
 
 
-def score_tree(booster, x, names, numeric_clip=10.):
+def score_tree(booster, x, names, numeric_clip=10., *, allow_nan=False):
     """Return float64 margins, preserving strict nextafter cutoff comparisons."""
     if booster.feature_names is not None and list(booster.feature_names) != list(names):
         raise ValueError('Tree feature order differs from the input contract')
-    values = prepare_values(x, names, numeric_clip)
+    values = prepare_values(x, names, numeric_clip, allow_nan=allow_nan)
     scores = np.asarray(booster.inplace_predict(values, predict_type='margin'), dtype=np.float64)
     if scores.shape != (len(values),) or not np.isfinite(scores).all():
         raise ValueError('Tree returned invalid decision margins')
@@ -144,6 +143,19 @@ def _validation_batches(config):
 
 
 def _validation_metadata(config):
+    if config.get('selection_policy') == 'shared_cutoff_v4':
+        from .training import capture_group_names
+        labels, captures, datasets = [], [], []
+        capture_codes, dataset_codes = {}, {}
+        for _, y, metadata in data.iter_evaluation(config, 'validation'):
+            labels.append(y)
+            names = capture_group_names(metadata, config, 'selection')
+            captures.append(np.array([capture_codes.setdefault(name, len(capture_codes)) for name in names], dtype=np.uint32))
+            datasets.append(np.array([dataset_codes.setdefault(name, len(dataset_codes))
+                                      for name in metadata.source_dataset.map(data.source_group)], dtype=np.uint16))
+        if not labels:
+            raise ValueError('Empty tree validation partition')
+        return np.concatenate(labels), np.concatenate(captures), np.concatenate(datasets)
     labels, groups = [], []
     for _, y, metadata in data.iter_evaluation(config, 'validation'):
         labels.append(y)
@@ -169,6 +181,14 @@ def _signature(config, settings, params):
                   objective_normalizer=config.get('classifier_weight_normalizer',1.), numeric_clip=config.get('numeric_clip',10.),
                   inputs=[data._fingerprint(path) for path in paths],
                   code={path.name: _hash(path) for path in helpers})
+    if config.get('selection_policy') == 'shared_cutoff_v4':
+        # Global run signatures can include holdouts; checkpoint identity is selection-only.
+        record['config'] = {key: config.get(key) for key in (
+            'selection_policy', 'model_features', 'real_group_weights', 'real_capture_factors', 'seed',
+            'classifier_weight_normalizer', 'label_policy_version', 'numeric_clip')}
+        record['config']['training_rows'] = {key: config['training_rows'][key] for key in keys}
+        record['config']['selection_ton_days'] = sorted(day for day, role in
+            config.get('split_provenance', {}).get('ton_day_map', {}).items() if role == 'selection')
     return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
 
 
@@ -189,24 +209,35 @@ def _commit_round(output, model, state):
 
 
 class _Selection(xgb.callback.TrainingCallback):
-    def __init__(self, output, validation, labels, groups, state, settings, resources):
+    def __init__(self, output, validation, labels, groups, state, settings, resources, dataset_ids=None):
         self.output, self.validation, self.labels, self.groups = output, validation, labels, groups
         self.state, self.settings, self.resources = state, settings, resources
+        self.dataset_ids = dataset_ids
 
     def after_iteration(self, model, epoch, evals_log):
         self.resources.check()
         scores = np.asarray(model.predict(self.validation, output_margin=True), dtype=np.float64)
         v3 = self.settings.get('selection_policy')=='low_fpr_v3'
-        if v3:
+        v4 = self.settings.get('selection_policy')=='shared_cutoff_v4'
+        if v4:
+            from .training import recovery_selection_statistics
+            result = recovery_selection_statistics(self.labels, scores, self.groups, self.dataset_ids,
+                                                   max_fpr=self.settings.get('max_fpr', .01))
+        elif v3:
             from .training import selection_statistics
             result=selection_statistics(self.labels,scores,self.groups,self.settings.get('max_fpr',.01))
         else:
             result = summarize_validation(scores, self.labels, self.groups)
         self.state['completed_rounds'] = model.num_boosted_rounds()
-        key = (lambda value: (value['selection_score'],-value['selection_log_loss'])) if v3 else (lambda value: (value['macro_f1'], value['macro_recall'], -value['validation_log_loss']))
+        if v4:
+            key = lambda value: (value['macro_recall'], value['macro_f1'], -value['selection_log_loss'])
+        elif v3:
+            key = lambda value: (value['selection_score'], -value['selection_log_loss'])
+        else:
+            key = lambda value: (value['macro_f1'], value['macro_recall'], -value['validation_log_loss'])
         if self.state['best_validation'] is None or key(result) > key(self.state['best_validation']):
             self.state.update(best_validation=result, best_round=self.state['completed_rounds'], new_best=True)
-        score=result['selection_score'] if v3 else result['macro_f1']
+        score=result['selection_score'] if v3 or v4 else result['macro_f1']
         if score > self.state['significant_score'] + self.settings['min_delta']:
             self.state['significant_score'], self.state['stale'] = score, 0
         else:
@@ -262,7 +293,9 @@ def train_tree(config, output_dir):
     experiment=config.get('experiment','raw') if config.get('selection_policy')=='low_fpr_v3' else 'raw'
     expected_train = sum(int(config['training_rows'][key]) for key in data.EXPERIMENTS[experiment])
     expected_validation = pq.ParquetFile(config['evaluation_files']['validation']).metadata.num_rows
-    labels, groups = _validation_metadata(config)
+    metadata = _validation_metadata(config)
+    labels, groups = metadata[:2]
+    dataset_ids = metadata[2] if len(metadata) == 3 else None
     if len(labels) != expected_validation:
         raise ValueError('Tree validation metadata row count mismatch')
     cache_root = output / 'cache'
@@ -291,7 +324,7 @@ def train_tree(config, output_dir):
                 raise ValueError('Tree resource pilot fingerprint mismatch')
             remaining = settings['max_rounds'] - state['completed_rounds']
             if remaining > 0 and state['stale'] < settings['patience']:
-                selection = _Selection(output, dvalid, labels, groups, state, settings, resources)
+                selection = _Selection(output, dvalid, labels, groups, state, settings, resources, dataset_ids)
                 learner = xgb.train(params, dtrain, num_boost_round=remaining, callbacks=[selection],
                                     xgb_model=output / state['checkpoint'] if state['completed_rounds'] else None)
             source = output / state['best_checkpoint']
@@ -301,6 +334,7 @@ def train_tree(config, output_dir):
             _json(done, dict(signature=signature, best_round=state['best_round'],
                              completed_rounds=state['completed_rounds'], best_validation=state['best_validation'],
                              best_sha256=_hash(output / 'best.ubj'), test_used_for_selection=False,
+                             calibration_used_for_selection=False,
                              training_rows=expected_train, validation_rows=expected_validation,
                              experiment=experiment, tree_profile=config.get('tree_profile','regularized' if config.get('contract_version',1)>=3 else 'legacy'),
                              parameters=params, resources=resources.report()))

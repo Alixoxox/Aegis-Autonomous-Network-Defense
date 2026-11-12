@@ -123,5 +123,17 @@ class SplitTests(unittest.TestCase):
                          ['excluded', 'quarantine', 'external_test', 'excluded', 'excluded', 'family_test'])
 
 
+    def test_cic2018_20feb_zero_payload_quarantine(self):
+        source = 'cic-2018/Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv'
+        frame = pd.DataFrame({
+            'source_dataset': [source] * 4,
+            'label': [1, 1, 0, 0],
+            'fwd_bytes': [0, 500, 0, 100],
+            'bwd_bytes': [0, 0, 0, 200]
+        })
+        assigned = splits.assign_splits(frame)
+        self.assertEqual(assigned.tolist(), ['quarantine', 'train', 'train', 'train'])
+
+
 if __name__ == '__main__':
     unittest.main()

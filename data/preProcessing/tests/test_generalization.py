@@ -23,6 +23,37 @@ from data.preProcessing import generalization as workflow_v2
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_quality_decision_writes_quarantine_partition(self):
+        from data.preProcessing.utils import hikari_quality
+
+        marker = self.root / 'quality.json'
+        marker.write_text('{}')
+        source = self.inputs[2].resolve()
+
+        class FixtureReader:
+            manifest = {'signature': 'fixture', 'policy': 'raw_hikari_v2'}
+
+            def __init__(self, path, *, canonical_paths):
+                self.path = path
+
+            def reasons(self, frame, source_path, start):
+                result = pd.Series(pd.NA, index=frame.index, dtype='string')
+                if Path(source_path).resolve() == source and start == 0:
+                    result.iloc[0] = 'confirmed exact raw measurement conflict'
+                return result
+
+            def close(self):
+                pass
+
+        with patch.object(hikari_quality, 'QualityReader', FixtureReader):
+            config = self.prepare(quality_manifest=marker)
+        quarantined = self.canonical('quality_quarantine')
+        self.assertEqual(len(quarantined), 1)
+        self.assertEqual(quarantined.source_dataset.iloc[0], 'HIKARI2021/a')
+        self.assertEqual(json.loads((self.output / 'coverage.json').read_text())['quality_quarantine_rows'], 1)
+        ledger = json.loads((self.output / 'repair_ledger.json').read_text())
+        self.assertEqual(sum(row['rows'] for row in ledger['quarantine']), 1)
+
     def test_verified_canonical_prefix_reuse_preserves_original_and_rejects_changes(self):
         self.prepare()
         old_manifest=self.output/'preparation.json'

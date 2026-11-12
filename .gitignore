@@ -13,6 +13,7 @@ model/base/output/
 model/neural/output/*
 !model/neural/output/audit/
 data/preProcessing/outputs/generalization_*/
+data/preProcessing/outputs/data_repair_*/
 .ipynb_checkpoints/
 .pytest_cache/
 .ruff_cache/

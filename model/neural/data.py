@@ -488,14 +488,10 @@ def prepare(output_dir, protocol="main", feature_profile="legacy"):
     return config
 
 
-def _values(batch, names, numeric_clip=10.):
+def _values(batch, names, numeric_clip=10., *, allow_nan=False):
+    from .inference import prepare_values
     values = np.column_stack([batch.column(n).to_numpy(zero_copy_only=False) for n in names])
-    if not np.isfinite(values).all(): raise ValueError("Nonfinite model input")
-    numeric = [i for i, n in enumerate(names) if n.startswith("numeric__")]
-    if numeric_clip is not None:
-        if not np.isfinite(numeric_clip) or numeric_clip <= 0: raise ValueError('Invalid numeric clip')
-        values[:, numeric] = np.clip(values[:, numeric], -numeric_clip, numeric_clip)
-    return np.asarray(values, dtype=np.float32, order="C")
+    return prepare_values(values, names, numeric_clip, allow_nan=allow_nan)
 
 
 def iter_buffers(config, experiment, epoch, start_buffer=0, benign_only=False):

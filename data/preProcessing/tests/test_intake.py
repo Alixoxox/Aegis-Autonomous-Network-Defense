@@ -14,6 +14,22 @@ from data.preProcessing.utils import intake
 
 
 class IntakeTests(unittest.TestCase):
+    def test_hikari_mixed_fractional_precision_keeps_seconds(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / 'hikari.csv'
+            pd.DataFrame([
+                dict(originh='192.0.2.1', originp='10', responh='192.0.2.2', responp='20',
+                     flow_duration='0 days 00:00:01.528595999',
+                     attack_category='Benign', Label='0'),
+                dict(originh='192.0.2.1', originp='10', responh='192.0.2.2', responp='20',
+                     flow_duration='0 days 00:00:01.528645',
+                     attack_category='Benign', Label='0'),
+            ]).to_csv(source, index=False)
+            result = intake.prepare_csv(source, 'hikari2022', root / 'out')
+            seconds = pq.read_table(result, columns=['duration']).column(0).to_pylist()
+            self.assertEqual(seconds, [1.528595999, 1.528645])
+
     def test_hikari_units_missingness_duplicates_cache(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
