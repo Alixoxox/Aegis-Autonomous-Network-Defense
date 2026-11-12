@@ -8,6 +8,9 @@ __pycache__/
 *.pyc
 *.pyo
 *.parquet
+*.ubj
+*.page
+DMatrix*
 data/scapy/output/
 model/base/output/
 model/neural/output/*

@@ -62,7 +62,7 @@ def prepare_values(values, names, numeric_clip=10., *, allow_nan=False):
     return values
 
 
-def score_values(values, classifier, novelty, names, batch_size=32768, numeric_clip=10., *, allow_nan=False):
+def score_values(values, classifier, novelty, names, batch_size=32768, numeric_clip=10., *, allow_nan=False, novelty_numeric_clip=None):
     values = prepare_values(values, names, numeric_clip, allow_nan=allow_nan)
     if isinstance(classifier, nn.Module):
         classifier.eval()
@@ -74,6 +74,8 @@ def score_values(values, classifier, novelty, names, batch_size=32768, numeric_c
         for start in range(0, len(values), batch_size):
             x = torch.from_numpy(values[start:start + batch_size])
             ae_x = torch.nan_to_num(x, nan=0.0) if allow_nan else x
+            if novelty_numeric_clip is not None:
+                ae_x = torch.clamp(ae_x, -float(novelty_numeric_clip), float(novelty_numeric_clip))
             if isinstance(classifier, nn.Module):
                 scores.append(classifier(ae_x).flatten().numpy().astype(np.float64))
             else:
@@ -193,8 +195,15 @@ def predict_features(frame, detector):
         )
     else:
         raw_values = frame[names].to_numpy()
-    scores, errors = score_values(raw_values, detector['classifier'], detector['novelty'], names,
-                                  numeric_clip=clip, allow_nan=allow_nan)
+    scores, errors = score_values(
+        raw_values,
+        detector['classifier'],
+        detector['novelty'],
+        names,
+        numeric_clip=clip,
+        allow_nan=allow_nan,
+        novelty_numeric_clip=contract.get('novelty_numeric_clip', clip),
+    )
     attack, unknown = scores >= contract['threshold'], errors >= contract['novelty_threshold']
     result = pd.DataFrame({'attack_score': scores, 'label': attack.astype(np.uint8),
                          'novelty_score': errors, 'is_unknown': unknown,
@@ -259,8 +268,8 @@ def _prepare_flow_frame(frame, names, contract):
     """Fill unreferenced canonical columns with NaN only for non-byte universal feature contracts."""
     if not contract.get('true_missing_to_nan', False):
         return frame
-    from .universal_features import UNIVERSAL_NO_BYTES_FEATURES, UNIVERSAL_REQUIRED_RAW_COLS
-    if not set(names).issubset(UNIVERSAL_NO_BYTES_FEATURES):
+    from .universal_features import UNIVERSAL_BEHAVIORAL_FEATURES, UNIVERSAL_REQUIRED_RAW_COLS
+    if not set(names).issubset(UNIVERSAL_BEHAVIORAL_FEATURES):
         return frame
     from data.preProcessing.feature_engineering.pipeline import BASE_NUMERIC
     missing_required = [col for col in UNIVERSAL_REQUIRED_RAW_COLS if col not in frame.columns]

@@ -5,41 +5,87 @@
 
 ---
 
-## Current Champion — Universal NaN-Aware XGBoost (`data_repair_v3` / `coverage_v6`)
+## Current Champion — Behavioral-21 & 70/30 Gradient-Balanced XGBoost (`data_repair_v4` / `coverage_v7`)
+
+- **Location:** `model/neural/output/data_repair_v4/tree_behavioral_21/final_model/` (classifier checkpoint `tree_behavioral_21/best.ubj`)
+- **Training module:** `model/neural/repaired_tree.py` (with `model/neural/universal_features.py`, `model/neural/inference.py`, `data/preProcessing/ingest_attack_datasets.py`)
+- **Dataset & Split Policy (`coverage_v7`):** Rebuilt via `data/preProcessing/generalization.py --rebuild-from-canonical` with `--extra-canonical` incorporating verified Stage B parquets:
+  - `ACI-IoT-2023` (`1,231,411` rows: `329,295` benign / `902,116` attack; microsecond counters converted to seconds `1e-6`, infinite rates cleaned).
+  - `BCCC-cPacket-Cloud-DDoS-2024` (`641,668` rows: `413,199` benign / `228,469` attack; natively in seconds, NTLFlowLyzer single-packet `1.70e9` epoch timestamp bug masked).
+  - `USB-IDS-1` (`1,142,356` rows: `304,733` benign / `837,623` attack; microsecond conversion `1e-6`, stratified Hulk/TCPFlood/Slowloris/SlowHTTPTest).
+  - Rebuilt totals: `train` `27,085,711` -> `18,790,199` kept rows (`zb_thr = -0.927623`); `val_selection` `3,993,736` -> `2,405,459` filtered; `val_calibration` `3,000,681` -> `1,411,674` filtered; `test` `3,154,446` (all 13 evaluation families); `unseen_test` `3,683,624` -> `2,865,270` ToN-filtered; `external_test` `49,515` (`PDMFC`); quarantined unchanged (`900,988` rows).
+- **Features & Contract:** `UNIVERSAL_BEHAVIORAL_FEATURES` (`21` schema-universal columns: 5 protocol one-hots, 8 timing & TCP flag columns, 8 packet and flow rate counters; completely byte-counter-free to eliminate capture shortcut memorization; `feature_profile='universal_true_missing'`, `classifier_architecture='gbtree'`, `numeric_clip=None`, `TrueMiss->NaN`, `support_floor=2000`, `max_weight_ratio=2500.0`, `attack_mass_share=0.70`, `novelty_clip=10.0`, `cap_anchor='median'`).
+- **Selected round:** `250` of `450` (early-stopped on selection after 4 stale checkpoints; `max_depth=7`, `colsample_bytree=0.80`, `subsample=0.85`, `min_child_weight=100.0`, `reg_lambda=5.0`, `eta=0.05`, `selection` macro AUC `0.9389`, `f1_low = 0.3863`, `bal_fpr = 2.00%`, `sel_score = 1.1221`).
+
+### Performance Across Clean `coverage_v7` Splits (`data_repair_v4/tree_behavioral_21/evaluation_results.json`)
+
+| Operating Point | `val_selection` (`2.41M`) F1 / R / FPR (AUC) | `val_calibration` (`1.41M`) F1 / R / FPR (AUC) | `test` All 13 Families (`3.15M`) F1 / R / FPR (AUC) | `unseen_test` Never-Trained (`2.87M` flt) F1 / R / FPR (AUC) | `external_test` PDMFC (`49.5k`) F1 / R / FPR (AUC) |
+|---|---:|---:|---:|---:|---:|
+| `default_p05` (`0.0000`) | **77.61%** / 71.30% / 3.49% (**0.9565**) | **76.54%** / 71.20% / 18.90% (**0.8620**) | **82.50%** / **79.60%** / 3.68% (**0.9787**) | **99.00%** / **99.70%** / 11.48% (**0.9883**) | **84.70%** / **87.20%** / 57.17% (0.5815) |
+| `macro_median_5pct_fpr` (`0.7374`) | **74.10%** / 62.40% / 1.95% (**0.9565**) | **73.20%** / 62.50% / 15.20% (**0.8620**) | **76.70%** / 66.40% / 1.84% (**0.9787**) | **98.60%** / **97.90%** / 5.19% (**0.9883**) | **73.00%** / 66.80% / 48.70% (0.5815) |
+| `macro_median_2pct_fpr` (`1.4087`) | **71.80%** / 57.80% / 1.48% (**0.9565**) | **70.60%** / 58.10% / 13.50% (**0.8620**) | **72.70%** / 59.30% / 1.06% (**0.9787**) | **95.50%** / **91.80%** / 2.48% (**0.9883**) | **54.50%** / 42.70% / 42.48% (0.5815) |
+| **`optimal_flow_balanced` (`1.7527`)** *(bundled)* | **70.71%** / 55.78% / **1.34%** (**0.9565**) | **69.55%** / 56.69% / **12.65%** (**0.8620**) | **71.08%** / 56.68% / **0.77%** (**0.9787**) | **91.25%** / **84.15%** / **1.91%** (**0.9883**) | **41.96%** / 29.52% / **33.87%** (0.5815) |
+| `macro_median_1pct_fpr` (`2.6000`) | 65.80% / 50.10% / 1.02% | 64.90% / 51.30% / 11.20% | 65.00% / 49.00% / **0.47%** | 74.20% / 59.10% / **1.09%** | 10.50% / 5.80% / **14.91%** |
+| `calibrated_5pct_fpr` (`4.8072`) | 41.50% / 26.50% / **0.65%** | 41.20% / 27.80% / **5.00%** | 39.80% / 24.90% / **0.06%** | 18.80% / 10.40% / **0.09%** | 0.00% / 0.00% / **0.00%** |
+| `calibrated_1pct_fpr` (`5.2521`) | 33.40% / 20.20% / **0.58%** | 33.40% / 21.30% / **1.00%** | 32.00% / 19.00% / **0.02%** | 1.10% / 0.50% / **0.03%** | 0.00% / 0.00% / **0.00%** |
+
+- **Dataset Breakdown inside `test` (`optimal_flow_balanced = 1.7527` / `default_p05 = 0.0000`):**
+  - `USB-IDS-1` (`171,381` flows): **`1.0000` AUROC**, **`99.9%` F1 / `99.9%` recall at `0.02%` FPR**.
+  - `HIKARI-2022` (`33,477` flows): **`0.9996` AUROC**, **`97.3%` F1 / `95.3%` recall at `0.03%` FPR**.
+  - `HIKARI-2021` (`71,212` flows): **`0.9975` AUROC**, **`68.8%` F1 / `100.0%` recall at `0.66%` FPR**.
+  - `UNSW-CIC2024` (`521,857` flows): **`0.9934` AUROC**, **`76.6%` F1 / `98.2%` recall at `1.56%` FPR**.
+  - `ACI-IoT-2023` (`184,720` flows): **`0.9895` AUROC**, **`95.1%` F1 / `91.9%` recall at `3.86%` FPR**.
+  - `CIC17-DDoS` (`225,743` flows): **`0.9743` AUROC**, **`67.6%` F1 / `51.6%` recall at `1.41%` FPR** (at `default_p05`: **`91.8%` F1 / `88.6%` recall**).
+  - `BCCC-CloudDDoS-2024` (`96,910` flows): **`0.9740` AUROC**, **`88.4%` F1 / `86.0%` recall at `4.65%` FPR**.
+  - `DAPT2020` (`4,114` flows): **`0.9399` AUROC**, `96.9%` precision at `0.67%` FPR (`default_p05`).
+  - `CIC17-Bot` (`361,396` flows): **`0.9338` AUROC**, `21.6%` F1 at `0.68%` FPR.
+  - `UWF-Sum25-1` (`57,958` flows): **`0.9308` AUROC**, **`74.3%` F1 / `59.3%` recall at `0.20%` FPR**.
+  - `CIC17-PortScan` (`286,466` flows): **`0.9271` AUROC**, **`51.0%` F1 at `6.79%` FPR** (`default_p05`).
+  - `CSE-CIC-IDS2018` (`1,045,961` flows): **`0.8549` AUROC**, `40.2%` F1 at `0.04%` FPR.
+  - `UWF-Sum25-2` (`93,251` flows): **`0.8537` AUROC**, **`79.3%` F1 / `80.0%` recall** (`default_p05`).
+- **Novelty Autoencoder (`novelty.pt`, MSE threshold `0.098479` with `novelty_clip=10.0`):** `benign_unknown_rate` / `attack_unknown_rate` = `1.00%` / `1.63%` (`calibration`), `0.51%` / `1.96%` (`selection`), `0.75%` / `3.60%` (`test`), `0.43%` / `0.00%` (`unseen_diagnostic`), and `0.45%` / `0.02%` (`PDMFC`).
+
+---
+
+## Predecessor Champion — Universal NaN-Aware XGBoost (`data_repair_v3` / `coverage_v6`)
 
 - **Location:** `model/neural/output/data_repair_v3/tree_repaired/final_model/` (classifier checkpoint `tree_repaired/best.ubj`)
 - **Training module:** `model/neural/repaired_tree.py` (with `model/neural/universal_features.py`, `model/neural/inference.py`, `model/neural/tree_baseline.py`, `model/neural/data.py`)
-- **Dataset & Split Policy (`coverage_v6`):** Rebuilt via `data/preProcessing/generalization.py --rebuild-from-canonical` from verified canonical parquets (`train` `24,975,049` -> `16,679,537` kept rows after `NZ-ToN` filtering with `zb_thr = -0.927984`; `val_selection` `3,768,157` -> `2,179,880` filtered; `val_calibration` `3,675,486` -> `2,086,479` filtered; `test` `2,701,435` [trained families only]; `unseen_test` `3,683,624` -> `2,865,270` ToN-filtered [never-trained families only: `ToN Apr 27-29` `password`/`xss`/`backdoor`/`ransomware`/`mitm` + `CIC-2017 Thursday-Afternoon-Infilteration`, ZERO overlap with `train`/`val`/`test`]; `external_test` `49,515` [`PDMFC`]; `quarantine` `5,840,669` [`CIC-2018 21-02/28-02/01-03`, `UWF-HostData25`, `ToN Apr 26`, `DAPT2020 friday`, nonbinary/boundary flows]).
+- **Dataset & Split Policy (`coverage_v6`):** Rebuilt via `data/preProcessing/generalization.py --rebuild-from-canonical` from verified canonical parquets (`train` `24,975,049` -> `16,679,537` kept rows after `NZ-ToN` filtering with `zb_thr = -0.927984`; `val_selection` `3,768,157` -> `2,179,880` filtered; `val_calibration` `3,675,486` -> `1,185,491` clean filtered with `CIC-2018 Friday-16-02-2018` quarantined; `test` `2,701,435` [trained families only]; `unseen_test` `3,683,624` -> `2,865,270` ToN-filtered [never-trained families only: `ToN Apr 27-29` `password`/`xss`/`backdoor`/`ransomware`/`mitm` + `CIC-2017 Thursday-Afternoon-Infilteration`, ZERO overlap with `train`/`val`/`test`]; `external_test` `49,515` [`PDMFC`]; `quarantine` `CIC-2018 16-02/21-02/28-02/01-03`, `UWF-HostData25`, `ToN Apr 26`, `DAPT2020 friday`, nonbinary/boundary flows).
 - **Features & Contract:** `UNIVERSAL_NO_BYTES_FEATURES` (`13` schema-universal numeric & protocol columns; `feature_profile='universal_true_missing'`, `classifier_architecture='gbtree'`, `numeric_clip=None`, `TrueMiss->NaN` for all indicator-backed missing values including `fwd_packet_fraction`, `support_floor=2000`, `max_weight_ratio=2500.0`; accepts minimal `UNIVERSAL_REQUIRED_RAW_COLS` in `predict_flows()` when `measurement_profile=None`).
-- **Selected round:** `400` of `400` (`max_depth=7`, `colsample_bytree=0.80`, `subsample=0.85`, `min_child_weight=100.0`, `reg_lambda=5.0`, `eta=0.05`, `selection` macro AUC `0.8996`, `f1_low = 0.3979`, `bal_fpr = 2.00%`).
+- **Selected round:** `700` (continued from `model_400.ubj` in `50`-round chunks up to `1200` with `patience=4`, early-stopped at `900`; `max_depth=7`, `colsample_bytree=0.80`, `subsample=0.85`, `min_child_weight=100.0`, `reg_lambda=5.0`, `eta=0.05`, `selection` macro AUC `0.9029`, `f1_low = 0.4238`, `bal_fpr = 2.00%`, `sel_score = 1.1048`).
 
 ### Performance Across Clean `coverage_v6` Splits (`data_repair_v3/tree_repaired/evaluation_results.json`)
 
-| Operating Point | `val_selection` (`2.18M`) F1 / R / FPR (AUC) | `val_calibration` (`2.09M`) F1 / R / FPR (AUC) | `test` Trained Families (`2.70M`) F1 / R / FPR (AUC) | `unseen_test` Never-Trained (`2.87M` flt / `3.68M` raw) F1 / R / FPR (AUC) | `external_test` PDMFC (`49.5k`) F1 / R / FPR (AUC) |
+| Operating Point | `val_selection` (`2.18M`) F1 / R / FPR (AUC) | `val_calibration` (`1.19M`) F1 / R / FPR (AUC) | `test` Trained Families (`2.70M`) F1 / R / FPR (AUC) | `unseen_test` Never-Trained (`2.87M` flt / `3.68M` raw) F1 / R / FPR (AUC) | `external_test` PDMFC (`49.5k`) F1 / R / FPR (AUC) |
 |---|---:|---:|---:|---:|---:|
-| `default_p05` (`0.0000`) | **74.69%** / 61.15% / 1.56% (0.9465) | 55.34% / 46.03% / 30.23% (0.6814) | **56.96%** / 43.89% / 1.70% (**0.9631**) | **97.39%** / **96.26%** / 9.20% (**0.9821**) *(raw: 94.25%)* | **87.27%** / **82.57%** / 20.16% (0.8922) |
-| `calibrated_5pct_fpr` (`0.6372`) | 71.39% / 56.76% / 1.36% | **58.33%** / 42.55% / 5.00% | 50.75% / 36.71% / 1.32% | **96.35%** / **93.97%** / 7.01% *(raw: 91.04%)* | **78.04%** / 65.93% / 9.17% |
-| `macro_median_1pct_fpr` (`0.8719`) | 69.29% / 54.11% / 1.24% | 55.88% / 39.63% / 3.29% | 48.65% / 34.37% / 1.15% | **95.80%** / **92.82%** / 6.25% *(raw: 89.71%)* | **75.62%** / 62.19% / 6.93% |
-| **`optimal_balanced` (`1.1205`)** *(bundled)* | 66.40% / 50.70% / **1.21%** | 53.91% / 37.33% / **1.70%** | 46.33% / 32.00% / **1.02%** | **94.64%** / **90.55%** / **5.29%** *(raw: 87.20%, 4.14%)* | **70.77%** / 55.67% / **4.96%** |
-| `calibrated_1pct_fpr` (`1.5767`) | 58.84% / 42.47% / 1.13% | 47.95% / 31.74% / 0.98% | 41.34% / 27.07% / 0.64% | **93.04%** / 87.45% / 3.50% *(raw: 84.22%)* | 62.64% / 46.06% / 3.04% |
-| `macro_weighted_1pct_fpr` (`1.8257`) | 54.72% / 38.36% / 1.11% | 44.29% / 28.60% / 0.84% | 38.20% / 24.39% / **0.55%** | **91.22%** / 84.18% / **2.49%** *(raw: 81.92%)* | 59.27% / 42.44% / **2.36%** |
+| `macro_median_2pct_fpr` (`-0.3428`) | **76.26%** / 63.51% / 1.83% (**0.9568**) | **77.16%** / 66.37% / 11.43% (**0.9010**) | **57.97%** / 45.47% / 1.90% (**0.9625**) | **97.57%** / **96.69%** / 9.78% (**0.9821**) *(raw: 95.11%)* | **85.56%** / **82.55%** / 31.53% (0.8567) |
+| `default_p05` (`0.0000`) | **74.71%** / 61.15% / 1.53% (**0.9568**) | **76.06%** / 64.40% / 9.96% (**0.9010**) | **53.96%** / 40.42% / 1.56% (**0.9625**) | **97.32%** / **96.04%** / 8.66% (**0.9821**) *(raw: 94.32%)* | **81.81%** / **74.06%** / 21.17% (0.8567) |
+| `macro_median_1pct_fpr` (`0.7674`) | 69.65% / 54.59% / 1.30% | 72.30% / 58.44% / 6.50% | 44.43% / 30.68% / 1.24% | **95.69%** / **92.60%** / 6.12% *(raw: 90.20%)* | **70.67%** / 56.31% / 9.26% |
+| `calibrated_5pct_fpr` (`1.2248`) | 65.01% / 49.15% / 1.23% | 67.77% / 52.51% / 4.98% | 39.88% / 26.41% / 1.00% | **94.40%** / **90.02%** / 4.59% *(raw: 86.93%)* | 65.46% / 49.55% / 5.56% |
+| **`optimal_balanced` (`1.4071`)** *(bundled)* | 62.44% / 46.31% / **1.21%** | 65.56% / 49.44% / **2.79%** | 37.91% / 24.65% / **0.90%** | **93.81%** / **88.87%** / **3.95%** *(raw: 85.63%, 3.05%)* | 62.93% / 46.60% / **4.55%** |
+| `macro_weighted_1pct_fpr` (`2.4054`) | 44.58% / 29.19% / 1.06% | 47.58% / 31.44% / 1.48% | 29.85% / 18.01% / **0.44%** | 85.80% / 75.27% / **1.14%** *(raw: 76.60%)* | 47.62% / 31.44% / **1.81%** |
+| `calibrated_1pct_fpr` (`3.0040`) | 31.03% / 18.64% / 0.91% | 33.13% / 19.95% / 1.00% | 25.17% / 14.65% / **0.29%** | 76.46% / 61.95% / **0.62%** *(raw: 67.68%)* | 33.28% / 20.04% / **1.10%** |
 
-- **Dataset Breakdown inside `unseen_test` (`ton_filtered`, `@optimal_balanced = 1.1205` / `@default_p05 = 0.0000`):**
-  - `ToN-IoT` unseen days (`2,576,810` flows: `password`, `xss`, `backdoor`, `ransomware`, `mitm`): **`95.0%` F1 / `90.6%` recall at `0.66%` FPR** (`0.9938` AUROC); at `default_p05`: **`98.1%` F1 / `96.3%` recall at `1.21%` FPR**.
-  - `CIC-2017 Thursday-Afternoon-Infilteration` (`288,460` flows, only `36` attacks): `0.4075` AUROC, `0.0%` recall, `6.80%` FPR (`11.80%` at `0.0`) — supplies `75.5%` of `unseen_test` benigns, driving the `5.29%` pooled `unseen_test` FPR.
-- **Why `test` recall is conservative (`32.00%` at `1.1205`) despite `0.9631` AUROC:** `calibration.parquet` contains `CIC-2018 Friday-16-02-2018` (`900,988` flows, `446,653` benign), where `AUC = 0.2314` and benign FPR is `48.95%` at `0.0`, pulling calibration cutoffs up to `+1.1205`. At `1.1205`, `HIKARI-2022` (`97.0%` F1, `0.05%` FPR, `0.9995` AUC), `UNSW-CIC2024` (`74.7%` F1, `97.5%` recall, `0.9951` AUC), `HIKARI-2021` (`70.5%` F1, `99.6%` recall, `0.9975` AUC), and `UWF-Sum25-1` (`78.6%` F1) hold, while `CIC-2017 PortScan` (`0.9023` AUC -> `3.1%` recall) and `DAPT2020 pvt-thursday` (`0.9738` AUC -> `0.8%` recall) are threshold-starved.
-- **Novelty Autoencoder (`novelty.pt`, MSE threshold `0.119042`, ToN non-zero filtered training):** `benign_unknown_rate` / `attack_unknown_rate` = `1.00%` / `0.15%` (`calibration`), `1.64%` / `0.15%` (`selection`), `1.45%` / `0.52%` (`test`), `3.09%` / `0.06%` (`unseen_diagnostic`), and `0.16%` / `0.00%` (`PDMFC`).
+- **Dataset Breakdown inside `unseen_test` (`ton_filtered`, `@optimal_balanced = 1.4071` / `@default_p05 = 0.0000`):**
+  - `ToN-IoT` unseen days (`2,576,810` flows: `password`, `xss`, `backdoor`, `ransomware`, `mitm`): **`94.1%` F1 / `88.9%` recall at `0.56%` FPR** (`0.9935` AUROC); at `default_p05`: **`98.0%` F1 / `96.0%` recall at `1.34%` FPR**.
+  - `CIC-2017 Thursday-Afternoon-Infilteration` (`288,460` flows, only `36` attacks): `0.4236` AUROC, `0.0%` recall, `5.05%` FPR (`11.04%` at `0.0`) — supplies `75.5%` of `unseen_test` benigns, driving the `3.95%` pooled `unseen_test` FPR.
+- **Why `optimal_balanced` shifted to `+1.4071` after quarantining `CIC-2018 Friday-16-02-2018`:** Quarantining `Friday-16-02-2018` lifted `val_calibration` AUROC from `0.6814` to **`0.9010`** (`1,185,491` rows), with `HIKARI-2021` (`0.72%` FPR, `0.9971` AUC), `HIKARI-2022` (`0.14%` FPR, `0.9994` AUC), `ToN-IoT` (`1.78%` FPR, `0.9034` AUC), and `UNSW-CIC2024` (`1.78%` FPR, `0.9959` AUC) all under `1.8%` benign FPR at `0.0`. However, removing `Friday-16-02` raised `UWF-ZeekDataFall24-2`'s share of remaining calibration benigns (`72,753` benign rows with `0.5015` AUROC and `46.77%` benign FPR at `0.0`), leaving pooled calibration FPR at `9.96%` at `0.0` so `select_operating_points()` climbs to `+1.4071` to pull `UWF` down (`9.02%` FPR, `2.79%` pooled). At `+1.4071`, `HIKARI-2022` (`97.0%` F1, `0.04%` FPR), `UNSW-CIC2024` (`75.5%` F1, `97.7%` recall), `HIKARI-2021` (`70.9%` F1, `99.6%` recall), and `UWF-Sum25-1` (`73.5%` F1) hold while `CIC-2017 PortScan` (`0.8999` AUC -> `2.4%` recall) and `DAPT2020 pvt-thursday` (`0.9511` AUC -> `0.6%` recall) are threshold-starved.
+- **Novelty Autoencoder (`novelty.pt`, MSE threshold `0.139383`, ToN non-zero + `Friday-16-02` excluded calibration):** `benign_unknown_rate` / `attack_unknown_rate` = `1.00%` / `0.14%` (`calibration`), `1.30%` / `0.12%` (`selection`), `0.94%` / `0.46%` (`test`), `1.79%` / `0.04%` (`unseen_diagnostic`), and `0.03%` / `0.00%` (`PDMFC`).
 
-> **Recommended threshold policy:** `optimal_balanced` (`1.1205`, bundled in `data_repair_v3/tree_repaired/final_model/contract.json`) gives **`94.64%` F1 / `90.55%` recall at `5.29%` FPR (`0.9821` AUROC)** on never-trained `unseen_test` families (`95.0%` F1 / `0.66%` FPR on unseen `ToN`), **`70.77%` F1 at `4.96%` FPR** on `PDMFC`, and **`1.02%` FPR** on `test` (`0.9631` AUROC). When target benign baseline calibration is available, call `calibrate_target_threshold(benign_scores, max_fpr=0.01)` rather than inheriting `CIC-2018 Friday-16-02`'s elevated `+1.1205` threshold.
+> **Recommended threshold policy:** `optimal_balanced` (`1.4071`, bundled in `data_repair_v3/tree_repaired/final_model/contract.json`) gives **`93.81%` F1 / `88.87%` recall at `3.95%` FPR (`0.9821` AUROC)** on never-trained `unseen_test` families (`94.1%` F1 / `0.56%` FPR on unseen `ToN`), **`0.90%` FPR** on `test` (`0.9625` AUROC), and **`4.55%` FPR** (`62.93%` F1) on `PDMFC`; `default_p05` (`0.0000`) gives higher recall across `test` (`53.96%` F1 / `1.56%` FPR), `val_selection` (`74.71%` F1 / `1.53%` FPR), and `PDMFC` (`81.81%` F1). When target benign baseline calibration is available, call `calibrate_target_threshold(benign_scores, max_fpr=0.01)` rather than inheriting `UWF-ZeekDataFall24-2`'s elevated `+1.4071` threshold.
 
 ### How to Retrain & Evaluate `tree_repaired` (`data_repair_v3`)
 
 ```powershell
-# Full retrain from data_repair_v3 streaming Parquets:
-python -u -m model.neural.repaired_tree --experiment-dir model/neural/output/data_repair_v3 --output-dir model/neural/output/data_repair_v3/tree_repaired --num-rounds 400 --max-depth 7 --nthread 6
+# Full retrain or early-stopped continuation from data_repair_v3 streaming Parquets:
+python -u -m model.neural.repaired_tree --experiment-dir model/neural/output/data_repair_v3 --output-dir model/neural/output/data_repair_v3/tree_repaired --num-rounds 1200 --checkpoint-step 50 --patience 4 --max-depth 7 --nthread 6
 
-# Fast checkpoint re-selection, calibration & novelty audit on existing model_400.ubj:
-python -u -m model.neural.repaired_tree --experiment-dir model/neural/output/data_repair_v3 --output-dir model/neural/output/data_repair_v3/tree_repaired --reuse-booster model/neural/output/data_repair_v3/tree_repaired/model_400.ubj --nthread 6
+# Continue from an existing checkpoint (e.g., model_400.ubj) with selection early stopping:
+python -u -m model.neural.repaired_tree --experiment-dir model/neural/output/data_repair_v3 --output-dir model/neural/output/data_repair_v3/tree_repaired --continue-from model/neural/output/data_repair_v3/tree_repaired/model_400.ubj --num-rounds 1200 --checkpoint-step 50 --patience 4 --nthread 6
+
+# Fast checkpoint re-selection, calibration & novelty audit on existing model_700.ubj:
+python -u -m model.neural.repaired_tree --experiment-dir model/neural/output/data_repair_v3 --output-dir model/neural/output/data_repair_v3/tree_repaired --reuse-booster model/neural/output/data_repair_v3/tree_repaired/model_700.ubj --nthread 6
 ```
 
 ---

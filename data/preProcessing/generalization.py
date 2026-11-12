@@ -906,11 +906,12 @@ def main():
     parser.add_argument('--drop-ports',action='store_true')
     parser.add_argument('--no-missing-indicators',action='store_true')
     parser.add_argument('--scaling',choices=('standard','robust'),default='standard')
-    parser.add_argument('--role-policy',choices=('legacy','selection_calibration_v3','selection_calibration_v4','coverage_v5','coverage_v6'),default='selection_calibration_v3')
+    parser.add_argument('--role-policy',choices=('legacy','selection_calibration_v3','selection_calibration_v4','coverage_v5','coverage_v6','coverage_v7'),default='selection_calibration_v3')
     parser.add_argument('--numeric-clip',choices=('10','none'),default='10')
     parser.add_argument('--leave-unsw-out',action='store_true',help='Reserve all UNSW as a development source-transfer diagnostic')
     parser.add_argument('--reuse-canonical-from',type=Path,help='Copy verified unchanged cleaned-input prefix chunks into a fresh output')
     parser.add_argument('--rebuild-from-canonical',type=Path,default=None,help='Repartition existing verified canonical parquets under --role-policy and refit/transform features')
+    parser.add_argument('--extra-canonical',nargs='*',type=Path,default=None,help='Additional verified canonical .parquet files or directories to include with --rebuild-from-canonical')
     parser.add_argument('--architecture',choices=('mlp','residual_mlp'),default='mlp')
     parser.add_argument('--seed',type=int,default=42)
     parser.add_argument('--attack-share',type=float,default=None,help='Optional training loss share, e.g. 0.7; never resamples tests')
@@ -925,7 +926,24 @@ def main():
         run(args)
 
 
-def rebuild_from_canonical(source_dir, output_dir, *, policy='coverage_v6', seed=42, batch_size=131072):
+def _resolve_extra_canonical_paths(extra_canonical):
+    """Expand extra canonical .parquet files or directories deterministically."""
+    if not extra_canonical:
+        return []
+    paths = [extra_canonical] if isinstance(extra_canonical, (str, Path)) else list(extra_canonical)
+    resolved = []
+    for item in paths:
+        target = Path(item).resolve()
+        if target.is_dir():
+            resolved.extend(sorted(p for p in target.rglob('*.parquet') if p.is_file()))
+        elif target.is_file():
+            resolved.append(target)
+        else:
+            raise FileNotFoundError(f'Extra canonical path not found: {target}')
+    return list(dict.fromkeys(resolved))
+
+
+def rebuild_from_canonical(source_dir, output_dir, *, policy='coverage_v6', seed=42, batch_size=131072, extra_canonical=None):
     """Repartition verified canonical splits under a new split policy and fit/transform features on train only."""
     from .utils.splits import assign_splits, build_ton_day_map, split_development, split_provenance
 
@@ -934,6 +952,8 @@ def rebuild_from_canonical(source_dir, output_dir, *, policy='coverage_v6', seed
     source_splits = [src_canonical / f'{s}.parquet' for s in ('train', 'selection', 'calibration', 'test', 'diagnostic', 'external_test') if (src_canonical / f'{s}.parquet').is_file()]
     if not source_splits:
         raise ValueError(f'No source canonical parquets found in {src_canonical}')
+    extra_paths = _resolve_extra_canonical_paths(extra_canonical)
+    source_splits.extend(extra_paths)
 
     out = Path(output_dir).resolve()
     if out == src_root:
@@ -982,7 +1002,7 @@ def rebuild_from_canonical(source_dir, output_dir, *, policy='coverage_v6', seed
                             split_source_counts[(split_key, str(src), int(lab))] += int(cnt)
                         if split_key not in canonical_splits:
                             continue
-                        table = pa.Table.from_pandas(grp, schema=base_schema, preserve_index=False)
+                        table = pa.Table.from_pandas(grp[base_schema.names], schema=base_schema, preserve_index=False)
                         if split_key not in writers:
                             writers[split_key] = pq.ParquetWriter(
                                 parts / f'{split_key}.parquet.tmp', base_schema, compression='zstd'
@@ -1048,6 +1068,7 @@ def rebuild_from_canonical(source_dir, output_dir, *, policy='coverage_v6', seed
     ).to_csv(out / 'split_counts.csv', index=False)
     state = dict(
         rebuilt_from=str(src_root),
+        extra_canonical=[str(p) for p in extra_paths],
         policy=policy,
         ton_day_map=day_map,
         split_counts=dict(split_counts),
@@ -1068,6 +1089,7 @@ def run(args):
             args.output,
             policy=getattr(args, 'role_policy', 'coverage_v6'),
             seed=getattr(args, 'seed', 42),
+            extra_canonical=getattr(args, 'extra_canonical', None),
         )
         return
     config=prepare(args.output,args.hikari,args.pdmfc,not args.old_only,args.protocol,args.weighting,args.feature_set,args.attack_share,getattr(args,'include_litnet',False),

@@ -233,13 +233,13 @@ class SplitTests(unittest.TestCase):
         assigned = splits.assign_splits(frame, ton_day_map=ton_map, policy='coverage_v6')
         self.assertEqual(assigned.tolist(), [
             'train', 'test', 'diagnostic', 'test',
-            'validation', 'validation', 'quarantine', 'test', 'quarantine', 'quarantine', 'train',
+            'validation', 'quarantine', 'quarantine', 'test', 'quarantine', 'quarantine', 'train',
             'quarantine', 'test', 'test',
             'train', 'quarantine', 'test',
         ])
         dev = splits.split_development(frame, assigned, ton_day_map=ton_map, policy='coverage_v6')
         self.assertEqual(dev.iloc[4], 'selection')
-        self.assertEqual(dev.iloc[5], 'calibration')
+        self.assertEqual(dev.iloc[5], 'quarantine')
 
         # Verify UNSW deterministic 70/15/15 split keeps identical observations grouped.
         unsw = frame.iloc[[0]].copy()
@@ -252,8 +252,70 @@ class SplitTests(unittest.TestCase):
 
         provenance = splits.split_provenance(ton_day_map=ton_map, policy='coverage_v6')
         self.assertEqual(provenance['version'], 'coverage_v6')
+        self.assertIn('cic-2018/16-02-2018', provenance['quarantined_captures'])
         self.assertIn('ton (2019-04-26)', provenance['quarantined_captures'])
         self.assertIn('ton (>2019-04-26: password, xss, backdoor, ransomware, mitm)', provenance['unseen_test_sources'])
+
+    def test_coverage_v7_adds_stage_b_sources_while_preserving_v6_rules(self):
+        ton_map = splits.build_ton_day_map({
+            '2019-04-23': 100,
+            '2019-04-24': 100,
+            '2019-04-25': 100,
+            '2019-04-26': 100,
+            '2019-04-27': 100,
+        }, policy='coverage_v7')
+        self.assertEqual(ton_map['2019-04-26'], 'quarantine')
+        self.assertEqual(ton_map['2019-04-27'], 'diagnostic')
+
+        base = pd.DataFrame({
+            'source_dataset': ['aci-iot-2023/ACI-IoT-2023.csv'] * 40,
+            'label': [i % 2 for i in range(40)],
+            'src_port': [1000 + i // 2 for i in range(40)],
+            'dst_port': 443,
+            'protocol': 'tcp',
+            'duration': 0.5,
+            'fwd_packets': 4,
+            'bwd_packets': 4,
+            'fwd_bytes': 200,
+            'bwd_bytes': 200,
+            'flow_bytes_per_sec': 800.0,
+            'flow_packets_per_sec': 16.0,
+            'fwd_packet_len_mean': 50.0,
+            'bwd_packet_len_mean': 50.0,
+            'packet_len_min': 50.0,
+            'packet_len_max': 50.0,
+            'packet_len_mean': 50.0,
+            'packet_len_std': 0.0,
+            'flow_iat_mean': 0.1,
+            'flow_iat_std': 0.0,
+            'flow_iat_max': 0.1,
+            'flow_iat_min': 0.1,
+            'syn_flag': 1,
+            'ack_flag': 1,
+            'rst_flag': 0,
+            'fin_flag': 0,
+            'psh_flag': 0,
+        })
+        aci_assigned = splits.assign_splits(base, policy='coverage_v7')
+        self.assertTrue(set(aci_assigned).issubset({'train', 'validation', 'test'}))
+        for i in range(0, 40, 2):
+            self.assertEqual(aci_assigned.iloc[i], aci_assigned.iloc[i + 1])
+
+        usb = base.iloc[:3].copy()
+        usb['source_dataset'] = [
+            'usb-ids-1/USB-IDS-1-TRAIN.parquet',
+            'usb-ids-1/USB-IDS-1-VALIDATION.parquet',
+            'usb-ids-1/USB-IDS-1-TEST.parquet',
+        ]
+        usb_assigned = splits.assign_splits(usb, policy='coverage_v7')
+        self.assertEqual(usb_assigned.tolist(), ['train', 'validation', 'test'])
+        usb_dev = splits.split_development(usb, usb_assigned, policy='coverage_v7')
+        self.assertIn(usb_dev.iloc[1], {'selection', 'calibration'})
+        self.assertEqual(usb_dev.iloc[2], 'test')
+
+        prov = splits.split_provenance(ton_day_map=ton_map, policy='coverage_v7')
+        self.assertEqual(prov['version'], 'coverage_v7')
+        self.assertIn('usb-ids-1 (author TEST holdout)', prov['test_sources'])
 
 
 if __name__ == '__main__':

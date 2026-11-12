@@ -25,14 +25,17 @@ from ..inference import (
 )
 from ..tree_baseline import score_tree
 from ..universal_features import (
+    UNIVERSAL_BEHAVIORAL_FEATURES,
     UNIVERSAL_NO_BYTES_FEATURES,
     UNIVERSAL_REQUIRED_RAW_COLS,
     apply_true_missingness,
     batch_weights_from_lookup,
     calibrate_target_threshold,
     compute_family_weight_lookup,
+    extract_protocol_labels,
     infer_zero_byte_threshold,
     normalize_family_weight_lookup,
+    resolve_universal_features,
     select_operating_points,
     ton_nonzero_mask,
 )
@@ -283,8 +286,10 @@ class UniversalFeatureTests(unittest.TestCase):
             )
             for sp in ('train', 'selection', 'calibration', 'test', 'diagnostic', 'external_test'):
                 sp_df = feat_df.copy()
-                if sp in ('selection', 'calibration'):
+                if sp == 'selection':
                     sp_df.loc[sp_df.index[:4], 'source_dataset'] = 'cic-2018/Wednesday-21-02-2018.csv'
+                elif sp == 'calibration':
+                    sp_df.loc[sp_df.index[:4], 'source_dataset'] = 'cic-2018/Friday-16-02-2018.csv'
                 elif sp == 'diagnostic':
                     sp_df.loc[sp_df.index[:6], 'source_dataset'] = 'cic-2018/Wednesday-28-02-2018.csv'
                     sp_df.loc[sp_df.index[6:12], 'source_dataset'] = 'UWF-ZeekData/UWF-HostData25'
@@ -356,10 +361,34 @@ class UniversalFeatureTests(unittest.TestCase):
             )
             np.testing.assert_allclose(scored_seq['attack_score'].to_numpy(), scored['attack_score'].to_numpy(), rtol=1e-6, atol=1e-6)
 
-            # Minimal raw input: only UNIVERSAL_REQUIRED_RAW_COLS should succeed identically.
+            # Minimal raw input with no_bytes_13 must match full raw input exactly, while behavioral_21 remains scorable.
+            summary_13 = train_and_evaluate(
+                exp_dir,
+                exp_dir / 'tree_repaired_13',
+                feature_set='no_bytes_13',
+                num_rounds=6,
+                max_depth=3,
+                min_child_weight=1.0,
+                support_floor=10,
+                nthread=1,
+            )
+            det_13 = load_detector(summary_13['bundle_dir'])
             minimal_cols = list(UNIVERSAL_REQUIRED_RAW_COLS)
+            scored_13_full = predict_flows(raw_df.iloc[:10], det_13)
+            scored_13_min = predict_flows(raw_df.iloc[:10][minimal_cols], det_13)
+            np.testing.assert_allclose(
+                scored_13_min['attack_score'].to_numpy(),
+                scored_13_full['attack_score'].to_numpy(),
+                rtol=1e-6,
+                atol=1e-6,
+            )
+            self.assertEqual(len(summary['feature_names']), 21)
+            self.assertIn('optimal_flow_balanced', summary['evaluations'])
+            self.assertEqual(summary['summary_view']['operating_point'], 'optimal_flow_balanced')
+            self.assertTrue(summary['feature_gain_importance'])
             scored_min = predict_flows(raw_df.iloc[:10][minimal_cols], detector)
-            np.testing.assert_allclose(scored_min['attack_score'].to_numpy(), scored['attack_score'].to_numpy(), rtol=1e-6, atol=1e-6)
+            self.assertEqual(len(scored_min), 10)
+            self.assertTrue(np.isfinite(scored_min['attack_score']).all())
             with self.assertRaisesRegex(ValueError, 'Missing canonical inputs'):
                 predict_flows(raw_df.iloc[:10][['src_port', 'duration', 'protocol']], detector)
 
@@ -376,6 +405,47 @@ class UniversalFeatureTests(unittest.TestCase):
             )
             self.assertEqual(reused['kept_train_rows'], summary['kept_train_rows'])
             self.assertIsNotNone(reused['reused_booster_path'])
+            self.assertEqual(
+                reused['summary_view']['val_calibration']['rows'],
+                reused['summary_view']['val_selection']['rows'],
+            )
+            self.assertEqual(reused['summary_view']['val_calibration']['rows'], 52)
+
+            # Continuing from model_6.ubj with chunked patience advances or early-stops without failing.
+            with self.assertRaisesRegex(ValueError, 'Cannot specify both'):
+                train_and_evaluate(
+                    exp_dir,
+                    exp_dir / 'tree_repaired',
+                    num_rounds=10,
+                    nthread=1,
+                    reuse_booster_path=exp_dir / 'tree_repaired' / 'model_6.ubj',
+                    continue_from_path=exp_dir / 'tree_repaired' / 'model_6.ubj',
+                )
+            with self.assertRaisesRegex(ValueError, 'must exceed start_round'):
+                train_and_evaluate(
+                    exp_dir,
+                    exp_dir / 'tree_repaired',
+                    num_rounds=6,
+                    nthread=1,
+                    support_floor=10,
+                    continue_from_path=exp_dir / 'tree_repaired' / 'model_6.ubj',
+                )
+            cont = train_and_evaluate(
+                exp_dir,
+                exp_dir / 'tree_repaired',
+                num_rounds=12,
+                max_depth=3,
+                min_child_weight=1.0,
+                support_floor=10,
+                nthread=1,
+                continue_from_path=exp_dir / 'tree_repaired' / 'model_6.ubj',
+                checkpoint_step=2,
+                patience=2,
+            )
+            self.assertGreaterEqual(cont['best_rounds'], 6)
+            self.assertLessEqual(cont['best_rounds'], 12)
+            self.assertIsNotNone(cont['continued_from_path'])
+            self.assertEqual(cont['selection_history'][0]['round'], 6)
 
     def test_calibrate_target_threshold_and_tightened_optimal_balanced(self):
         rng = np.random.default_rng(7)
@@ -467,6 +537,98 @@ class UniversalFeatureTests(unittest.TestCase):
             evals = list(data.iter_evaluation(nan_cfg, 'validation'))
             self.assertEqual(len(evals), 1)
             self.assertTrue(np.isnan(evals[0][0]).any())
+
+    def test_behavioral_21_true_missing_and_protocol_class_balancing(self):
+        self.assertEqual(len(resolve_universal_features('behavioral_21')), 21)
+        self.assertEqual(len(resolve_universal_features('behavioral_21', drop_src_port=True)), 20)
+
+        frame = pd.DataFrame({col: [0.25, -0.5] for col in UNIVERSAL_BEHAVIORAL_FEATURES})
+        frame['protocol__protocol_tcp'] = [1.0, 0.0]
+        frame['protocol__protocol_udp'] = [0.0, 1.0]
+        frame['protocol__protocol_icmp'] = [0.0, 0.0]
+        frame['protocol__protocol_hopopt'] = [0.0, 0.0]
+        frame['protocol__protocol_missing'] = [0.0, 0.0]
+        frame['missing__missingindicator_flow_iat_mean'] = [1.0, 0.0]
+        frame['missing__missingindicator_syn_flag'] = [0.0, 1.0]
+
+        np.testing.assert_array_equal(extract_protocol_labels(frame), ['tcp', 'udp'])
+        mat = apply_true_missingness(frame, UNIVERSAL_BEHAVIORAL_FEATURES, numeric_clip=None)
+        self.assertTrue(np.isnan(mat[0, UNIVERSAL_BEHAVIORAL_FEATURES.index('numeric__flow_iat_mean')]))
+        self.assertEqual(mat[1, UNIVERSAL_BEHAVIORAL_FEATURES.index('numeric__flow_iat_mean')], -0.5)
+        self.assertTrue(np.isnan(mat[1, UNIVERSAL_BEHAVIORAL_FEATURES.index('numeric__syn_flag')]))
+        self.assertEqual(mat[0, UNIVERSAL_BEHAVIORAL_FEATURES.index('numeric__syn_flag')], 0.25)
+
+        counts = {
+            ('uwf-zeek/22.parquet', 0, 'udp'): 984000,
+            ('uwf-zeek/22.parquet', 0, 'tcp'): 16000,
+            ('uwf-zeek/fall22.parquet', 1, 'tcp'): 87600,
+            ('uwf-zeek/fall22.parquet', 1, 'udp'): 12400,
+            ('hikari2021/tiny.parquet', 1, 'tcp'): 2348,
+            ('cic-2018/Thuesday.parquet', 0, 'tcp'): 7372555,
+        }
+        lookup, total = normalize_family_weight_lookup(
+            counts,
+            support_floor=2000,
+            balance_class_mass=True,
+            cap_anchor='median',
+        )
+        self.assertEqual(total, sum(counts.values()))
+        ben_mass = sum(n * lookup[k] for k, n in counts.items() if k[1] == 0)
+        atk_mass = sum(n * lookup[k] for k, n in counts.items() if k[1] == 1)
+        self.assertAlmostEqual(ben_mass, atk_mass, delta=1e-3 * total)
+
+        lookup_70, _ = normalize_family_weight_lookup(
+            counts,
+            support_floor=2000,
+            balance_class_mass=True,
+            attack_mass_share=0.70,
+            cap_anchor='median',
+        )
+        ben_70 = sum(n * lookup_70[k] for k, n in counts.items() if k[1] == 0)
+        atk_70 = sum(n * lookup_70[k] for k, n in counts.items() if k[1] == 1)
+        self.assertAlmostEqual(atk_70 / (ben_70 + atk_70), 0.70, places=4)
+
+        uwf_udp_ben = 984000 * lookup[('uwf-zeek/22.parquet', 0, 'udp')]
+        uwf_tcp_ben = 16000 * lookup[('uwf-zeek/22.parquet', 0, 'tcp')]
+        self.assertAlmostEqual(uwf_udp_ben, uwf_tcp_ben, places=2)
+        self.assertGreater(
+            lookup[('hikari2021/tiny.parquet', 1, 'tcp')] / lookup[('cic-2018/Thuesday.parquet', 0, 'tcp')],
+            3000.0,
+        )
+
+        lookup_70, _ = normalize_family_weight_lookup(
+            counts,
+            support_floor=2000,
+            balance_class_mass=True,
+            attack_mass_share=0.70,
+            cap_anchor='median',
+        )
+        ben_70 = sum(n * lookup_70[k] for k, n in counts.items() if k[1] == 0)
+        atk_70 = sum(n * lookup_70[k] for k, n in counts.items() if k[1] == 1)
+        self.assertAlmostEqual(atk_70 / (ben_70 + atk_70), 0.70, places=4)
+
+        weights = batch_weights_from_lookup(
+            ['uwf-zeek/22.parquet', 'uwf-zeek/fall22.parquet'],
+            [0, 1],
+            lookup,
+            protos=['udp', 'tcp'],
+        )
+        self.assertEqual(len(weights), 2)
+        self.assertTrue(np.isfinite(weights).all())
+
+    def test_optimal_flow_balanced_ignores_degenerate_calib_capture(self):
+        rng = np.random.default_rng(11)
+        clean_neg = np.full(500, -1.5)
+        clean_pos = np.full(500, 0.5)
+        # Healthy 2-source majority plus a 0.50-AUROC decoy that fails FPR caps below 1.2.
+        decoy_neg = rng.normal(0.0, 1.0, 200)
+        decoy_pos = rng.normal(0.0, 1.0, 200)
+        scores = np.concatenate([clean_neg, clean_pos, decoy_neg, decoy_pos])
+        labels = np.array([0] * 500 + [1] * 500 + [0] * 200 + [1] * 200, dtype=np.int8)
+        sources = ['cic-2017/a.csv'] * 1000 + ['uwf-zeek/Fall24-2.csv'] * 400
+        ops = select_operating_points(scores, labels, sources, winsorize_fpr_cap=None)
+        self.assertGreater(ops['optimal_balanced'], 0.65)
+        self.assertLessEqual(ops['optimal_flow_balanced'], 0.5)
 
 
 if __name__ == '__main__':

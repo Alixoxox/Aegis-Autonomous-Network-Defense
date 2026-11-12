@@ -11,7 +11,7 @@ dashboard are future work.
 | --- | --- |
 | Data preparation | Canonical schema, validation, resumable cleaning, split writing, family labels, and feature engineering |
 | Real data | Eight datasets (`data_repair_v2` curated corpus: `50.11M` retained rows across 7 training/eval sources + excluded LITNET); opt-in `coverage_v5` split policy quarantines broken CIC-2018 & UWF-HostData25 captures |
-| Repaired Universal Champion | NaN-aware streaming 13-feature XGBoost (`model/neural/repaired_tree.py`, `tree_repaired/final_model/`) with `optimal_balanced` (`0.4058`), `calibrated_1pct_fpr`, and novelty AE audit |
+| Repaired Universal Champion | Behavioral-21 streaming XGBoost (`model/neural/repaired_tree.py`, `model/neural/output/data_repair_v4/tree_behavioral_21/final_model/`) with `optimal_flow_balanced` (`1.7527`), 70/30 attack weighting, and calibrated novelty AE |
 | Training supplements | Separate augmentation and offline Scapy flow files |
 | Logistic baseline | Saved results from four training configurations, with evaluation and reload helpers |
 | Neural IDS | Raw-only MLP and benign-only autoencoder trained and evaluated, seed 42 |
@@ -75,15 +75,15 @@ The original logistic training notebook is not included in this checkout.
 
 Under `coverage_v6` (`data_repair_v3`), validation (`selection` / `calibration`) chooses checkpoints and thresholds, `test` (`2.70M` rows) evaluates held-out captures of **trained attack families**, `unseen_test` (`diagnostic`, `2.87M` ToN-filtered / `3.68M` raw) evaluates **never-trained attack families** (`ToN Apr 27-29` `password`/`xss`/`backdoor`/`ransomware`/`mitm` + `CIC-2017 Infilteration`, zero attack-family overlap with `train`/`val`/`test`), and `external_test` (`PDMFC`, `49.5k`) evaluates an independent enterprise network:
 
-- **Latest repaired champion (`data_repair_v3/tree_repaired`, round `400`, `UNIVERSAL_NO_BYTES_FEATURES`):**
-  At `@optimal_balanced` (`1.1205`), achieves **`94.64%` F1 / `90.55%` recall at `5.29%` FPR (`0.9821` AUROC)** on never-trained `unseen_test` families (`95.0%` F1 / `0.66%` FPR on unseen `ToN-IoT`), **`70.77%` F1 / `55.67%` recall at `4.96%` FPR** (`0.8922` AUROC) on external `PDMFC`, and **`46.33%` F1 / `32.00%` recall at `1.02%` FPR (`0.9631` AUROC)** on trained-family `test`. At `@default_p05` (`0.0000`), F1 rises to **`97.39%` unseen (`96.26%` recall, `9.20%` FPR)**, **`87.27%` `PDMFC` (`82.57%` recall)**, and **`56.96%` `test` (`1.70%` FPR)**; `@macro_weighted_1pct_fpr` (`1.8257`) tightens FPR to **`0.55%` `test`**, **`2.49%` unseen** (`91.22%` F1), and **`2.36%` `PDMFC`**. See [model/MODELS.md](model/MODELS.md) for full tables.
+- **Latest repaired champion (`data_repair_v3/tree_repaired`, early-stopped peak round `700` of `900`, `UNIVERSAL_NO_BYTES_FEATURES`):**
+  At `@optimal_balanced` (`1.4071`), achieves **`93.81%` F1 / `88.87%` recall at `3.95%` FPR (`0.9821` AUROC)** on never-trained `unseen_test` families (`94.1%` F1 / `0.56%` FPR on unseen `ToN-IoT`), **`62.93%` F1 / `46.60%` recall at `4.55%` FPR** (`0.8567` AUROC) on external `PDMFC`, and **`37.91%` F1 / `24.65%` recall at `0.90%` FPR (`0.9625` AUROC)** on trained-family `test`. At `@default_p05` (`0.0000`), F1 rises to **`97.32%` unseen (`96.04%` recall, `8.66%` FPR)**, **`81.81%` `PDMFC` (`74.06%` recall)**, **`74.71%` `val_selection` (`1.53%` FPR)**, and **`53.96%` `test` (`1.56%` FPR)**; `@macro_weighted_1pct_fpr` (`2.4054`) tightens FPR to **`0.44%` `test`**, **`1.14%` unseen** (`85.80%` F1), and **`1.81%` `PDMFC`**. See [model/MODELS.md](model/MODELS.md) for full tables.
 - **Earlier pre-repair baselines:** The saved legacy MLP gets `93.65%` F1 on test and
   `42.01%` on unseen. The later selected-XGBoost comparison gets `94.50%` test F1 / `90.04%`
   recall and `60.70%` unseen F1 / `52.78%` recall at `5.96%` FPR. The `model/xgb_study/` GPU
   run reaches `95.23%` test F1 / `91.37%` recall and `62.07%` unseen F1 / `54.71%` recall at
   `6.08%` FPR.
 
-Known `CIC-2018` (`21-02`, `28-02`, `01-03`), `UWF-HostData25`, `ToN Apr 26`, and `DAPT2020 friday` captures are quarantined out of all feature splits in `coverage_v6`. However, `CIC-2018 Friday-16-02` (`AUC = 0.2314`) remains in `calibration.parquet` (`48.95%` benign FPR at `0.0`), pulling global calibration cutoffs up to `+1.1205` and depressing `test` recall (`CIC-2017 PortScan`, `DAPT2020`). These results do not establish zero-day detection across arbitrary networks without per-target benign calibration.
+Known corrupted/mixed captures (`CIC-2018 16-02/21-02/28-02/01-03`, `UWF-HostData25`, `ToN Apr 26`, and `DAPT2020 friday`) are quarantined out of development and evaluation in `coverage_v6`. Even after quarantining `CIC-2018 Friday-16-02` (`AUC = 0.2314`, improving `val_calibration` AUROC to `0.9010`), `UWF-ZeekDataFall24-2` (`0.5015` AUROC, `46.77%` benign FPR at `0.0`) still pulls global calibration cutoffs up to `+1.4071`, depressing `test` recall (`CIC-2017 PortScan`, `DAPT2020`). These results do not establish zero-day detection across arbitrary networks without per-target benign calibration.
 
 The autoencoder supplies an independent suspicious/unknown flag. That flag is neither a
 confirmed attack nor an instruction to block traffic. Scapy patterns and interpolation are

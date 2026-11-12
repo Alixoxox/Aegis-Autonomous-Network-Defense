@@ -42,6 +42,11 @@ cleaning bug; it is handled by the separate label-audit/relabel work (`label_aud
 
 ## Models
 
+- Current champion: `model/neural/output/data_repair_v4/tree_behavioral_21/final_model/`
+  (Stage B Behavioral-21 XGBoost, 70% attack / 30% benign gradient weighting, round 250 of 450,
+  `coverage_v7` policy with audited ACI-IoT-2023, BCCC-CloudDDoS-2024, and USB-IDS-1;
+  `optimal_flow_balanced = 1.7527`, test AUROC 0.9787, unseen AUROC 0.9883).
+- Predecessor champion: `model/neural/output/data_repair_v3/tree_repaired/final_model/` (Stage A universal 13-feature XGBoost, round 700 of 900, `coverage_v6`).
 - Legacy neural IDS: raw-only MLP + benign-only autoencoder, seed 42.
 - Logistic baseline: saved results and inference helpers in `model/base/`.
 - Generalization comparison: `model/neural/combined.py`; reliability-aware features, MLP,

@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
+from sklearn.metrics import roc_auc_score
 
 from .data import source_group
 
@@ -16,6 +17,17 @@ UNIVERSAL_NUMERIC_FEATURES = (
     'numeric__flow_packets_per_sec',
     'numeric__total_packets',
     'numeric__fwd_packet_fraction',
+)
+
+UNIVERSAL_TIMING_AND_FLAG_FEATURES = (
+    'numeric__flow_iat_mean',
+    'numeric__flow_iat_std',
+    'numeric__flow_iat_max',
+    'numeric__flow_iat_min',
+    'numeric__syn_flag',
+    'numeric__ack_flag',
+    'numeric__rst_flag',
+    'numeric__fin_flag',
 )
 
 UNIVERSAL_BYTE_FEATURES = (
@@ -31,8 +43,23 @@ UNIVERSAL_PROTO_FEATURES = (
     'protocol__protocol_udp',
 )
 
+UNIVERSAL_PROTO_BUCKET_COLUMNS = (
+    ('tcp', 'protocol__protocol_tcp'),
+    ('udp', 'protocol__protocol_udp'),
+    ('icmp', 'protocol__protocol_icmp'),
+    ('hopopt', 'protocol__protocol_hopopt'),
+    ('missing', 'protocol__protocol_missing'),
+)
+
 UNIVERSAL_NO_BYTES_FEATURES = UNIVERSAL_NUMERIC_FEATURES + UNIVERSAL_PROTO_FEATURES
+UNIVERSAL_BEHAVIORAL_FEATURES = (
+    UNIVERSAL_NUMERIC_FEATURES + UNIVERSAL_TIMING_AND_FLAG_FEATURES + UNIVERSAL_PROTO_FEATURES
+)
 UNIVERSAL_FULL_FEATURES = UNIVERSAL_NUMERIC_FEATURES + UNIVERSAL_BYTE_FEATURES + UNIVERSAL_PROTO_FEATURES
+UNIVERSAL_FEATURE_SETS = {
+    'no_bytes_13': UNIVERSAL_NO_BYTES_FEATURES,
+    'behavioral_21': UNIVERSAL_BEHAVIORAL_FEATURES,
+}
 UNIVERSAL_REQUIRED_RAW_COLS = (
     'src_port',
     'dst_port',
@@ -44,6 +71,7 @@ UNIVERSAL_REQUIRED_RAW_COLS = (
 )
 CORRUPT_DIAGNOSTIC_PATTERNS = ('cic-2018', 'uwf-hostdata25')
 CORRUPT_CAPTURE_PATTERNS = (
+    'friday-16-02-2018',
     'wednesday-21-02-2018',
     'wednesday-28-02-2018',
     'thursday-01-03-2018',
@@ -56,9 +84,28 @@ TRUE_MISSING_INDICATOR_PAIRS = (
     ('numeric__duration', 'missing__missingindicator_duration'),
     ('numeric__flow_packets_per_sec', 'missing__missingindicator_flow_packets_per_sec'),
     ('numeric__fwd_packet_fraction', 'missing__missingindicator_fwd_packet_fraction'),
+    ('numeric__flow_iat_mean', 'missing__missingindicator_flow_iat_mean'),
+    ('numeric__flow_iat_std', 'missing__missingindicator_flow_iat_std'),
+    ('numeric__flow_iat_max', 'missing__missingindicator_flow_iat_max'),
+    ('numeric__flow_iat_min', 'missing__missingindicator_flow_iat_min'),
+    ('numeric__syn_flag', 'missing__missingindicator_syn_flag'),
+    ('numeric__ack_flag', 'missing__missingindicator_ack_flag'),
+    ('numeric__rst_flag', 'missing__missingindicator_rst_flag'),
+    ('numeric__fin_flag', 'missing__missingindicator_fin_flag'),
     ('numeric__total_bytes', 'missing__missingindicator_total_bytes'),
     ('numeric__bytes_per_packet', 'missing__missingindicator_bytes_per_packet'),
 )
+
+
+def resolve_universal_features(feature_set='behavioral_21', *, drop_src_port=False):
+    """Return ordered universal feature tuple for a named feature set."""
+    if feature_set not in UNIVERSAL_FEATURE_SETS:
+        valid = ', '.join(sorted(UNIVERSAL_FEATURE_SETS))
+        raise ValueError(f'Unknown feature_set {feature_set!r}; expected one of: {valid}')
+    cols = UNIVERSAL_FEATURE_SETS[feature_set]
+    if drop_src_port:
+        cols = tuple(col for col in cols if col != 'numeric__src_port')
+    return cols
 
 DEFAULT_SUPPORT_FLOOR = 2000
 DEFAULT_MAX_WEIGHT_RATIO = 2500.0
@@ -105,6 +152,12 @@ def evaluation_family(source_name):
         return 'CSE-CIC-IDS2018'
     if 'pdmfc' in text:
         return 'PDMFC'
+    if text.startswith('aci-iot-2023/'):
+        return 'ACI-IoT-2023'
+    if text.startswith('bccc-cpacket-cloud-ddos-2024/'):
+        return 'BCCC-CloudDDoS-2024'
+    if text.startswith('usb-ids-1/'):
+        return 'USB-IDS-1'
     return source_group(str(source_name))
 
 
@@ -202,6 +255,21 @@ def apply_true_missingness(
     return np.ascontiguousarray(matrix, dtype=np.float32)
 
 
+def extract_protocol_labels(table_or_frame):
+    """Map one-hot protocol columns into compact string bucket names."""
+    n_rows = len(table_or_frame)
+    protos = np.full(n_rows, 'other', dtype=object)
+    assigned = np.zeros(n_rows, dtype=bool)
+    for label, col_name in UNIVERSAL_PROTO_BUCKET_COLUMNS:
+        if not _has_column(table_or_frame, col_name):
+            continue
+        hit = (~assigned) & (_extract_column(table_or_frame, col_name) >= 0.5)
+        if hit.any():
+            protos[hit] = label
+            assigned |= hit
+    return protos
+
+
 def compute_family_weight_lookup(
     train_path,
     *,
@@ -209,34 +277,52 @@ def compute_family_weight_lookup(
     zero_byte_threshold=None,
     support_floor=DEFAULT_SUPPORT_FLOOR,
     max_weight_ratio=DEFAULT_MAX_WEIGHT_RATIO,
+    weight_by_protocol=False,
+    balance_class_mass=False,
+    attack_mass_share=0.5,
+    cap_anchor='min',
     batch_size=500_000,
 ):
-    """Stream train parquet once to build normalized (source_dataset, label) -> weight table."""
+    """Stream train parquet once to build normalized weight table over source/label(/protocol)."""
     if support_floor <= 0:
         raise ValueError('support_floor must be positive')
     path = Path(train_path)
     cols = ['source_dataset', 'label']
     if filter_ton_zero_bytes and zero_byte_threshold is not None:
         cols = cols + ['numeric__total_bytes', 'missing__missingindicator_total_bytes']
+    if weight_by_protocol:
+        cols = list(dict.fromkeys(cols + [col for _lbl, col in UNIVERSAL_PROTO_BUCKET_COLUMNS]))
     pf = pq.ParquetFile(path, memory_map=False)
     counts = {}
     for batch in pf.iter_batches(batch_size=batch_size, columns=cols):
         sources = batch.column('source_dataset').to_pylist()
         labels = batch.column('label').to_numpy(zero_copy_only=False).astype(np.int8, copy=False)
+        protos = extract_protocol_labels(batch) if weight_by_protocol else None
         if filter_ton_zero_bytes and zero_byte_threshold is not None:
             keep = ton_nonzero_mask(batch, zero_byte_threshold)
             sources = [s for s, k in zip(sources, keep) if k]
             labels = labels[keep]
+            if protos is not None:
+                protos = protos[keep]
         if not len(labels):
             continue
         series = pd.Series(sources, dtype='object')
-        for (src, y), cnt in pd.DataFrame({'s': series, 'y': labels}).groupby(['s', 'y'], sort=False).size().items():
-            key = (str(src), int(y))
-            counts[key] = counts.get(key, 0) + int(cnt)
+        if weight_by_protocol:
+            df_g = pd.DataFrame({'s': series, 'y': labels, 'p': pd.Series(protos, dtype='object')})
+            for (src, y, proto), cnt in df_g.groupby(['s', 'y', 'p'], sort=False).size().items():
+                key = (str(src), int(y), str(proto))
+                counts[key] = counts.get(key, 0) + int(cnt)
+        else:
+            for (src, y), cnt in pd.DataFrame({'s': series, 'y': labels}).groupby(['s', 'y'], sort=False).size().items():
+                key = (str(src), int(y))
+                counts[key] = counts.get(key, 0) + int(cnt)
     return normalize_family_weight_lookup(
         counts,
         support_floor=support_floor,
         max_weight_ratio=max_weight_ratio,
+        balance_class_mass=balance_class_mass,
+        attack_mass_share=attack_mass_share,
+        cap_anchor=cap_anchor,
     )
 
 
@@ -245,44 +331,120 @@ def normalize_family_weight_lookup(
     *,
     support_floor=DEFAULT_SUPPORT_FLOOR,
     max_weight_ratio=DEFAULT_MAX_WEIGHT_RATIO,
+    balance_class_mass=False,
+    attack_mass_share=0.5,
+    cap_anchor='min',
 ):
-    """Convert (source_dataset, label) row counts into balanced mean-1 weights."""
+    """Convert (source_dataset, label[, proto]) counts into balanced mean-1 weights."""
     if not counts:
         raise ValueError('Cannot compute family weights from empty counts')
     if max_weight_ratio is not None and (not np.isfinite(max_weight_ratio) or max_weight_ratio < 1.0):
         raise ValueError('max_weight_ratio must be finite and >= 1.0 or None')
-    raw_weights = {key: 1.0 / max(int(n), int(support_floor)) for key, n in counts.items()}
-    family_totals = {}
-    for (src, y), n in counts.items():
-        fy = (canonical_family(src), int(y))
-        family_totals[fy] = family_totals.get(fy, 0.0) + n * raw_weights[(src, int(y))]
+    if not np.isfinite(attack_mass_share) or not (0.0 < float(attack_mass_share) < 1.0):
+        raise ValueError('attack_mass_share must lie strictly in (0.0, 1.0)')
+    if cap_anchor not in ('min', 'median'):
+        raise ValueError("cap_anchor must be 'min' or 'median'")
+
+    first_key = next(iter(counts))
+    has_proto = len(first_key) == 3
+    if any(len(k) != len(first_key) for k in counts):
+        raise ValueError('All count keys must share the same tuple arity')
+
+    norm_counts = {
+        (k if has_proto else (k[0], int(k[1]), '__all__')): int(n)
+        for k, n in counts.items()
+    }
+    raw_weights = {key: 1.0 / max(n, int(support_floor)) for key, n in norm_counts.items()}
+
+    proto_totals, proto_rows, fam_y_rows = {}, {}, {}
+    for (src, y, proto), n in norm_counts.items():
+        fam = canonical_family(src)
+        fyp = (fam, int(y), proto)
+        fy = (fam, int(y))
+        proto_totals[fyp] = proto_totals.get(fyp, 0.0) + n * raw_weights[(src, int(y), proto)]
+        proto_rows[fyp] = proto_rows.get(fyp, 0) + n
+        fam_y_rows[fy] = fam_y_rows.get(fy, 0) + n
+
+    pre_fam_weights, fam_y_mass = {}, {}
+    for (src, y, proto), n in norm_counts.items():
+        fam = canonical_family(src)
+        fyp = (fam, int(y), proto)
+        fy = (fam, int(y))
+        if has_proto:
+            proto_target = min(1.0, proto_rows[fyp] / float(support_floor))
+            w = (raw_weights[(src, int(y), proto)] / max(proto_totals[fyp], 1e-12)) * proto_target
+        else:
+            w = raw_weights[(src, int(y), proto)]
+        pre_fam_weights[(src, int(y), proto)] = w
+        fam_y_mass[fy] = fam_y_mass.get(fy, 0.0) + n * w
+
     unnorm = {}
-    for (src, y), _n in counts.items():
+    for (src, y, proto), _n in norm_counts.items():
         fy = (canonical_family(src), int(y))
-        unnorm[(src, int(y))] = raw_weights[(src, int(y))] / max(family_totals[fy], 1.0)
+        target = min(1.0, fam_y_rows[fy] / float(support_floor)) if (has_proto or balance_class_mass) else 1.0
+        denom = fam_y_mass[fy] if has_proto else max(fam_y_mass[fy], 1.0)
+        unnorm[(src, int(y), proto)] = pre_fam_weights[(src, int(y), proto)] / max(denom, 1e-12) * target
+
     if max_weight_ratio is not None:
-        cap = min(unnorm.values()) * float(max_weight_ratio)
+        vals = list(unnorm.values())
+        anchor = float(np.median(vals)) if cap_anchor == 'median' else float(min(vals))
+        cap = anchor * float(max_weight_ratio)
         unnorm = {key: min(w, cap) for key, w in unnorm.items()}
-    total_mass = sum(int(n) * unnorm[(src, int(y))] for (src, y), n in counts.items())
-    total_rows = sum(int(n) for n in counts.values())
-    scale = total_rows / max(total_mass, 1e-12)
-    return {key: float(w * scale) for key, w in unnorm.items()}, int(total_rows)
+
+    total_rows = sum(norm_counts.values())
+    if balance_class_mass:
+        class_mass = {
+            y: sum(n * unnorm[k] for k, n in norm_counts.items() if k[1] == y)
+            for y in (0, 1)
+        }
+        if class_mass[0] > 0.0 and class_mass[1] > 0.0:
+            atk_share = float(attack_mass_share)
+            ben_share = 1.0 - atk_share
+            scaled = {
+                k: float(w * ((atk_share if k[1] == 1 else ben_share) * total_rows / class_mass[k[1]]))
+                for k, w in unnorm.items()
+            }
+        else:
+            total_mass = sum(n * unnorm[k] for k, n in norm_counts.items())
+            scale = total_rows / max(total_mass, 1e-12)
+            scaled = {k: float(w * scale) for k, w in unnorm.items()}
+    else:
+        total_mass = sum(n * unnorm[k] for k, n in norm_counts.items())
+        scale = total_rows / max(total_mass, 1e-12)
+        scaled = {k: float(w * scale) for k, w in unnorm.items()}
+
+    if not has_proto:
+        scaled = {(k[0], k[1]): w for k, w in scaled.items()}
+    return scaled, int(total_rows)
 
 
-def batch_weights_from_lookup(sources, labels, weight_lookup):
+def batch_weights_from_lookup(sources, labels, weight_lookup, *, protos=None):
     """Vectorized lookup of normalized training weights for one streaming batch."""
     src_series = pd.Series(sources, dtype='object').astype(str)
     lbl_arr = np.asarray(labels, dtype=np.int8)
     out = np.full(len(lbl_arr), np.nan, dtype=np.float32)
-    for y in (0, 1):
-        mask = lbl_arr == y
-        if not mask.any():
-            continue
-        mapping = {src: w for (src, lbl), w in weight_lookup.items() if lbl == y}
-        mapped = src_series.iloc[mask].map(mapping).to_numpy(dtype=np.float32)
-        out[mask] = mapped
+    sample_key = next(iter(weight_lookup), None)
+    if sample_key is not None and len(sample_key) == 3:
+        if protos is None:
+            raise ValueError('Protocol-stratified weight lookup requires protocol labels')
+        proto_arr = np.asarray(protos, dtype=object).astype(str)
+        for y in (0, 1):
+            y_mask = lbl_arr == y
+            if not y_mask.any():
+                continue
+            for proto in np.unique(proto_arr[y_mask]):
+                sub_mask = y_mask & (proto_arr == proto)
+                mapping = {src: w for (src, lbl, prt), w in weight_lookup.items() if lbl == y and prt == proto}
+                out[sub_mask] = src_series.iloc[sub_mask].map(mapping).to_numpy(dtype=np.float32)
+    else:
+        for y in (0, 1):
+            mask = lbl_arr == y
+            if not mask.any():
+                continue
+            mapping = {src: w for (src, lbl), w in weight_lookup.items() if lbl == y}
+            out[mask] = src_series.iloc[mask].map(mapping).to_numpy(dtype=np.float32)
     if len(out) and not np.isfinite(out).all():
-        raise ValueError('Missing (source_dataset, label) entry in training weight lookup')
+        raise ValueError('Missing entry in training weight lookup')
     return out
 
 
@@ -342,7 +504,59 @@ def weighted_fpr_threshold(scores, labels, source_groups, *, max_fpr=0.01):
     return float(sorted_scores[-1])
 
 
-def select_operating_points(scores, labels, sources, *, winsorize_fpr_cap=0.05):
+def _search_optimal_threshold(
+    scores,
+    labels,
+    src_arr,
+    unique_srcs,
+    candidates,
+    fallback,
+    *,
+    winsorize_fpr_cap=0.05,
+    pooled_mask=None,
+):
+    """Find threshold maximizing macro F1 subject to tiered median, balanced, and pooled FPR caps."""
+    neg_pool = (labels == 0) if pooled_mask is None else ((labels == 0) & pooled_mask)
+    if not neg_pool.any() or not unique_srcs:
+        return float(fallback)
+    for max_med_fpr, max_bal_fpr, max_pooled_fpr in (
+        (0.02, 0.02, 0.05),
+        (0.03, 0.05, 0.10),
+        (0.05, 0.08, 0.15),
+    ):
+        best_obj, best_thr = -1.0, None
+        for thr in candidates:
+            f1_list, fpr_list = [], []
+            for src in unique_srcs:
+                m = src_arr == src
+                ym, pm = labels[m], scores[m] >= thr
+                pos_m, neg_m = (ym == 1), (ym == 0)
+                if neg_m.any():
+                    fpr_list.append(float((pm & neg_m).sum() / neg_m.sum()))
+                if pos_m.any():
+                    tp = int((pm & pos_m).sum())
+                    fp = int((pm & neg_m).sum())
+                    fn = int((~pm & pos_m).sum())
+                    f1_list.append((2.0 * tp / (2 * tp + fp + fn)) if (2 * tp + fp + fn) else 0.0)
+            med_fpr = float(np.median(fpr_list)) if fpr_list else 1.0
+            clipped_fprs = (
+                np.minimum(fpr_list, float(winsorize_fpr_cap))
+                if (fpr_list and winsorize_fpr_cap is not None)
+                else fpr_list
+            )
+            balanced_fpr = float(np.mean(clipped_fprs)) if fpr_list else 1.0
+            pooled_fpr = float(np.mean(scores[neg_pool] >= thr))
+            if med_fpr <= max_med_fpr and balanced_fpr <= max_bal_fpr and pooled_fpr <= max_pooled_fpr:
+                obj = (float(np.mean(f1_list)) if f1_list else 0.0) - 0.5 * max(pooled_fpr, balanced_fpr)
+                if obj > best_obj:
+                    best_obj = obj
+                    best_thr = float(thr)
+        if best_thr is not None:
+            return best_thr
+    return float(fallback)
+
+
+def select_operating_points(scores, labels, sources, *, winsorize_fpr_cap=0.05, min_calib_auroc=0.65):
     """Compute leak-free operating thresholds purely from calibration/selection margins."""
     from .training import select_threshold
 
@@ -383,41 +597,45 @@ def select_operating_points(scores, labels, sources, *, winsorize_fpr_cap=0.05):
         ])
     )
     unique_srcs = sorted(set(src_arr))
-    best_thr = None
-    for max_med_fpr, max_bal_fpr, max_pooled_fpr in (
-        (0.02, 0.02, 0.05),
-        (0.03, 0.05, 0.10),
-        (0.05, 0.08, 0.15),
-    ):
-        best_obj = -1.0
-        for thr in candidates:
-            f1_list, fpr_list = [], []
-            for src in unique_srcs:
-                m = src_arr == src
-                ym, pm = labels[m], scores[m] >= thr
-                pos_m, neg_m = (ym == 1), (ym == 0)
-                if neg_m.any():
-                    fpr_list.append(float((pm & neg_m).sum() / neg_m.sum()))
-                if pos_m.any():
-                    tp = int((pm & pos_m).sum())
-                    fp = int((pm & neg_m).sum())
-                    fn = int((~pm & pos_m).sum())
-                    f1_list.append((2.0 * tp / (2 * tp + fp + fn)) if (2 * tp + fp + fn) else 0.0)
-            med_fpr = float(np.median(fpr_list)) if fpr_list else 1.0
-            clipped_fprs = (
-                np.minimum(fpr_list, float(winsorize_fpr_cap))
-                if (fpr_list and winsorize_fpr_cap is not None)
-                else fpr_list
-            )
-            balanced_fpr = float(np.mean(clipped_fprs)) if fpr_list else 1.0
-            pooled_fpr = float(np.mean(scores[neg] >= thr))
-            if med_fpr <= max_med_fpr and balanced_fpr <= max_bal_fpr and pooled_fpr <= max_pooled_fpr:
-                obj = float(np.mean(f1_list)) - 0.5 * max(pooled_fpr, balanced_fpr)
-                if obj > best_obj:
-                    best_obj = obj
-                    best_thr = float(thr)
-        if best_thr is not None:
-            break
+    optimal_balanced = _search_optimal_threshold(
+        scores,
+        labels,
+        src_arr,
+        unique_srcs,
+        candidates,
+        macro_weighted_1,
+        winsorize_fpr_cap=winsorize_fpr_cap,
+    )
+
+    flow_srcs = []
+    for src in unique_srcs:
+        m = src_arr == src
+        ym = labels[m]
+        if (ym == 1).any() and (ym == 0).any():
+            if float(roc_auc_score(ym, scores[m])) < float(min_calib_auroc):
+                continue
+        flow_srcs.append(src)
+    if not flow_srcs:
+        optimal_flow_balanced = optimal_balanced
+    elif flow_srcs == unique_srcs:
+        optimal_flow_balanced = optimal_balanced
+    else:
+        flow_mask = np.isin(src_arr, flow_srcs)
+        flow_fallback = (
+            float(weighted_fpr_threshold(scores[flow_mask], labels[flow_mask], src_arr[flow_mask], max_fpr=0.01))
+            if (neg & flow_mask).any()
+            else optimal_balanced
+        )
+        optimal_flow_balanced = _search_optimal_threshold(
+            scores,
+            labels,
+            src_arr,
+            flow_srcs,
+            candidates,
+            flow_fallback,
+            winsorize_fpr_cap=winsorize_fpr_cap,
+            pooled_mask=flow_mask,
+        )
 
     return {
         'default_p05': 0.0,
@@ -427,7 +645,8 @@ def select_operating_points(scores, labels, sources, *, winsorize_fpr_cap=0.05):
         'macro_median_2pct_fpr': med_2,
         'macro_median_1pct_fpr': med_1,
         'macro_weighted_1pct_fpr': macro_weighted_1,
-        'optimal_balanced': best_thr if best_thr is not None else macro_weighted_1,
+        'optimal_balanced': optimal_balanced,
+        'optimal_flow_balanced': optimal_flow_balanced,
     }
 
 

@@ -672,6 +672,29 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('ton_iot_password', set(can('quarantine').attack_family))
         self.assertNotIn('ton_iot_xss', set(can('train').attack_family))
 
+        # Verify --extra-canonical ingestion merges cleanly under coverage_v7.
+        extra_dir = self.root / 'extra_canonical'
+        extra_dir.mkdir(parents=True, exist_ok=True)
+        extra_rows = []
+        for idx, (source, cat, lbl) in enumerate((
+            ('usb-ids-1/USB-IDS-1-TRAIN.parquet', 'usb:hulk', 1),
+            ('usb-ids-1/USB-IDS-1-VALIDATION.parquet', 'benign', 0),
+            ('usb-ids-1/USB-IDS-1-TEST.parquet', 'usb:tcpflood', 1),
+            ('aci-iot-2023/ACI-IoT-2023.csv', 'aci:port_scan', 1),
+        )):
+            r = dict(template)
+            r.update(source_dataset=source, src_port=12000 + idx, attack_category=cat, attack_family=cat, label=lbl)
+            extra_rows.append(r)
+        pq.write_table(pa.Table.from_pylist(extra_rows, schema=base_train.schema), extra_dir / 'extra.parquet')
+
+        v7_out = self.root / 'v7_exp'
+        v7_state = workflow_v2.rebuild_from_canonical(
+            src_out, v7_out, policy='coverage_v7', extra_canonical=[extra_dir]
+        )
+        self.assertEqual(v7_state['policy'], 'coverage_v7')
+        self.assertEqual(len(v7_state['extra_canonical']), 1)
+        self.assertIn('usb-ids-1/USB-IDS-1-TEST.parquet', set(pq.read_table(v7_out / 'canonical' / 'test.parquet').to_pandas().source_dataset))
+
 
 if __name__ == '__main__':
     unittest.main()
