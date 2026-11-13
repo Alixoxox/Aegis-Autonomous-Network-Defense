@@ -118,6 +118,8 @@ def canonical_family(source_name):
         return 'ToN-IoT'
     if 'uwf' in text:
         return 'UWF'
+    if 'insdn' in text:
+        return 'InSDN'
     return source_group(str(source_name))
 
 
@@ -158,6 +160,8 @@ def evaluation_family(source_name):
         return 'BCCC-CloudDDoS-2024'
     if text.startswith('usb-ids-1/'):
         return 'USB-IDS-1'
+    if 'insdn' in text:
+        return 'InSDN'
     return source_group(str(source_name))
 
 

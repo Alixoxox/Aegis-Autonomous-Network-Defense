@@ -68,6 +68,7 @@ def source_group(source):
     if "hikari2021" in text: return "HIKARI-2021"
     if text.startswith("hikari2022/"): return "HIKARI-2022"
     if text.startswith("pdmfc/"): return "PDMFC"
+    if text.startswith("insdn/"): return "InSDN"
     if text.startswith("processed_network_dataset/"): return "ToN-IoT"
     if text.split("/")[0].endswith("_attackers_only"): return "LITNET-2020"
     raise ValueError(f"Unrecognized real source: {source}")

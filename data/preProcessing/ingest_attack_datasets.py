@@ -396,6 +396,76 @@ def ingest_usb_ids_1(
     return _finalize_stats(stats)
 
 
+_INSDN_MAP = {
+    'timestamp': 'Timestamp',
+    'src_ip': 'Src IP',
+    'src_port': 'Src Port',
+    'dst_ip': 'Dst IP',
+    'dst_port': 'Dst Port',
+    'protocol': 'Protocol',
+    'duration': 'Flow Duration',
+    'fwd_packets': 'Tot Fwd Pkts',
+    'bwd_packets': 'Tot Bwd Pkts',
+    'fwd_bytes': 'TotLen Fwd Pkts',
+    'bwd_bytes': 'TotLen Bwd Pkts',
+    'flow_bytes_per_sec': 'Flow Byts/s',
+    'flow_packets_per_sec': 'Flow Pkts/s',
+    'fwd_packet_len_mean': 'Fwd Pkt Len Mean',
+    'bwd_packet_len_mean': 'Bwd Pkt Len Mean',
+    'packet_len_min': 'Pkt Len Min',
+    'packet_len_max': 'Pkt Len Max',
+    'packet_len_mean': 'Pkt Len Mean',
+    'packet_len_std': 'Pkt Len Std',
+    'flow_iat_mean': 'Flow IAT Mean',
+    'flow_iat_std': 'Flow IAT Std',
+    'flow_iat_max': 'Flow IAT Max',
+    'flow_iat_min': 'Flow IAT Min',
+    'syn_flag': 'SYN Flag Cnt',
+    'ack_flag': 'ACK Flag Cnt',
+    'rst_flag': 'RST Flag Cnt',
+    'fin_flag': 'FIN Flag Cnt',
+    'psh_flag': 'PSH Flag Cnt',
+}
+
+
+def ingest_insdn(insdn_dir, out_path, base_schema, *, batch_size=250_000):
+    """Ingest audited InSDN (SDN reconnaissance, probes, botnet C2, web exploits) into canonical parquet."""
+    stats = _init_stats()
+    insdn_dir = Path(insdn_dir)
+    csv_files = sorted(insdn_dir.glob('*.csv'))
+    if not csv_files:
+        csv_files = sorted(insdn_dir.glob('*/*.csv'))
+    if not csv_files:
+        raise FileNotFoundError(f'No CSV files found in InSDN directory: {insdn_dir}')
+
+    usecols = list(_INSDN_MAP.values()) + ['Label']
+
+    def _chunks():
+        for csv_file in csv_files:
+            source_name = f'insdn/{csv_file.name}'
+            for chunk in pd.read_csv(csv_file, usecols=usecols, chunksize=batch_size):
+                raw_lbl = chunk['Label'].astype(str).str.strip()
+                is_benign = raw_lbl.str.lower().eq('normal')
+                labels = np.where(is_benign, 0, 1).astype(np.uint8)
+                slug = raw_lbl.map(slugify_label)
+                cats = np.where(is_benign, 'benign', 'insdn:' + slug)
+                fams = np.where(is_benign, 'benign', slug)
+                yield _to_canonical_table(
+                    chunk,
+                    _INSDN_MAP,
+                    source_dataset=source_name,
+                    labels=labels,
+                    attack_categories=cats,
+                    attack_families=fams,
+                    base_schema=base_schema,
+                    stats=stats,
+                    time_scale=1e-6,
+                )
+
+    _write_stream(_chunks(), out_path, base_schema)
+    return _finalize_stats(stats)
+
+
 def ingest_all(
     staging_dir=DEFAULT_STAGING_DIR,
     out_dir=DEFAULT_OUT_DIR,
@@ -412,17 +482,17 @@ def ingest_all(
     report = {}
 
     aci_csv = staging / 'aci_iot_2023' / 'ACI-IoT-2023.csv'
-    print(f'[1/3] Ingesting ACI-IoT-2023 from {aci_csv}...', flush=True)
+    print(f'[1/4] Ingesting ACI-IoT-2023 from {aci_csv}...', flush=True)
     report['aci_iot_2023'] = ingest_aci_iot_2023(aci_csv, out / 'aci_iot_2023.parquet', base_schema)
     print(f'      {report["aci_iot_2023"]}', flush=True)
 
     cloud_csv = staging / 'cloud_ddos_2024' / 'merged_CSVs.csv'
-    print(f'[2/3] Ingesting BCCC-cPacket-Cloud-DDoS-2024 from {cloud_csv}...', flush=True)
+    print(f'[2/4] Ingesting BCCC-cPacket-Cloud-DDoS-2024 from {cloud_csv}...', flush=True)
     report['cloud_ddos_2024'] = ingest_cloud_ddos_2024(cloud_csv, out / 'cloud_ddos_2024.parquet', base_schema)
     print(f'      {report["cloud_ddos_2024"]}', flush=True)
 
     usb_dir = staging / 'usb_ids_1'
-    print(f'[3/3] Ingesting USB-IDS-1 from {usb_dir}...', flush=True)
+    print(f'[3/4] Ingesting USB-IDS-1 from {usb_dir}...', flush=True)
     report['usb_ids_1'] = ingest_usb_ids_1(
         usb_dir,
         out / 'usb_ids_1.parquet',
@@ -432,9 +502,15 @@ def ingest_all(
     )
     print(f'      {report["usb_ids_1"]}', flush=True)
 
+    insdn_dir = staging / 'insdn'
+    if insdn_dir.exists():
+        print(f'[4/4] Ingesting InSDN from {insdn_dir}...', flush=True)
+        report['insdn'] = ingest_insdn(insdn_dir, out / 'insdn.parquet', base_schema)
+        print(f'      {report["insdn"]}', flush=True)
+
     audit_path = out / 'ingestion_audit.json'
     audit_path.write_text(json.dumps(report, indent=2), encoding='utf-8')
-    print(f'Saved Stage B canonical parquets and audit report -> {audit_path}', flush=True)
+    print(f'Saved canonical parquets and audit report -> {audit_path}', flush=True)
     return report
 
 

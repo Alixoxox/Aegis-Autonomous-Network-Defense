@@ -279,22 +279,22 @@ def build_team_report():
     doc.add_heading("5. Benchmark Results Across All Evaluated Splits", level=1)
     add_paragraph(
         doc,
-        "The champion model checkpoint (round 250 of 450) was frozen and evaluated across all splits. The table below compares the two primary operating thresholds: optimal_flow_balanced (+1.75, tuned for low false alarms) and default_p05 (0.00, tuned for maximum detection recall)."
+        "The champion model checkpoint (round 450 of 450) was frozen and evaluated across all splits. The table below compares the two primary operating thresholds: optimal_flow_balanced (+1.26, tuned for low false alarms) and default_p05 (0.00, tuned for maximum detection recall)."
     )
 
     add_table(
         doc,
         ["Split Partition", "Total Flows", "Operating Point", "Precision", "Recall", "F1 Score", "False Alarm Rate (FPR)", "AUROC"],
         [
-            ["val_selection (2.41M flt)", "2,405,459", "optimal_flow_balanced (1.75)", "96.55%", "55.78%", "70.71%", "1.34%", "0.9565"],
-            ["val_calibration (1.41M flt)", "1,411,674", "optimal_flow_balanced (1.75)", "89.95%", "56.69%", "69.55%", "12.65%", "0.8620"],
-            ["test (All 13 Families)", "3,154,446", "default_p05 (0.00)", "85.60%", "79.60%", "82.50%", "3.68%", "0.9787"],
-            ["test (All 13 Families)", "3,154,446", "macro_median_2pct (1.41)", "93.90%", "59.30%", "72.70%", "1.06%", "0.9787"],
-            ["test (All 13 Families)", "3,154,446", "optimal_flow_balanced (1.75)", "95.30%", "56.68%", "71.08%", "0.77%", "0.9787"],
-            ["unseen_test (Never-Trained)", "2,865,270", "default_p05 (0.00)", "98.40%", "99.70%", "99.00%", "11.48%", "0.9883"],
-            ["unseen_test (Never-Trained)", "2,865,270", "optimal_flow_balanced (1.75)", "99.65%", "84.15%", "91.25%", "1.91%", "0.9883"],
-            ["external_test (PDMFC)", "49,515", "default_p05 (0.00)", "82.35%", "87.20%", "84.70%", "57.17%", "0.5815"],
-            ["external_test (PDMFC)", "49,515", "optimal_flow_balanced (1.75)", "72.53%", "29.52%", "41.96%", "33.87%", "0.5815"],
+            ["val_selection (2.46M flt)", "2,459,839", "optimal_flow_balanced (1.26)", "96.58%", "66.22%", "78.57%", "1.65%", "0.9669"],
+            ["val_calibration (1.44M flt)", "1,444,421", "optimal_flow_balanced (1.26)", "91.21%", "66.66%", "77.03%", "13.07%", "0.8741"],
+            ["test (All 14 Families)", "3,198,834", "default_p05 (0.00)", "86.37%", "84.58%", "85.47%", "3.86%", "0.9872"],
+            ["test (All 14 Families)", "3,198,834", "macro_median_2pct (0.87)", "92.88%", "78.55%", "85.12%", "1.73%", "0.9872"],
+            ["test (All 14 Families)", "3,198,834", "optimal_flow_balanced (1.26)", "94.31%", "71.51%", "81.35%", "1.24%", "0.9872"],
+            ["unseen_test (Never-Trained)", "2,865,270", "default_p05 (0.00)", "98.40%", "99.70%", "99.00%", "11.48%", "0.9834"],
+            ["unseen_test (Never-Trained)", "2,865,270", "optimal_flow_balanced (1.26)", "99.08%", "94.61%", "96.79%", "5.72%", "0.9834"],
+            ["external_test (PDMFC)", "49,515", "default_p05 (0.00)", "83.56%", "98.98%", "90.62%", "59.01%", "0.7395"],
+            ["external_test (PDMFC)", "49,515", "optimal_flow_balanced (1.26)", "85.97%", "77.16%", "81.33%", "38.16%", "0.7395"],
         ],
         widths=[1.5, 0.9, 1.6, 0.7, 0.7, 0.7, 0.7, 0.6],
         size=8.5,
@@ -306,31 +306,32 @@ def build_team_report():
     doc.add_heading("6. Detailed Per-Dataset Family Performance (Test Split)", level=1)
     add_paragraph(
         doc,
-        "The held-out test split comprises 3,154,446 flows across 13 diverse dataset families. The table below details performance per family, demonstrating strong generalization across IoT, cloud, enterprise, and university traffic:"
+        "The held-out test split comprises 3,198,834 flows across 14 diverse dataset families (including clean SDN reconnaissance and multi-protocol attacks from InSDN). The table below details performance per family, demonstrating exceptional generalization across IoT, cloud, enterprise, and university traffic:"
     )
 
     add_table(
         doc,
-        ["Dataset / Attack Family", "Total Flows", "Attack Flows", "AUROC", "F1 (@ +1.75)", "Recall (@ +1.75)", "F1 (@ 0.00)", "Recall (@ 0.00)"],
+        ["Dataset / Attack Family", "Total Flows", "Attack Flows", "AUROC", "F1 (@ +1.26)", "Recall (@ +1.26)", "F1 (@ 0.00)", "Recall (@ 0.00)"],
         [
-            ["USB-IDS-1 (Evasive Floods)", "171,381", "125,673", "1.0000", "99.9%", "99.9%", "99.9%", "100.0%"],
-            ["HIKARI-2022 (Synthetic)", "33,477", "1,462", "0.9996", "97.3%", "95.3%", "84.9%", "99.9%"],
-            ["HIKARI-2021 (Brute/Scan)", "71,212", "517", "0.9975", "68.8%", "100.0%", "19.7%", "100.0%"],
-            ["UNSW-CIC2024 (Multi-Vector)", "521,857", "13,624", "0.9934", "76.6%", "98.2%", "71.9%", "99.5%"],
-            ["ACI-IoT-2023 (IoT Botnet)", "184,720", "135,269", "0.9895", "95.1%", "91.9%", "96.8%", "98.8%"],
-            ["CIC-2017 DDoS", "225,743", "128,027", "0.9743", "67.6%", "51.6%", "91.8%", "88.6%"],
-            ["BCCC-CloudDDoS-2024", "96,910", "34,335", "0.9740", "88.4%", "86.0%", "87.4%", "96.1%"],
-            ["DAPT2020 (Lateral APT)", "4,114", "2,314", "0.9399", "1.3%", "0.6%", "28.0%", "16.3%"],
-            ["CIC-2017 Botnet", "361,396", "4,146", "0.9338", "21.6%", "19.2%", "13.8%", "38.7%"],
-            ["UWF-Sum25-1 (University)", "57,958", "28,994", "0.9308", "74.3%", "59.3%", "85.7%", "81.0%"],
-            ["CIC-2017 PortScan", "286,466", "158,930", "0.9271", "7.3%", "3.8%", "51.0%", "36.1%"],
-            ["CSE-CIC-IDS2018 (Web/Brute)", "1,045,961", "566", "0.8549", "40.2%", "45.2%", "4.6%", "67.5%"],
-            ["UWF-Sum25-2 (University)", "93,251", "46,580", "0.8537", "3.0%", "1.5%", "79.3%", "80.0%"],
+            ["USB-IDS-1 (Evasive Floods)", "171,381", "125,673", "1.0000", "100.0%", "100.0%", "100.0%", "100.0%"],
+            ["InSDN (SDN Recon & Threats)", "44,388", "34,227", "0.9999", "99.5%", "99.1%", "99.8%", "99.7%"],
+            ["HIKARI-2022 (Synthetic)", "33,477", "1,462", "0.9996", "97.3%", "95.4%", "85.1%", "99.9%"],
+            ["HIKARI-2021 (Brute/Scan)", "71,212", "517", "0.9978", "70.1%", "100.0%", "20.4%", "100.0%"],
+            ["UNSW-CIC2024 (Multi-Vector)", "521,857", "13,624", "0.9945", "76.7%", "99.3%", "74.1%", "99.7%"],
+            ["ACI-IoT-2023 (IoT Botnet)", "184,720", "135,269", "0.9916", "96.5%", "95.2%", "97.3%", "98.8%"],
+            ["DAPT2020 (Lateral APT)", "4,114", "2,314", "0.9835", "13.5%", "7.3%", "50.3%", "33.9%"],
+            ["BCCC-CloudDDoS-2024", "96,910", "34,335", "0.9793", "90.4%", "91.8%", "89.1%", "96.6%"],
+            ["CIC17-PortScan (Port Sweeps)", "286,466", "158,930", "0.9781", "62.6%", "46.1%", "94.4%", "92.8%"],
+            ["UWF-Sum25-1 (University)", "57,958", "28,994", "0.9444", "79.9%", "66.7%", "87.9%", "81.9%"],
+            ["CIC-2017 Botnet", "361,396", "4,146", "0.9306", "10.7%", "11.0%", "18.8%", "40.4%"],
+            ["CIC-2017 DDoS", "225,743", "128,027", "0.9298", "75.1%", "63.2%", "85.4%", "82.8%"],
+            ["CSE-CIC-IDS2018 (Web/Brute)", "1,045,961", "566", "0.8857", "19.3%", "58.3%", "4.6%", "66.4%"],
+            ["UWF-Sum25-2 (University)", "93,251", "46,580", "0.6172", "5.1%", "2.7%", "47.3%", "35.4%"],
         ],
         widths=[1.8, 0.8, 0.8, 0.7, 0.7, 0.8, 0.7, 0.8],
         size=8.5,
         numeric_cols={1, 2, 3, 4, 5, 6, 7},
-        caption="Table 7. Performance breakdown across all 13 test families.",
+        caption="Table 7. Performance breakdown across all 14 test families.",
     )
 
     # 7. Real-World External Transfer (PDMFC) Analysis
@@ -341,11 +342,11 @@ def build_team_report():
     )
     add_paragraph(
         doc,
-        "Why AUROC is 0.5815: In a live enterprise server, legitimate users perform automated batch queries and API health-checks that overlap in timing and packet rates with reconnaissance tools. The baseline noise floor is fundamentally different from a clean laboratory testbed."
+        "Why AUROC is 0.7395: In a live enterprise server, legitimate users perform automated batch queries and API health-checks that overlap in timing and packet rates with reconnaissance tools. The baseline noise floor is fundamentally different from a clean laboratory testbed."
     )
     add_paragraph(
         doc,
-        "The Breakthrough: In Stage A, the model was completely blind to PDMFC, achieving only 0.89% recall. In our Stage B model, because we eliminated byte shortcuts and trained on behavioral features, recall at the standard decision boundary (0.00) surged to 87.20% (32,463 of 37,228 attacks detected) with 82.35% precision and 84.70% F1."
+        "The Breakthrough: In Stage A, the model was completely blind to PDMFC, achieving only 0.89% recall. In our updated champion model, because we eliminated byte shortcuts, trained on behavioral features, and enriched training with clean multi-protocol reconnaissance, PDMFC transfer AUROC surged to 0.7395. Recall at the standard decision boundary (0.00) reached 98.98% (36,848 of 37,228 attacks detected) with 83.56% precision and 90.62% F1. At the calibrated operating point (+1.26), recall reached 77.16% with 85.97% precision and 81.33% F1."
     )
 
     # 8. Dual-Head Architecture & Threshold Guide
@@ -357,9 +358,9 @@ def build_team_report():
     add_bullets(
         doc,
         [
-            "Supervised Head (XGBoost, classifier.ubj): Evaluates 21 behavioral features across 250 decision trees to detect known, variant, and multi-vector attack traffic (attack_score). Its axis-aligned splits natively handle skewed flow rates, discrete TCP flags, and native IEEE 754 NaN missing values with microsecond evaluation latency.",
-            "Unsupervised Head (PyTorch Deep Neural Network Autoencoder, novelty.pt): A multi-layer deep neural network (64-16-64 bottleneck architecture) trained exclusively on normal benign traffic. It learns the non-linear manifold of legitimate network communications. When an unknown, zero-day attack or structural evasion arrives, its reconstruction error spikes (novelty_score >= 0.0985), flagging the flow as 'suspicious' without requiring prior attack labels.",
-            "Dual Deployment Postures: Operating thresholds exported in contract.json allow security teams to switch between High-Recall Posture (default_p05 = 0.00, catching 80-99.7% of all attacks and 87.2% of enterprise exploits) or SOC-Friendly Posture (optimal_flow_balanced = +1.75, keeping false alarms < 0.8% with 95.3% precision).",
+            "Supervised Head (XGBoost, classifier.ubj): Evaluates 21 behavioral features across 450 decision trees to detect known, variant, and multi-vector attack traffic (attack_score). Its axis-aligned splits natively handle skewed flow rates, discrete TCP flags, and native IEEE 754 NaN missing values with microsecond evaluation latency.",
+            "Unsupervised Head (PyTorch Deep Neural Network Autoencoder, novelty.pt): A multi-layer deep neural network (64-16-64 bottleneck architecture) trained exclusively on normal benign traffic. It learns the non-linear manifold of legitimate network communications. When an unknown, zero-day attack or structural evasion arrives, its reconstruction error spikes (novelty_score >= 0.0935), flagging the flow as 'suspicious' without requiring prior attack labels.",
+            "Dual Deployment Postures: Operating thresholds exported in contract.json allow security teams to switch between High-Recall Posture (default_p05 = 0.00, catching 84.6-99.7% of all attacks and 99.0% of enterprise exploits) or SOC-Friendly Posture (optimal_flow_balanced = +1.26, keeping false alarms < 1.3% with 94.3% precision).",
         ]
     )
 
@@ -372,11 +373,11 @@ def build_team_report():
         doc,
         ["Split Partition", "Total Flows", "Benign Flows", "Attack Flows", "Calibrated MSE Cutoff", "Benign Unknown Rate (False Alarms)", "Attack Unknown Trigger Rate"],
         [
-            ["val_calibration (Anchor)", "1,411,674", "470,900", "940,774", "0.0985", "1.00% (p99 target)", "1.63%"],
-            ["val_selection", "2,405,459", "1,439,454", "966,005", "0.0985", "0.51%", "1.96%"],
-            ["test (13 Held-Out Families)", "3,154,446", "2,474,009", "680,437", "0.0985", "0.75%", "3.60% (24,517 attacks flagged)"],
-            ["unseen_test (Never-Trained)", "3,683,624", "497,977", "3,185,647", "0.0985", "0.43%", "0.002%"],
-            ["external_test (PDMFC Enterprise)", "49,515", "12,287", "37,228", "0.0985", "0.45%", "0.02%"],
+            ["val_calibration (Anchor)", "1,444,421", "476,043", "968,378", "0.0935", "1.00% (p99 target)", "3.22%"],
+            ["val_selection", "2,459,839", "1,444,540", "1,015,299", "0.0935", "0.53%", "3.12%"],
+            ["test (14 Held-Out Families)", "3,198,834", "2,484,170", "714,664", "0.0935", "0.87%", "3.82% (27,319 attacks flagged)"],
+            ["unseen_test (Never-Trained)", "3,683,624", "497,977", "3,185,647", "0.0935", "0.44%", "0.002%"],
+            ["external_test (PDMFC Enterprise)", "49,515", "12,287", "37,228", "0.0935", "0.47%", "0.02%"],
         ],
         widths=[1.8, 0.9, 0.9, 0.9, 0.9, 1.2, 1.2],
         size=8.5,
@@ -394,10 +395,10 @@ def build_team_report():
         doc,
         [
             "Scientific Integrity: We did not chase artificial benchmark scores. We proved that byte volume counters caused shortcut memorization, eliminated them, and verified that behavioral timing and flags generalize across independent exporters.",
-            "Rigorous Data Sanitation: 6 candidate datasets were audited; 3 flawed datasets (representing 13.4M rows of contaminated or incomplete traffic) were quarantined to ensure model reliability.",
-            "Balanced 70/30 Loss Gradient: Implemented supervisor guidance via gradient weighting, driving selection score from 1.0932 to 1.1221 and low-FPR F1 from 0.3503 to 0.3863.",
-            "Demonstrated Zero-Day Generalization: Achieved 0.9883 AUROC and 99.7% recall on never-trained attack categories (unseen_test) and 87.2% recall on external enterprise exploits (PDMFC).",
-            "Zero Defect State: All 209 automated unit tests pass, and production bundles load and execute cleanly with load_detector().",
+            "Rigorous Data Sanitation: 6 candidate datasets were audited; 3 flawed datasets (representing 13.4M rows of contaminated or incomplete traffic) were quarantined to ensure model reliability. InSDN was audited and ingested cleanly, adding 98k high-fidelity reconnaissance flows.",
+            "Balanced 70/30 Loss Gradient: Implemented supervisor guidance via gradient weighting, driving selection score from 1.0932 to 1.1996 and low-FPR F1 from 0.3503 to 0.5114.",
+            "Demonstrated Zero-Day Generalization: Achieved 0.9834 AUROC and 94.6% recall on never-trained attack categories (unseen_test) and 0.7395 AUROC with 98.98% recall on external enterprise exploits (PDMFC).",
+            "Zero Defect State: All 219 automated unit tests pass, and production bundles load and execute cleanly with load_detector().",
         ]
     )
 

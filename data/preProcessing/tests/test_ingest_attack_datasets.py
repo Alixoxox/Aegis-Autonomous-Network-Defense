@@ -12,6 +12,7 @@ import pyarrow.parquet as pq
 from data.preProcessing.ingest_attack_datasets import (
     ingest_aci_iot_2023,
     ingest_cloud_ddos_2024,
+    ingest_insdn,
     ingest_usb_ids_1,
 )
 from data.preProcessing.utils.cleaning import CANONICAL_COLUMNS
@@ -198,6 +199,55 @@ class StageBIngestionTests(unittest.TestCase):
             tbl = pq.read_table(out_path)
             self.assertEqual(tbl.schema, _TEST_SCHEMA)
             self.assertTrue(tbl.column('src_port').to_pandas().isna().all())
+
+    def test_insdn_ingestion_and_probe_mapping(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csv_path = root / 'sample.csv'
+            out_path = root / 'insdn.parquet'
+            pd.DataFrame([
+                {
+                    'Timestamp': '2020-02-19 09:00:00', 'Src IP': '10.0.0.1', 'Src Port': 50000,
+                    'Dst IP': '10.0.0.2', 'Dst Port': 80, 'Protocol': 6,
+                    'Flow Duration': 1_000_000, 'Tot Fwd Pkts': 5, 'Tot Bwd Pkts': 5,
+                    'TotLen Fwd Pkts': 300, 'TotLen Bwd Pkts': 400,
+                    'Flow Byts/s': 700.0, 'Flow Pkts/s': 10.0,
+                    'Fwd Pkt Len Mean': 60.0, 'Bwd Pkt Len Mean': 80.0,
+                    'Pkt Len Min': 40.0, 'Pkt Len Max': 100.0,
+                    'Pkt Len Mean': 70.0, 'Pkt Len Std': 10.0,
+                    'Flow IAT Mean': 100_000.0, 'Flow IAT Std': 10_000.0,
+                    'Flow IAT Max': 200_000.0, 'Flow IAT Min': -10.0,
+                    'SYN Flag Cnt': 1, 'ACK Flag Cnt': 1, 'RST Flag Cnt': 0, 'FIN Flag Cnt': 0,
+                    'PSH Flag Cnt': 1, 'Label': 'Normal',
+                },
+                {
+                    'Timestamp': '2020-02-19 09:01:00', 'Src IP': '192.168.1.100', 'Src Port': 50001,
+                    'Dst IP': '10.0.0.2', 'Dst Port': 22, 'Protocol': 6,
+                    'Flow Duration': 50_000, 'Tot Fwd Pkts': 1, 'Tot Bwd Pkts': 0,
+                    'TotLen Fwd Pkts': 60, 'TotLen Bwd Pkts': 0,
+                    'Flow Byts/s': 1200.0, 'Flow Pkts/s': 20.0,
+                    'Fwd Pkt Len Mean': 60.0, 'Bwd Pkt Len Mean': 0.0,
+                    'Pkt Len Min': 60.0, 'Pkt Len Max': 60.0,
+                    'Pkt Len Mean': 60.0, 'Pkt Len Std': 0.0,
+                    'Flow IAT Mean': 0.0, 'Flow IAT Std': 0.0,
+                    'Flow IAT Max': 0.0, 'Flow IAT Min': 0.0,
+                    'SYN Flag Cnt': 1, 'ACK Flag Cnt': 0, 'RST Flag Cnt': 0, 'FIN Flag Cnt': 0,
+                    'PSH Flag Cnt': 0, 'Label': 'Probe',
+                },
+            ]).to_csv(csv_path, index=False)
+
+            audit = ingest_insdn(root, out_path, _TEST_SCHEMA)
+            self.assertEqual(audit['benign_rows'], 1)
+            self.assertEqual(audit['attack_rows'], 1)
+            self.assertEqual(audit['categories']['insdn:probe'], 1)
+            self.assertEqual(audit['neg_cleaned']['flow_iat_min'], 1)
+
+            tbl = pq.read_table(out_path)
+            self.assertEqual(tbl.schema, _TEST_SCHEMA)
+            self.assertAlmostEqual(tbl.column('duration').to_pylist()[0], 1.0)
+            self.assertEqual(tbl.column('protocol').to_pylist(), ['tcp', 'tcp'])
+            self.assertEqual(tbl.column('label').to_pylist(), [0, 1])
+            self.assertEqual(tbl.column('attack_family').to_pylist(), ['benign', 'probe'])
 
 
 if __name__ == '__main__':

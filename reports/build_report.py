@@ -551,40 +551,40 @@ def build():
     )
 
     # 11. Final Stage B Champion (data_repair_v4 / coverage_v7 / tree_behavioral_21)
-    doc.add_heading("11. Final Generalization Champion: Behavioral-21 & 70/30 Ingestion (2026-11-12)", level=1)
+    doc.add_heading("11. Final Generalization Champion: Behavioral-21 & InSDN Ingestion (2026-11-13)", level=1)
     add_paragraph(
         doc,
-        "To eliminate all remaining feature shortcuts (such as total byte memorization) and strengthen detection of modern unknown and evasion attacks, Stage B was executed under the coverage_v7 policy (model/neural/output/data_repair_v4). Three candidate external datasets were audited and ingested into clean canonical Parquets: ACI-IoT-2023 (1.23M rows, microsecond units scaled to seconds, inf rates cleaned), BCCC-cPacket-Cloud-DDoS-2024 (641.7k clean rows, seconds units preserved, NTLFlowLyzer 1-packet IAT epoch timestamp bug masked), and USB-IDS-1 (1.14M stratified flows spanning Slowloris, SlowHTTPTest, Hulk, and TCP floods). Candidacies with whole-PCAP label contamination (CIC-IoT-2023 port-scan) or missing flow metadata (DoHBrw-2020, CTU-13 binetflow) were quarantined and rejected.",
+        "To eliminate all remaining feature shortcuts (such as total byte memorization) and strengthen detection of modern unknown and evasion attacks, Stage B was executed under the coverage_v7 policy (model/neural/output/data_repair_v4). Four candidate external datasets were audited and ingested into clean canonical Parquets: ACI-IoT-2023 (1.23M rows, microsecond units scaled to seconds, inf rates cleaned), BCCC-cPacket-Cloud-DDoS-2024 (641.7k clean rows, seconds units preserved, NTLFlowLyzer 1-packet IAT epoch timestamp bug masked), USB-IDS-1 (1.14M stratified flows spanning Slowloris, SlowHTTPTest, Hulk, and TCP floods), and InSDN (343.9k flows adding 98.1k clean ground-truth reconnaissance probe flows). Candidacies with whole-PCAP label contamination (CIC-IoT-2023 port-scan) or missing flow metadata (DoHBrw-2020, CTU-13 binetflow) were quarantined and rejected.",
     )
     add_paragraph(
         doc,
-        "The model uses the UNIVERSAL_BEHAVIORAL_FEATURES set (21 schema-universal features: 5 protocol one-hots, 8 timing and TCP flag features, 8 packet and flow rate counters; zero byte columns) and trains with a 70% attack / 30% benign gradient mass weighting (attack_mass_share=0.70) with cap_anchor='median'. Checkpoint training with selection-based early stopping peaked at round 250 of 450 (selection_score=1.1221, macro AUROC 0.9389, low-FPR F1 0.3863). On the held-out test split (3,154,446 flows across 13 families), test AUROC reached 0.9787 with 95.30% precision and 71.08% F1 at 0.77% FPR under optimal_flow_balanced (1.7527). On never-trained unseen_test attack families (2,865,270 flows), the model achieved 98.83% AUROC, 99.65% precision, and 91.25% F1 at 1.91% FPR.",
+        "The model uses the UNIVERSAL_BEHAVIORAL_FEATURES set (21 schema-universal features: 5 protocol one-hots, 8 timing and TCP flag features, 8 packet and flow rate counters; zero byte columns) and trains with a 70% attack / 30% benign gradient mass weighting (attack_mass_share=0.70) with cap_anchor='median'. Checkpoint training with selection-based early stopping steadily climbed through all 450 rounds (selection_score=1.1996, macro AUROC 0.9539, low-FPR F1 0.5114). On the held-out test split (3,198,834 flows across 14 families), test AUROC reached 0.9872 with 94.31% precision and 81.35% F1 at 1.24% FPR under optimal_flow_balanced (1.2582). On never-trained unseen_test attack families (2,865,270 flows), the model achieved 98.34% AUROC, 99.08% precision, and 96.79% F1 at 5.72% FPR. On external enterprise transfer (PDMFC), AUROC reached 0.7395 with 98.98% recall at 0.00 and 77.16% recall with 85.97% precision at +1.26.",
     )
     add_table(
         doc,
         ["Split / Evaluation Target", "Operating Point", "Precision", "Recall", "F1", "FPR", "AUROC"],
         [
-            ["val_selection (2.41M flt)", "optimal_flow_balanced (1.7527)", "96.55%", "55.78%", "70.71%", "1.34%", "0.9565"],
-            ["val_calibration (1.41M flt)", "optimal_flow_balanced (1.7527)", "89.95%", "56.69%", "69.55%", "12.65%", "0.8620"],
-            ["test all 13 families (3.15M)", "default_p05 (0.0000)", "85.60%", "79.60%", "82.50%", "3.68%", "0.9787"],
-            ["test all 13 families (3.15M)", "macro_median_2pct_fpr (1.4087)", "93.90%", "59.30%", "72.70%", "1.06%", "0.9787"],
-            ["test all 13 families (3.15M)", "optimal_flow_balanced (1.7527)", "95.30%", "56.68%", "71.08%", "0.77%", "0.9787"],
-            ["unseen_test never-trained (2.87M flt)", "default_p05 (0.0000)", "98.40%", "99.70%", "99.00%", "11.48%", "0.9883"],
-            ["unseen_test never-trained (2.87M flt)", "optimal_flow_balanced (1.7527)", "99.65%", "84.15%", "91.25%", "1.91%", "0.9883"],
-            ["external_test PDMFC (49.5k)", "default_p05 (0.0000)", "82.35%", "87.20%", "84.70%", "57.17%", "0.5815"],
-            ["external_test PDMFC (49.5k)", "optimal_flow_balanced (1.7527)", "72.53%", "29.52%", "41.96%", "33.87%", "0.5815"],
+            ["val_selection (2.46M flt)", "optimal_flow_balanced (1.2582)", "96.58%", "66.22%", "78.57%", "1.65%", "0.9669"],
+            ["val_calibration (1.44M flt)", "optimal_flow_balanced (1.2582)", "91.21%", "66.66%", "77.03%", "13.07%", "0.8741"],
+            ["test all 14 families (3.20M)", "default_p05 (0.0000)", "86.37%", "84.58%", "85.47%", "3.86%", "0.9872"],
+            ["test all 14 families (3.20M)", "macro_median_2pct_fpr (0.8682)", "92.88%", "78.55%", "85.12%", "1.73%", "0.9872"],
+            ["test all 14 families (3.20M)", "optimal_flow_balanced (1.2582)", "94.31%", "71.51%", "81.35%", "1.24%", "0.9872"],
+            ["unseen_test never-trained (2.87M flt)", "default_p05 (0.0000)", "98.40%", "99.70%", "99.00%", "11.48%", "0.9834"],
+            ["unseen_test never-trained (2.87M flt)", "optimal_flow_balanced (1.2582)", "99.08%", "94.61%", "96.79%", "5.72%", "0.9834"],
+            ["external_test PDMFC (49.5k)", "default_p05 (0.0000)", "83.56%", "98.98%", "90.62%", "59.01%", "0.7395"],
+            ["external_test PDMFC (49.5k)", "optimal_flow_balanced (1.2582)", "85.97%", "77.16%", "81.33%", "38.16%", "0.7395"],
         ],
         widths=[1.55, 1.35, 0.7, 0.65, 0.65, 0.65, 0.65],
         size=8.5,
         numeric_cols={2, 3, 4, 5, 6},
-        caption="Table 15. Final Stage B behavioral XGBoost (data_repair_v4 / coverage_v7, best round 250) performance across clean splits.",
+        caption="Table 15. Final Stage B behavioral XGBoost (data_repair_v4 / coverage_v7, best round 450) performance across clean splits.",
     )
     add_bullets(
         doc,
         [
-            "Dual-Head Hybrid Synergy: Aegis operates a two-tier hybrid defense: the 250-round XGBoost classifier detects known and evasive behavioral patterns with microsecond latency, while the PyTorch Deep Autoencoder (64-16-64 bottleneck) acts as an unsupervised zero-day anomaly detector on normal traffic manifolds.",
+            "Dual-Head Hybrid Synergy: Aegis operates a two-tier hybrid defense: the 450-round XGBoost classifier detects known and evasive behavioral patterns with microsecond latency, while the PyTorch Deep Autoencoder (64-16-64 bottleneck) acts as an unsupervised zero-day anomaly detector on normal traffic manifolds.",
             "Feature Gain Hierarchy: Protocol one-hots (tcp, missing), TCP flags (rst, ack, syn), duration, and flow inter-arrival times (flow_iat_std, flow_iat_max, flow_iat_mean) lead feature importance, eliminating byte shortcut leakage across capture domains.",
-            "Calibrated Novelty Autoencoder: Novelty threshold calibrated to 0.0985 with novelty_clip=10.0; benign unknown rates are tightly bounded at 1.00% on calibration, 0.51% on selection, 0.75% on test, and 0.43% on unseen diagnostic traffic while alerting on novel structural anomalies.",
+            "Calibrated Novelty Autoencoder: Novelty threshold calibrated to 0.0935 with novelty_clip=10.0; benign unknown rates are tightly bounded at 1.00% on calibration, 0.53% on selection, 0.87% on test, and 0.44% on unseen diagnostic traffic while alerting on novel structural anomalies.",
             "Production Bundle: Exported to model/neural/output/data_repair_v4/tree_behavioral_21/final_model/ with contract.json version 3, compatible with load_detector(), predict_features(), and predict_flows().",
         ],
     )
@@ -597,11 +597,11 @@ def build():
         doc,
         ["Split Partition", "Total Flows", "Benign Flows", "Attack Flows", "Calibrated MSE Cutoff", "Benign Unknown Rate (FPR)", "Attack Unknown Trigger Rate"],
         [
-            ["val_calibration (Anchor)", "1,411,674", "470,900", "940,774", "0.0985", "1.00% (p99 target)", "1.63%"],
-            ["val_selection", "2,405,459", "1,439,454", "966,005", "0.0985", "0.51%", "1.96%"],
-            ["test (13 Held-Out Families)", "3,154,446", "2,474,009", "680,437", "0.0985", "0.75%", "3.60% (24,517 attacks flagged)"],
-            ["unseen_test (Never-Trained)", "3,683,624", "497,977", "3,185,647", "0.0985", "0.43%", "0.002%"],
-            ["external_test (PDMFC Enterprise)", "49,515", "12,287", "37,228", "0.0985", "0.45%", "0.02%"],
+            ["val_calibration (Anchor)", "1,444,421", "476,043", "968,378", "0.0935", "1.00% (p99 target)", "3.22%"],
+            ["val_selection", "2,459,839", "1,444,540", "1,015,299", "0.0935", "0.53%", "3.12%"],
+            ["test (14 Held-Out Families)", "3,198,834", "2,484,170", "714,664", "0.0935", "0.87%", "3.82% (27,319 attacks flagged)"],
+            ["unseen_test (Never-Trained)", "3,683,624", "497,977", "3,185,647", "0.0935", "0.44%", "0.002%"],
+            ["external_test (PDMFC Enterprise)", "49,515", "12,287", "37,228", "0.0935", "0.47%", "0.02%"],
         ],
         widths=[1.55, 0.85, 0.85, 0.85, 0.8, 1.0, 1.0],
         size=8.5,

@@ -92,7 +92,7 @@ def load_detector(folder):
         raise ValueError('Unknown detector contract version')
     allow_nan = bool(contract.get('allow_nan', False) or contract.get('true_missing_to_nan', False))
     if contract.get('contract_version', 1) >= 3:
-        if contract.get('alert_policy') != 'classifier_only':
+        if contract.get('alert_policy') not in ('classifier_only', 'hybrid_conservative', 'hybrid_full'):
             raise ValueError('Unsupported alert policy')
         if contract.get('measurement_policy') != 'explicit_profile_v1':
             raise ValueError('Unsupported measurement policy')
@@ -154,7 +154,7 @@ def load_detector(folder):
     return {'classifier': classifier, 'novelty': novelty, 'contract': contract, 'folder': folder}
 
 
-def predict_features(frame, detector):
+def predict_features(frame, detector, host_tracker=None, raw_context=None):
     if not isinstance(frame, pd.DataFrame) or frame.columns.duplicated().any():
         raise ValueError('Input must be a DataFrame with unique columns')
     contract = detector['contract']
@@ -204,13 +204,49 @@ def predict_features(frame, detector):
         allow_nan=allow_nan,
         novelty_numeric_clip=contract.get('novelty_numeric_clip', clip),
     )
+    if host_tracker is not None:
+        source_df = raw_context if raw_context is not None else frame
+        if 'src_ip' in source_df.columns:
+            src_ips = source_df['src_ip'].to_numpy()
+            dst_ports = source_df['dst_port'].to_numpy() if 'dst_port' in source_df.columns else [None] * len(src_ips)
+            timestamps = source_df['timestamp'].to_numpy() if 'timestamp' in source_df.columns else [None] * len(src_ips)
+            syn_flags = source_df['syn_flag'].to_numpy() if 'syn_flag' in source_df.columns else [False] * len(src_ips)
+            ack_flags = source_df['ack_flag'].to_numpy() if 'ack_flag' in source_df.columns else [False] * len(src_ips)
+            boosts = np.zeros(len(scores), dtype=np.float64)
+            for idx in range(len(scores)):
+                is_syn_only = bool(syn_flags[idx]) and not bool(ack_flags[idx])
+                _, boost = host_tracker.observe(src_ips[idx], dst_ports[idx], timestamps[idx], is_syn_only=is_syn_only)
+                boosts[idx] = boost
+            scores = scores + boosts
     attack, unknown = scores >= contract['threshold'], errors >= contract['novelty_threshold']
-    result = pd.DataFrame({'attack_score': scores, 'label': attack.astype(np.uint8),
-                         'novelty_score': errors, 'is_unknown': unknown,
-                         'status': np.where(attack, 'attack', np.where(unknown, 'suspicious', 'benign'))},
-                        index=frame.index)
+    alert_policy = contract.get('alert_policy', 'classifier_only')
+    if alert_policy == 'hybrid_full':
+        alert = attack | unknown
+    elif alert_policy == 'hybrid_conservative':
+        p05 = float(contract.get('operating_points', {}).get('default_p05', 0.0))
+        alert = attack | (unknown & (scores >= p05))
+    else:
+        alert = attack
+
+    alert_level = np.where(
+        attack & unknown,
+        'critical_hybrid',
+        np.where(attack, 'known_threat', np.where(unknown, 'novel_anomaly', 'none')),
+    )
+
+    result = pd.DataFrame(
+        {
+            'attack_score': scores,
+            'label': attack.astype(np.uint8),
+            'novelty_score': errors,
+            'is_unknown': unknown,
+            'status': np.where(attack, 'attack', np.where(unknown, 'suspicious', 'benign')),
+        },
+        index=frame.index,
+    )
     if contract.get('contract_version', 1) >= 3:
-        result['alert'] = attack
+        result['alert'] = alert
+        result['alert_level'] = alert_level
     return result
 
 
@@ -284,7 +320,7 @@ def _prepare_flow_frame(frame, names, contract):
     return work
 
 
-def predict_flows(frame, detector, measurement_profile=None):
+def predict_flows(frame, detector, measurement_profile=None, host_tracker=None):
     root = Path(__file__).resolve().parents[2]
     for path in (root, root / 'data/preProcessing'):
         if str(path) not in sys.path:
@@ -314,7 +350,12 @@ def predict_flows(frame, detector, measurement_profile=None):
     if detector['contract'].get('true_missing_to_nan', False) or expected == 'universal_true_missing':
         if not set(names).issubset(pipeline_out):
             raise ValueError('Preprocessor feature order mismatch')
-        return predict_features(pd.DataFrame(pipeline.transform(prepared_frame), columns=pipeline_out, index=frame.index), detector)
-    if pipeline_out != names:
+        transformed = pd.DataFrame(pipeline.transform(prepared_frame), columns=pipeline_out, index=frame.index)
+    elif pipeline_out != names:
         raise ValueError('Preprocessor feature order mismatch')
-    return predict_features(pd.DataFrame(pipeline.transform(prepared_frame), columns=names, index=frame.index), detector)
+    else:
+        transformed = pd.DataFrame(pipeline.transform(prepared_frame), columns=names, index=frame.index)
+
+    if host_tracker is not None:
+        return predict_features(transformed, detector, host_tracker=host_tracker, raw_context=frame)
+    return predict_features(transformed, detector)

@@ -198,7 +198,7 @@ def _source_split(source, policy='legacy'):
     source = str(source).lower().replace('\\', '/')
     if policy in ('coverage_v6', 'coverage_v7'):
         if policy == 'coverage_v7':
-            if source.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/')):
+            if source.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/', 'insdn/')):
                 return 'train'
             if source.startswith('usb-ids-1/'):
                 if 'validation' in source:
@@ -319,7 +319,7 @@ def assign_splits(frame, ton_day_map=None, seed=SEED, protocol='main',
     if policy in ('coverage_v6', 'coverage_v7'):
         unsw = source.str.startswith(('unsw', 'usnw')) | source.str.contains('cic-version-update-2024', regex=False)
         if policy == 'coverage_v7':
-            obs_extra = source.str.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/'))
+            obs_extra = source.str.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/', 'insdn/'))
             unsw = unsw | obs_extra
         if unsw.any():
             subset = frame.loc[unsw]
@@ -431,7 +431,7 @@ def split_development(frame, assignment, ton_day_map=None, seed=42, policy='lega
     if policy in ('coverage_v6', 'coverage_v7'):
         unsw = selected & (source.str.startswith(('unsw', 'usnw')) | source.str.contains('cic-version-update-2024', regex=False))
         if policy == 'coverage_v7':
-            unsw = unsw | (selected & source.str.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/', 'usb-ids-1/')))
+            unsw = unsw | (selected & source.str.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/', 'usb-ids-1/', 'insdn/')))
         if unsw.any():
             out.loc[unsw] = _fast_dev_partition(frame.loc[unsw], seed=seed + 101)
         if ton.any():
@@ -532,6 +532,7 @@ def split_provenance(ton_day_map=None, seed=SEED, policy='legacy'):
                 'aci-iot-2023 (15% observation holdout)',
                 'bccc-cpacket-cloud-ddos-2024 (15% observation holdout)',
                 'usb-ids-1 (author TEST holdout)',
+                'insdn (15% observation holdout)',
             ])
         provenance['unseen_test_sources'] = [
             'ton (>2019-04-26: password, xss, backdoor, ransomware, mitm)',

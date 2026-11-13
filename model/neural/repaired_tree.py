@@ -46,6 +46,18 @@ def _sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def _cleanup_dmatrix_cache(target_dir=None):
+    """Safely remove orphaned XGBoost external-memory gradient index page files."""
+    base = Path(target_dir or ".")
+    for pattern in ("DMatrix-*.gradient_index.page", "*.page"):
+        for path in base.glob(pattern):
+            try:
+                if path.is_file():
+                    path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
 def _needed_indicator_columns(feature_names):
     feature_set = set(feature_names)
     return [miss for col, miss in TRUE_MISSING_INDICATOR_PAIRS if col in feature_set]
@@ -769,58 +781,61 @@ def train_and_evaluate(
             numeric_clip=numeric_clip,
             batch_size=250_000,
         )
-        dtrain = xgb.ExtMemQuantileDMatrix(train_iter, missing=np.nan, max_bin=256, nthread=nthread)
-        initial_booster = load_tree(continue_from_path) if continue_from_path is not None else None
-        if initial_booster is not None or int(patience) > 0:
-            start_r = int(initial_booster.num_boosted_rounds()) if initial_booster is not None else 0
-            print(
-                f'[2/5 & 3/5] Chunked streaming XGBoost ({start_r} -> <= {num_rounds} rounds, '
-                f'step={checkpoint_step}, patience={patience}, depth={max_depth}, nclip={numeric_clip})...',
-                flush=True,
-            )
-            best_round, best_booster, s_sel_best, y_sel, sel_ids, sel_id_to_src, sel_history, stopped_early = _train_chunked_early_stopping(
-                dtrain,
-                params,
-                initial_booster,
-                num_rounds=num_rounds,
-                checkpoint_step=checkpoint_step,
-                patience=patience,
-                min_delta=min_delta,
-                out_dir=out_dir,
-                sel_path=sel_path,
-                feature_names=feature_names,
-                numeric_clip=numeric_clip,
-                filter_eval_ton_zero_bytes=filter_eval_ton_zero_bytes,
-                zb_thr=zb_thr,
-                exclude_corrupt_eval=exclude_corrupt_eval,
-            )
-            del dtrain, train_iter
+        dtrain = None
+        try:
+            dtrain = xgb.ExtMemQuantileDMatrix(train_iter, missing=np.nan, max_bin=256, nthread=nthread)
+            initial_booster = load_tree(continue_from_path) if continue_from_path is not None else None
+            if initial_booster is not None or int(patience) > 0:
+                start_r = int(initial_booster.num_boosted_rounds()) if initial_booster is not None else 0
+                print(
+                    f'[2/5 & 3/5] Chunked streaming XGBoost ({start_r} -> <= {num_rounds} rounds, '
+                    f'step={checkpoint_step}, patience={patience}, depth={max_depth}, nclip={numeric_clip})...',
+                    flush=True,
+                )
+                best_round, best_booster, s_sel_best, y_sel, sel_ids, sel_id_to_src, sel_history, stopped_early = _train_chunked_early_stopping(
+                    dtrain,
+                    params,
+                    initial_booster,
+                    num_rounds=num_rounds,
+                    checkpoint_step=checkpoint_step,
+                    patience=patience,
+                    min_delta=min_delta,
+                    out_dir=out_dir,
+                    sel_path=sel_path,
+                    feature_names=feature_names,
+                    numeric_clip=numeric_clip,
+                    filter_eval_ton_zero_bytes=filter_eval_ton_zero_bytes,
+                    zb_thr=zb_thr,
+                    exclude_corrupt_eval=exclude_corrupt_eval,
+                )
+            else:
+                print(f'[2/5] Training full streaming XGBoost ({num_rounds} rounds, depth={max_depth}, nclip={numeric_clip})...', flush=True)
+                booster = xgb.train(params, dtrain, num_boost_round=num_rounds)
+                booster.save_model(out_dir / f'model_{num_rounds}.ubj')
+                print(
+                    f'[3/5] Selecting best round purely on {sel_path} '
+                    f'(filter_ton={filter_eval_ton_zero_bytes}, exclude_corrupt={exclude_corrupt_eval})...',
+                    flush=True,
+                )
+                candidates = sorted({r for r in (150, 200, 250, 300, 350, num_rounds) if r <= num_rounds} | {num_rounds})
+                best_round, best_booster, s_sel_best, y_sel, sel_ids, sel_id_to_src, sel_history = _select_best_round(
+                    sel_path,
+                    booster,
+                    candidates,
+                    feature_names,
+                    numeric_clip=numeric_clip,
+                    filter_ton_zero_bytes=filter_eval_ton_zero_bytes,
+                    zero_byte_threshold=zb_thr,
+                    exclude_corrupt=exclude_corrupt_eval,
+                )
+                best_booster.save_model(best_path)
+                del booster
+        finally:
+            if dtrain is not None:
+                del dtrain
+            del train_iter
             gc.collect()
-        else:
-            print(f'[2/5] Training full streaming XGBoost ({num_rounds} rounds, depth={max_depth}, nclip={numeric_clip})...', flush=True)
-            booster = xgb.train(params, dtrain, num_boost_round=num_rounds)
-            del dtrain, train_iter
-            gc.collect()
-            booster.save_model(out_dir / f'model_{num_rounds}.ubj')
-            print(
-                f'[3/5] Selecting best round purely on {sel_path} '
-                f'(filter_ton={filter_eval_ton_zero_bytes}, exclude_corrupt={exclude_corrupt_eval})...',
-                flush=True,
-            )
-            candidates = sorted({r for r in (150, 200, 250, 300, 350, num_rounds) if r <= num_rounds} | {num_rounds})
-            best_round, best_booster, s_sel_best, y_sel, sel_ids, sel_id_to_src, sel_history = _select_best_round(
-                sel_path,
-                booster,
-                candidates,
-                feature_names,
-                numeric_clip=numeric_clip,
-                filter_ton_zero_bytes=filter_eval_ton_zero_bytes,
-                zero_byte_threshold=zb_thr,
-                exclude_corrupt=exclude_corrupt_eval,
-            )
-            best_booster.save_model(best_path)
-            del booster
-            gc.collect()
+            _cleanup_dmatrix_cache()
 
     print(
         f'[4/5] Calibrating operating thresholds purely on {cal_path} '
