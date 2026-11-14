@@ -20,12 +20,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from config import NORMALIZED_DIR, VALIDATION_OUTPUT_DIR
 from data.preProcessing.utils.data_loader import load_dataframe
-from data.preProcessing.utils.schema import CANONICAL_COLUMNS
+from data.preProcessing.utils.schema import (
+    CANONICAL_COLUMNS,
+    CANONICAL_EXTRA_COLUMNS,
+    CANONICAL_36_COLUMNS,
+)
 
 
 DATE_ORDER = "day-first"
 TEXT_COLUMNS = {"timestamp", "src_ip", "dst_ip", "protocol", "label",
-                "attack_category", "attack_technique", "source_dataset"}
+                "attack_category", "attack_technique", "source_dataset", "attack_family"}
 INTEGER_COLUMNS = {"src_port", "dst_port", "fwd_packets", "bwd_packets",
                    "fwd_bytes", "bwd_bytes", "syn_flag", "ack_flag", "rst_flag", "fin_flag", "psh_flag"}
 MISSING = {"", "-", "?", "nan", "null", "none", "na", "n/a"}
@@ -76,12 +80,13 @@ def validate_dataframe(data, *, date_order="day-first"):
         elif len(frame) == 0:
             errors.append("No data rows")
         if not info["header_ok"]:
-            errors.append("Header differs from the canonical 32 columns")
+            errors.append("Header differs from the canonical 32 or 36 columns")
+        check_cols = [c for c in (CANONICAL_36_COLUMNS if any(c in frame.columns for c in CANONICAL_EXTRA_COLUMNS) else CANONICAL_COLUMNS) if c in frame.columns]
         candidates = frame.loc[frame["timestamp"].eq("timestamp")]
-        repeated = int(candidates.eq(CANONICAL_COLUMNS, axis="columns").all(axis=1).sum())
+        repeated = int(candidates[check_cols].eq(check_cols, axis="columns").all(axis=1).sum()) if len(candidates) else 0
         if repeated:
             errors.append(f"Repeated header rows: {repeated}")
-        for column in CANONICAL_COLUMNS:
+        for column in check_cols:
             values = frame[column].str.strip()
             missing = values.str.lower().isin(MISSING)
             stats = {"file": info["file"], "column": column, "rows": len(frame),
@@ -170,9 +175,10 @@ def validate_streaming(root, *, batch_size=65536, date_order=DATE_ORDER):
         try:
             with file.open(encoding="utf-8-sig", newline="") as stream:
                 header = next(csv.reader(stream), [])
-            header_ok = header == CANONICAL_COLUMNS
+            header_ok = header == CANONICAL_COLUMNS or header == CANONICAL_36_COLUMNS
             if not header or len(set(header)) != len(header):
                 raise ValueError("Missing or duplicate CSV column names")
+            target_reindex = CANONICAL_36_COLUMNS if any(c in header for c in CANONICAL_EXTRA_COLUMNS) else CANONICAL_COLUMNS
             reader = arrow_csv.open_csv(str(file),
                 read_options=arrow_csv.ReadOptions(block_size=4 * 1024 * 1024, use_threads=False),
                 convert_options=arrow_csv.ConvertOptions(
@@ -181,7 +187,7 @@ def validate_streaming(root, *, batch_size=65536, date_order=DATE_ORDER):
                 for record in reader:
                     for offset in range(0, len(record), batch_size):
                         frame = record.slice(offset, batch_size).to_pandas(types_mapper=pd.ArrowDtype)
-                        frame = frame.reindex(columns=CANONICAL_COLUMNS, fill_value="")
+                        frame = frame.reindex(columns=target_reindex, fill_value="")
                         frame.attrs["files"] = [dict(file=name, start=0, stop=len(frame),
                                                     header_ok=header_ok, error="")]
                         reports = validate_dataframe(frame, date_order=date_order)

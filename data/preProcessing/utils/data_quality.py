@@ -673,7 +673,7 @@ def build_manifest(inputs, output, *, hikari=None, pdmfc=None, counter_evidence=
             with pq.ParquetFile(path) as file:
                 batches = file.iter_batches(batch_size=batch_size)
                 if counter_evidence is not None and resolved in ton_paths:
-                    from model.neural.counter_evidence import enrich_counter_batches
+                    from models.neural.pipeline.data_repair.counter_evidence import enrich_counter_batches
                     batches = enrich_counter_batches(batches, counter_evidence)
                 for batch in batches:
                     if index < completed:

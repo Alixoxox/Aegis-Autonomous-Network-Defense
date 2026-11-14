@@ -9,7 +9,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from data.preProcessing.ingest_attack_datasets import (
+from data.preProcessing.adapters.ingest_attack_datasets import (
     ingest_aci_iot_2023,
     ingest_cloud_ddos_2024,
     ingest_insdn,

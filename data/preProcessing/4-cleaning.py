@@ -13,15 +13,17 @@ from pyarrow import parquet as pq
 
 from config import CLEANING_OUTPUT_DIR, NORMALIZED_DIR, RAW_DIR
 from data.preProcessing.utils.cleaning import TEXT_COLUMNS, load_clean_dataframe, write_clean_streaming
-from data.preProcessing.utils.schema import CANONICAL_COLUMNS
+from data.preProcessing.utils.schema import CANONICAL_COLUMNS, CANONICAL_36_COLUMNS
 
 
 def save_clean_dataframe(data, output_dir):
     """Save the final dataset and CSV/Markdown cleaning reports."""
     output = Path(output_dir)
-    if list(data.columns) != CANONICAL_COLUMNS:
-        raise ValueError("Cleaned data must have exactly the canonical 32 columns")
-    for column in set(CANONICAL_COLUMNS) - TEXT_COLUMNS:
+    cols = list(data.columns)
+    if cols not in (CANONICAL_COLUMNS, CANONICAL_36_COLUMNS):
+        if not (set(CANONICAL_COLUMNS).issubset(cols) and set(cols).issubset(CANONICAL_36_COLUMNS)):
+            raise ValueError("Cleaned data must have canonical 32 or 36 columns")
+    for column in set(cols) - TEXT_COLUMNS - {"family_benign_reserved"}:
         values = data[column].array.__arrow_array__()
         invalid = pc.and_(pc.is_valid(values), pc.or_(pc.invert(pc.is_finite(values)), pc.less(values, 0)))
         if pc.any(invalid).as_py():
@@ -31,12 +33,12 @@ def save_clean_dataframe(data, output_dir):
     pd.DataFrame(info["files"]).to_csv(output / "cleaning_files.csv", index=False)
     pd.DataFrame(info["sources"]).to_csv(output / "cleaning_sources.csv", index=False)
     pd.DataFrame(info["excluded"], columns=["file", "reason"]).to_csv(output / "cleaning_excluded.csv", index=False)
-    missing = pd.DataFrame({"column": CANONICAL_COLUMNS,
-                            "missing": [int(data[column].isna().sum()) for column in CANONICAL_COLUMNS]})
+    missing = pd.DataFrame({"column": cols,
+                            "missing": [int(data[column].isna().sum()) for column in cols]})
     missing.to_csv(output / "cleaning_missing.csv", index=False)
     # Construct directly from Arrow columns to avoid copying the full frame or serializing attrs.
-    table = pa.Table.from_arrays([data[column].array.__arrow_array__() for column in CANONICAL_COLUMNS],
-                                 names=CANONICAL_COLUMNS)
+    table = pa.Table.from_arrays([data[column].array.__arrow_array__() for column in cols],
+                                 names=cols)
     temporary = output / "cleaned.parquet.tmp"
     pq.write_table(table, temporary, compression="zstd")
     temporary.replace(output / "cleaned.parquet")

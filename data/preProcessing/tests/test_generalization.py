@@ -63,7 +63,7 @@ class WorkflowTests(unittest.TestCase):
         # A fixed new CSV intake deliberately changes only the tail input.
         provenance['inputs'][-2]['path']='fixed-hikari2022.parquet'
         provenance['weighting']='equal_dataset'
-        model_code=next(key for key in provenance['code'] if key.replace('\\','/')=='model/neural/data.py')
+        model_code=next(key for key in provenance['code'] if 'data.py' in key.replace('\\','/'))
         provenance['code'][model_code]='new-training-only-weight-code'
         signature=workflow_v2._signature(provenance)
         destination=self.root/'migrated'
@@ -450,8 +450,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_tiny_combined_training_export_reload(self):
         """Actual A/S iterators and optimizer, using only small temporary fixtures."""
-        from model.neural import training
-        from model.neural.inference import load_detector, predict_features
+        from models.neural import training
+        from models.neural.inference import load_detector, predict_features
         original = pq.read_table(self.inputs[0]).to_pandas()
         donors = pd.concat([original.iloc[[1]]] * 40, ignore_index=True)
         donors['duration'] = np.arange(40, dtype=float) + 10

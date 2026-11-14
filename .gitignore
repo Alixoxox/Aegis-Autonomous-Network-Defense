@@ -12,8 +12,10 @@ __pycache__/
 *.page
 DMatrix*
 data/scapy/output/
+data/data_repair_*/
 model/base/output/
 model/neural/output/*
+model/champion/*
 !model/neural/output/audit/
 data/preProcessing/outputs/generalization_*/
 data/preProcessing/outputs/data_repair_*/

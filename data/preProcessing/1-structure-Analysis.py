@@ -1,6 +1,12 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 from config import NORMALIZED_DIR
 
 ROOT_FOLDER = NORMALIZED_DIR
+ROOT_FOLDER.mkdir(parents=True, exist_ok=True)
 
 output_file = ROOT_FOLDER / "csv_formats.txt"
 

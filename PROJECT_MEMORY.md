@@ -2,7 +2,7 @@
 
 Working context for Aegis, kept so later sessions do not have to rediscover it.
 This is orientation material, not a results report. Authoritative numbers live in
-`model/xgb_study/summary.md` and `model/xgb_study/output/final_eval/results.csv`.
+`models/xgb_study/summary.md` and `models/xgb_study/output/final_eval/results.csv`.
 
 ## What the project is
 
@@ -42,20 +42,19 @@ cleaning bug; it is handled by the separate label-audit/relabel work (`label_aud
 
 ## Models
 
-- Current champion: `model/neural/output/final_champion_v5_production/`
-  (Stage B Behavioral-21 XGBoost, 800 rounds of 850, empirical peak selection score 1.2454, 70% attack / 30% benign gradient weighting, 21 universal features with true missingness and rate clamping; primary threshold `0.3836` + multi-environment guardrail with duration and port-445 gating, test recall 84.51% / precision 86.35% / F1 85.42% / FPR 2.58% / AUROC 0.9747, unseen zero-day diagnostic recall 92.55% / precision 98.21% / F1 95.29% / AUROC 0.9540; external PDMFC clean background FPR 4.67% / precision 97.95%; commercial enterprise recall: 99.5% Malware, 100% Fortinet, 99.6% Splunk, 99.9% UNSW, 100% HIKARI).
-- Predecessor backup (preserved): `model/neural/output/safe_champion_v4_pre_enterprise/` (frozen pre-enterprise baseline, immediately loadable via `load_detector()`).
-- Purged obsolete runs: `data_repair_v2` and `data_repair_v3` deleted (reclaimed 6.50 GB disk space).
-- Legacy neural IDS: raw-only MLP + benign-only autoencoder, seed 42. Autoencoder improvement deferred to separate phase.
-- Logistic baseline: saved results and inference helpers in `model/base/`.
-- Generalization comparison: `model/neural/combined.py`; reliability-aware features, MLP,
-  shared autoencoder, XGBoost comparator. Selected XGBoost in
-  `model/neural/output/generalization_combined/`.
-- Unseen study: `model/xgb_study/` (GPU XGBoost feature/weight ablations, LODO, MLP and
-  autoencoder comparisons, frozen test/unseen evaluation). Final model is XGBoost,
-  R+A+S, legacy `no_missing` (35 features), `scale_pos_weight` 0.76,
-  `colsample_bytree` 0.5, no autoencoder, threshold from validation (pooled benign
-  FPR <= 1%), seed 42.
+- Current champion: `models/champion/`
+  (Stage B Behavioral-21 XGBoost, 800 rounds, 4.18 MB standalone production release bundle, empirical peak selection score 1.2454, 70% attack / 30% benign gradient weighting, 21 universal features with true missingness and rate clamping; primary threshold `0.3836` + multi-environment guardrail with duration and port-445 gating, test recall 84.51% / precision 86.35% / F1 85.42% / FPR 2.58% / AUROC 0.9747, unseen zero-day diagnostic recall 92.55% / precision 98.21% / F1 95.29% / AUROC 0.9540; external PDMFC clean background FPR 4.67% / precision 97.95%; commercial enterprise recall: 99.5% Malware, 100% Fortinet, 99.6% Splunk, 99.9% UNSW, 100% HIKARI). Includes self-contained `verify_champion.py` and `stress_test_champion.py` (exposed as console scripts `aegis-verify` and `aegis-stress`).
+- Clean separation of neural and xgboost_final:
+  - **Production XGBoost Engine (`models/xgboost_final/`):** Pure Python package completely free of PyTorch runtime dependencies. Implements 21 universal behavioral features (`features.py`), native C++ margin inference (`tree_utils.py`), multi-environment inference guardrails (`guardrails.py`), and high-performance streaming training (`train.py`, `inference.py`).
+  - **Deep Learning Research & Autoencoder IDS (`models/neural/`):** Preserved as Defense Pillar 3 for thesis/defense (`mlp/`, `autoencoder/`, and `pipeline/`). Contains PyTorch-based residual MLP classifiers and unsupervised novelty autoencoders for benign anomaly detection. Strictly isolated from production tree deployment.
+- Master defense guide: `models/README.md` and `models/MODELS.md` (detailed thesis/defense roadmap mapping all 5 approaches: `base_logistic/`, `xgb_study/`, `neural/`, `lightgbm/`, and `champion/`).
+- Unified test suite: `models/tests/` (150 unit and regression tests spanning all models; 280 tests project-wide across models, data, feature engineering, and scapy).
+- Data repository: `data/data_repair_v5/` (canonical splits and 21-feature parquets for training, selection, calibration, test, and unseen diagnostic).
+- Scratch directory: `scratch/` eliminated completely; all reproduction scripts live inside `models/champion/`.
+- Purged obsolete runs & large scratch files: `data_repair_v2`, `data_repair_v3`, `data_repair_v4`, and `safe_champion_v4_pre_enterprise` purged (reclaiming ~9.8 GB total disk space). Model release bundle decoupled from experimental autoencoder and live packet engine.
+- Classical Logistic baseline (preserved for defense): `models/base_logistic/` (linear classification baseline).
+- Unseen feature ablation study (preserved for defense): `models/xgb_study/` (GPU XGBoost feature/weight ablations, LODO, MLP and autoencoder comparisons).
+- LightGBM & Domain Normalization (preserved for defense): `models/lightgbm/` (group-mate benchmarks and ablation results).
 
 ## Evaluation design
 
@@ -90,7 +89,7 @@ on unseen would be leakage.
 5. **Windows SMB false positive collision:** WannaCry SMB propagation signatures share RST flags with benign Windows file sharing. Balanced threshold (+0.384) keeps test FPR at 1.80%.
 6. **Autoencoder underfitting (5 epochs):** Deferred to separate phase. The 5-epoch baseline was under-trained; 30-epoch prototype showed 1,000x loss reduction and AUROC jump to 0.8634.
 
-See `model/xgb_study/DIAGNOSIS.md` for the full diagnosis, caveats and what not to claim.
+See `models/xgb_study/DIAGNOSIS.md` for the full diagnosis, caveats and what not to claim.
 
 ## Vocabulary (from `CONTEXT.md`)
 
@@ -106,4 +105,4 @@ suspicious or unknown traffic.
 - Entire Git history is under the single identity `Alixoxox`; Git cannot attribute work
   to individual teammates, and no ownership notes exist in the repo.
 - Outputs (Parquet, baseline outputs, neural artifacts/logs) are gitignored; audit reports
-  under `model/neural/output/audit/` are not. Check `git status` before adding artifacts.
+  under `models/neural/output/audit/` are not. Check `git status` before adding artifacts.

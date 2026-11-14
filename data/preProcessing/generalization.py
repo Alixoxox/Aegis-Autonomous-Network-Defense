@@ -18,7 +18,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import psutil
 
-from model.neural import data, training
+from models.neural import data, training
 from data.preProcessing.utils import dataset_pool as pool
 from data.preProcessing.feature_engineering.pipeline import StreamingPreprocessor
 
@@ -172,7 +172,7 @@ def supplementary_inputs(config, experiment):
 
 
 def _frames(paths, evidence, extra_numeric=(), with_identity=False):
-    from model.neural.counter_evidence import enrich_counter_batches
+    from models.neural.counter_evidence import enrich_counter_batches
     from collections import deque
     identities = deque()
     def tables():
@@ -306,7 +306,8 @@ def reuse_canonical_prefix(source_output, destination, provenance, signature):
     if any(old.get(key)!=provenance.get(key) for key in invariant_keys):
         raise ValueError('Canonical reuse split/features/evidence settings changed')
     allowed={'data/preProcessing/generalization.py','data/preProcessing/utils/intake.py',
-             'data/preProcessing/utils/cic_audit.py','data/preProcessing/utils/ambiguity.py','model/neural/data.py'}
+             'data/preProcessing/utils/cic_audit.py','data/preProcessing/utils/ambiguity.py',
+             'model/neural/data.py','models/neural/pipeline/core/data.py','models/neural/pipeline/data.py'}
     old_code={key.replace('\\','/'):value for key,value in old['code'].items()}
     new_code={key.replace('\\','/'):value for key,value in provenance['code'].items()}
     for key in set(old_code)|set(new_code):
@@ -440,7 +441,7 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                           Path(__file__).parent/'utils/cic_audit.py',
                           Path(__file__).parent/'utils/ambiguity.py',
                           Path(__file__).parent/'utils/hikari_quality.py',
-                          data.ROOT/'model/neural/data.py',data.ROOT/'model/neural/counter_evidence.py',
+                          data.ROOT/'models/neural/pipeline/core/data.py',data.ROOT/'models/neural/pipeline/data_repair/counter_evidence.py',
                           data.ROOT/'data/scapy/utils/context.py')},
                       extra_numeric=list(extra_numeric),
                       forbidden_development_sources=sorted(forbidden_development_sources),

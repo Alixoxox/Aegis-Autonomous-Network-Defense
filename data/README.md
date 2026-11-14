@@ -62,10 +62,13 @@ Raw data, Parquet files, Scapy outputs, and model exports are not shared through
 Transfer the required artifacts separately, and keep the saved preprocessor and its
 JSON manifest with any trained model.
 
-## Processing order
+## Processing order: Stage A vs Stage B
 
-Script numbering is historical. Feature engineering runs after splitting, label merging,
-and optional training augmentation.
+The Aegis data pipeline consists of two distinct generations:
+
+### Stage A: Historical Sequential Pipeline (Scripts 1-8)
+
+Script numbering reflects the original linear batch pipeline for academic datasets:
 
 | Step | Entry point | Result |
 | --- | --- | --- |
@@ -77,11 +80,26 @@ and optional training augmentation.
 | Write splits | `preProcessing/6-split-write.py` | Train, validation, test, unseen test, unknown |
 | Merge families | `preProcessing/7-label-merge.py` | `attack_family` metadata |
 | Augment train | `preProcessing/8-augment-train.py` | Separate generated additions |
-| Fit/transform features | `preProcessing/5-features.py` | Shared train-fitted artifact and model-ready Parquets |
-| Train/evaluate IDS | [Neural workflow](../model/neural/README.md) | Detector, novelty model, metrics and export |
+| Fit/transform features | `preProcessing/5-features.py` | Shared train-fitted artifact and 65-feature Parquets (30 numeric, 30 missingness, 5 protocol) |
+| Train/evaluate IDS | [Models guide](../models/README.md) / [Neural workflow](../models/neural/README.md) | Detector, novelty model, metrics and export |
 
 Existing cleaned and feature-ready outputs can be reused. Do not rerun earlier stages
 merely to load or evaluate a saved detector.
+
+### Stage B: Enterprise Ingestion Adapters & Generalization Pipeline
+
+Stage B replaces manual sequential execution with modern, high-throughput enterprise adapters and automated generalization orchestration:
+
+1. **Enterprise Telemetry Adapters (`preProcessing/adapters/`):**
+   - `ingest_enterprise_datasets.py`: Universal adapter for commercial enterprise network telemetry (NetFlow v9/IPFIX, Zeek `conn.log`, LANL authentication traces). Features schema-invariant mapping, TCP flag bitmask unpacking (`0x02` SYN, `0x10` ACK, `0x04` RST, `0x01` FIN, `0x08` PSH), Zeek connection state decoding (`S0`, `SF`, `REJ`, `RSTO`), RFC 1918 private address and East-West lateral movement classification, and microsecond rate clamping (`sanitize_flow_rates`).
+   - `ingest_company_telemetry.py`: Ingests commercial Fortinet FortiGate enterprise firewall traffic (`botsv1.fgt_traffic.csv.gz`), Splunk Active Directory protocol streams (LDAP, SMB, HTTP), and live Windows enterprise malware captures (WannaCry SMB 445 sweeps, Trickbot C2 & reconnaissance).
+   - `ingest_attack_datasets.py`: Audited canonical adapters for non-overlapping Stage B attack datasets (ACI-IoT, InSDN, USB-IDS, Cloud-DDoS).
+   - `ingest_splunk_bots.py`: Enterprise parser and adapter for Splunk BOTSv1 datasets.
+2. **Generalization Pipeline (`preProcessing/generalization.py`):**
+   - Unifies canonical Parquets across academic, enterprise, and malware sources.
+   - Enforces coverage policies (`coverage_v5` through `coverage_v8`) with strict zero-day attack family isolation (`diagnostic.parquet`).
+   - Implements role policies (`selection_calibration_v3`) for disjoint threshold selection and calibration.
+   - Extracts the 21 universal behavioral features (`data/data_repair_v5/`) used directly by the production champion (`models/champion/`) and XGBoost engine (`models/xgboost_final/`).
 
 ### Normalization, validation, and cleaning
 
@@ -206,8 +224,9 @@ new independent attack behavior.
 `preProcessing/generalization.py` prepares an isolated grouped split from the existing
 cleaned pool plus the downloaded HIKARI2022 and PDMFC CSVs. Intake, split rules, and the
 CIC audit live in `preProcessing/utils/`; data tests live in `preProcessing/tests/`, with
-feature tests beside feature engineering. Neural architectures, training, and their tests
-remain under `model/neural/`.
+feature tests beside feature engineering. Architectures and training pipelines live under
+`models/` (specifically `models/neural/` for neural IDS, `models/xgboost_final/` for the
+production tree engine, and `models/tests/` for the unified model test suite).
 
 The CLI defaults to `--role-policy selection_calibration_v3`: original validation groups
 are assigned approximately 50:50 to checkpoint selection and final calibration using seed
@@ -237,7 +256,7 @@ python -u -m data.preProcessing.generalization --output data/preProcessing/outpu
 ```
 
 Preparation artifacts and fitted transforms stay in that data output directory; model
-checkpoints/exports go under `model/neural/output/generalization_v2/`. The command
+checkpoints/exports go under `models/neural/output/generalization_v2/`. The command
 prepares data only; add `--train` when full training is wanted. Preparation uses bounded
 batches and verified existing ToN byte evidence. Reuse the same command to resume;
 changed inputs, code, or settings require a fresh output directory. One writer is allowed
@@ -289,7 +308,12 @@ possible flow representations lack signal. Missing endpoint and attack-window ev
 remains an explicit limitation.
 
 ```powershell
-python -m unittest discover -s data/preProcessing/tests -t .
-python -m unittest discover -s model/neural/tests -t .
-python -m unittest discover -s data/preProcessing/feature_engineering/tests
+# Run individual test suites (280 tests total across repository):
+python -m unittest discover -s models/tests -t .                         # 150 model tests
+python -m unittest discover -s data/preProcessing/tests -t .              # 104 data tests
+python -m unittest discover -s data/preProcessing/feature_engineering/tests # 22 feature tests
+python -m unittest discover -s data/scapy/tests                          # 4 scapy tests
+
+# Or run all 280 tests unified via pytest:
+pytest
 ```

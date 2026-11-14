@@ -104,7 +104,7 @@ Both Scapy experiments use the exact same S. Every experiment uses the same real
 `validation.parquet`, `test.parquet`, and `unseen_test.parquet`; files are read together by
 the trainer, so this workflow does not duplicate the real dataset. The historical logistic
 benchmark evaluated all four configurations. The current
-[neural IDS](../../model/neural/README.md) has completed raw only; its three supplement
+[neural IDS](../../models/neural/README.md) has completed raw only; its three supplement
 configurations remain deferred. Its loss weights temper source size and balance available
 binary classes and attack families without removing real ToN-IoT rows. The existing Scapy
 file is not used in that completed raw neural run.

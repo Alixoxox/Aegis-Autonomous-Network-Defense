@@ -94,7 +94,7 @@ def build_registry(inputs,output,*,feature_set='full',drop_ports=False,usage='tr
         if index<completed: raise ValueError('Ambiguity cursor exceeds input')
         groups,conflicts,rows=connection.execute('SELECT COUNT(*),COALESCE(SUM(benign>0 AND attack>0),0),COALESCE(SUM(CASE WHEN benign>0 AND attack>0 THEN benign+attack ELSE 0 END),0) FROM observations').fetchone()
         selected=int(dict(connection.execute('SELECT key,value FROM metadata'))['rows'])
-    from model.neural.data import _json
+    from models.neural.pipeline.core.data import _json
     saved=dict(signature=signature,sha256=_hash(output),provenance=provenance,hikari_rows=selected,
         observation_groups=groups,conflicting_groups=conflicts,conflicting_rows=rows,
         limitation='Exact selected unscaled observed-feature conflicts before imputation; absence of flags does not prove separability. Labels and rows retained.')

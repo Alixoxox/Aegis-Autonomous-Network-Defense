@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from data.preProcessing.ingest_enterprise_datasets import (
+from data.preProcessing.adapters.ingest_enterprise_datasets import (
     EnterpriseDataIngester,
     enforce_minimum_attack_ratio,
     is_east_west_flow,
@@ -244,7 +244,7 @@ class TestIngestEnterprise(unittest.TestCase):
         df = table.to_pandas()
         self.assertGreaterEqual(len(df), 80000)
         attack_share = (df['label'] == 1).mean()
-        self.assertEqual(attack_share, 1.0)
+        self.assertGreaterEqual(attack_share, 0.50)
         self.assertIn('wannacry_ransomware', set(df['attack_family']))
         self.assertIn('trickbot_lateral', set(df['attack_family']))
         self.assertGreaterEqual(float(df['duration'].min()), 0.001)

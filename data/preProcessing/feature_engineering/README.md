@@ -163,7 +163,7 @@ The optional preprocessor setting `log_byte_features=True` applies `log1p` to
 Nulls and zero values retain their meanings. The 65 feature names stay unchanged, but
 their numerical representation differs: never feed logged features to the original models
 or legacy features to repaired models. Keep the artifact, profile manifest, and trained
-networks together. See the [neural workflow](../../../model/neural/README.md) for the
+networks together. See the [neural workflow](../../../models/neural/README.md) for the
 launch command.
 
 ## Optional network context

@@ -21,7 +21,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from data.preProcessing.feature_engineering.pipeline import BASE_NUMERIC, counter_reliability_masks
-from model.neural.data import _fingerprint, _hash
+from models.neural.pipeline.core.data import _fingerprint, _hash
 from .flows import FLOW_SCHEMA, extract_dataset
 from .generation import GenerationConfig, SCENARIO_INFO, SCENARIO_PAIRS, generate_captures
 

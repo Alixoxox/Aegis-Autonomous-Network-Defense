@@ -271,7 +271,7 @@ def build_context_index(input_path, index_path, *, batch_size=32768, window_seco
     read. The main Parquet stays in original row order and is never rewritten.
     """
     import pyarrow.parquet as pq
-    from model.neural.data import _fingerprint, _hash, _json
+    from models.neural.pipeline.core.data import _fingerprint, _hash, _json
     input_path, index_path = Path(input_path).resolve(), Path(index_path).resolve()
     if input_path == index_path or index_path in input_path.parents or input_path in index_path.parents:
         raise ValueError('Context output overlaps the source file')
@@ -354,7 +354,7 @@ def build_context_index(input_path, index_path, *, batch_size=32768, window_seco
 class FlowContextReader:
     """Attach indexed context to bounded batches in the original Parquet order."""
     def __init__(self, index_path):
-        from model.neural.data import _hash
+        from models.neural.pipeline.core.data import _hash
         path=Path(index_path)
         manifest=json.loads(path.with_suffix('.json').read_text(encoding='utf-8'))
         if manifest['sha256'] != _hash(path): raise ValueError('Context index fingerprint changed')

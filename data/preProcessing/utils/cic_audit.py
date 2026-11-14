@@ -90,7 +90,7 @@ def inventory_originals(output_dir=DEFAULT_OUTPUT, raw_roots=None, full_hash=Fal
                                'Prefix hashes fingerprint inspected bytes only; they do not identify entire files.',
                                'Sampled label absence cannot establish whole-file absence, including Attempted annotations.',
                                'Attempted-to-benign conversion requires release-specific documented semantics and is not applied.'])
-    from model.neural.data import _json
+    from models.neural.pipeline.core.data import _json
     output_dir.mkdir(parents=True,exist_ok=True)
     _json(output_dir/'raw_inventory.json',manifest)
     lines=['# Installed CIC CSV inventory','',f'Files found: {len(records)}; labels modified: 0.',
@@ -162,7 +162,7 @@ def diagnose_features(input_path, output_dir, batch_size=32768, sample_rows=1000
     from sklearn.metrics import roc_auc_score
     from data.preProcessing.feature_engineering.pipeline import FlowFeatures, NUMERIC, REQUIRED
     from data.preProcessing.utils.splits import observation_groups
-    from model.neural.data import _fingerprint, _json, _hash
+    from models.neural.pipeline.core.data import _fingerprint, _json, _hash
     if batch_size < 1 or not 1 <= sample_rows <= 100000:
         raise ValueError('Positive batch size and sample_rows between 1 and 100000 required')
     input_path,output_dir=Path(input_path).resolve(),Path(output_dir).resolve()

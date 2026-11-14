@@ -46,7 +46,7 @@ def augment_train(input_path, output_path, report_path=None, seed=42, *, family_
     import joblib
     from data.preProcessing.feature_engineering.pipeline import FlowFeatures, NUMERIC
     from data.scapy.utils.context import CONTEXT_COLUMNS
-    from model.neural.inference import prepare_values
+    from models.neural.pipeline.core.inference import prepare_values
     input_path, output_path = Path(input_path), Path(output_path)
     report_path = Path(report_path) if report_path else output_path.parent / 'augmentation_report.csv'
     if isinstance(family_cap,bool) or not isinstance(family_cap,int) or family_cap<1:
@@ -147,7 +147,10 @@ def augment_train(input_path, output_path, report_path=None, seed=42, *, family_
                     synthetic[name]=pd.Series(pa.array(mixed,type=dtype,from_pandas=True),dtype=pd.ArrowDtype(dtype))
                 for rate,left,right in (('flow_bytes_per_sec','fwd_bytes','bwd_bytes'),('flow_packets_per_sec','fwd_packets','bwd_packets')):
                     valid=synthetic[rate].notna()&synthetic[left].notna()&synthetic[right].notna()&synthetic.duration.gt(0)
-                    calculated=(pd.to_numeric(synthetic[left]).astype(float)+pd.to_numeric(synthetic[right]).astype(float))/pd.to_numeric(synthetic.duration).astype(float)
+                    safe_dur=np.maximum(pd.to_numeric(synthetic.duration).astype(float), 0.001)
+                    calculated=(pd.to_numeric(synthetic[left]).astype(float)+pd.to_numeric(synthetic[right]).astype(float))/safe_dur
+                    if rate == 'flow_packets_per_sec':
+                        calculated = np.clip(calculated, 0.0, 20000.0)
                     synthetic[rate]=synthetic[rate].where(~valid,calculated)
                 synthetic['is_synthetic']=True
                 for name in CONTEXT_COLUMNS:

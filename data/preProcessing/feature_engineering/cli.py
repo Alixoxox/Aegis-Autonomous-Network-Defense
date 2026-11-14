@@ -15,10 +15,13 @@ import sklearn
 from .pipeline import BASE_NUMERIC, CONTEXT_COLUMNS, NUMERIC, REQUIRED, StreamingPreprocessor, build_pipeline
 
 BATCH_SIZE = 65536
-PASSTHROUGH = ["timestamp", "src_ip", "src_port", "dst_ip", "dst_port", "label", "attack_category",
-               "attack_technique", "source_dataset", "attack_family", "is_synthetic",
-               "capture_id", "parent_capture_id", "scenario", "coverage_level", "requires_context",
-               "training_eligible", "stage", "reference_dataset", "target_attack_family", *CONTEXT_COLUMNS]
+PASSTHROUGH = [
+    "timestamp", "src_ip", "src_port", "dst_ip", "dst_port", "label", "attack_category",
+    "attack_technique", "source_dataset", "attack_family", "is_synthetic",
+    "capture_id", "parent_capture_id", "scenario", "coverage_level", "requires_context",
+    "training_eligible", "stage", "reference_dataset", "target_attack_family",
+    "fwd_ip_bytes", "bwd_ip_bytes", "family_benign_reserved", *CONTEXT_COLUMNS,
+]
 
 
 def check_file(path, allow_empty=False):

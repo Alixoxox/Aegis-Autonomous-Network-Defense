@@ -9,9 +9,9 @@ import numpy as np
 import pandas as pd
 import torch
 
-from model.neural.inference import (build_classifier, build_autoencoder, load_detector,
-                                   predict_features, predict_flows)
-from model.neural import training
+from models.neural.inference import (build_classifier, build_autoencoder, load_detector,
+                                     predict_features, predict_flows)
+from models.neural import training
 from data.preProcessing.feature_engineering.pipeline import (BASE_NUMERIC, StreamingPreprocessor,
     SelectedPreprocessor, select_feature_names, select_features)
 from data.scapy.utils.context import StreamingFlowContext
