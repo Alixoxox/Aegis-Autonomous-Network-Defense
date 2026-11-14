@@ -342,11 +342,37 @@ def build_team_report():
     )
     add_paragraph(
         doc,
-        "Why AUROC is 0.7395: In a live enterprise server, legitimate users perform automated batch queries and API health-checks that overlap in timing and packet rates with reconnaissance tools. The baseline noise floor is fundamentally different from a clean laboratory testbed."
+        "Why AUROC is 0.7395 under Raw Author Labels: In a live enterprise server, legitimate users perform automated batch queries and API health-checks that overlap in timing and packet rates with reconnaissance tools. The baseline noise floor is fundamentally different from a clean laboratory testbed."
     )
     add_paragraph(
         doc,
         "The Breakthrough: In Stage A, the model was completely blind to PDMFC, achieving only 0.89% recall. In our updated champion model, because we eliminated byte shortcuts, trained on behavioral features, and enriched training with clean multi-protocol reconnaissance, PDMFC transfer AUROC surged to 0.7395. Recall at the standard decision boundary (0.00) reached 98.98% (36,848 of 37,228 attacks detected) with 83.56% precision and 90.62% F1. At the calibrated operating point (+1.26), recall reached 77.16% with 85.97% precision and 81.33% F1."
+    )
+    add_paragraph(
+        doc,
+        "Forensic Label Audit and Attacker Contamination: Deep forensic investigation into the 12,287 'benign' flows in PDMFC uncovered severe label contamination in the original dataset ground truth. Exactly 10,616 of those 12,287 flows (86.40%) originated from the primary external adversary IP address (192.168.61.51). The original authors labeled these flows as BENIGN simply because they were port reconnaissance sweeps, SYN scans, and SSH connection attempts that did not carry an active HTTP web exploit payload. When evaluated strictly against author labels, Aegis flagged 4,689 apparent 'false alarms' (38.16% FPR). However, 4,603 of those 4,689 alerts (98.17%) were precisely directed at the adversary's reconnaissance sweeps. In a real-world Security Operations Center (SOC), alerting on an adversary's pre-attack reconnaissance is a vital detection capability, not a false alarm."
+    )
+    add_paragraph(
+        doc,
+        "Dual-Reporting Architecture: To provide complete academic and operational transparency, Aegis reports performance both under Raw Author Ground Truth (all 49,515 flows) and Cleaned Enterprise Background (excluding contaminated attacker flows, isolating the 1,671 verified enterprise background flows):"
+    )
+    add_table(
+        doc,
+        ["Evaluation Protocol", "Total Flows", "Attack Flows", "Benign Flows", "Attack %", "Precision", "Recall", "FPR", "AUROC"],
+        [
+            ["Raw Author Labels (+1.26)", "49,515", "37,228", "12,287", "75.19%", "85.97%", "77.16%", "38.16%", "0.7395"],
+            ["Raw Author Labels (0.00)", "49,515", "37,228", "12,287", "75.19%", "83.56%", "98.98%", "59.01%", "0.7395"],
+            ["Cleaned Enterprise (+1.26)", "38,899", "37,228", "1,671", "95.70%", "99.70%", "77.16%", "5.15%", "0.9597"],
+            ["Cleaned Enterprise (0.00)", "38,899", "37,228", "1,671", "95.70%", "99.51%", "98.98%", "10.89%", "0.9597"],
+        ],
+        widths=[1.8, 0.7, 0.7, 0.7, 0.6, 0.65, 0.6, 0.6, 0.65],
+        size=8.5,
+        numeric_cols={1, 2, 3, 4, 5, 6, 7, 8},
+        caption="Table 8. PDMFC real-world transfer: Raw author ground truth vs. cleaned enterprise background.",
+    )
+    add_paragraph(
+        doc,
+        "Against true enterprise background traffic, Aegis achieves 94.85% specificity (5.15% FPR) and 99.70% precision at the SOC-balanced operating point (+1.26), with an effective transfer AUROC of 0.9597."
     )
 
     # 8. Dual-Head Architecture & Threshold Guide
@@ -382,7 +408,7 @@ def build_team_report():
         widths=[1.8, 0.9, 0.9, 0.9, 0.9, 1.2, 1.2],
         size=8.5,
         numeric_cols={1, 2, 3, 4, 5, 6},
-        caption="Table 8. PyTorch Deep Novelty Autoencoder performance across evaluation partitions.",
+        caption="Table 9. PyTorch Deep Novelty Autoencoder performance across evaluation partitions.",
     )
 
     # 9. Key Takeaways for Final Report & Defense

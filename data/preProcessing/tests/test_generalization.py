@@ -621,6 +621,43 @@ class WorkflowTests(unittest.TestCase):
     def test_rebuild_from_canonical_applies_coverage_v6_and_quarantines_corrupt(self):
         # First prepare under coverage_v5, append corrupt/split test cases into v5 canonical, then rebuild under coverage_v6.
         src_out = self.root / 'v5_exp'
+        def make_row(source, label=0, category='benign', **values):
+            result = {field.name: (None if pa.types.is_string(field.type) else 1)
+                      for field in pool.SCHEMA}
+            result.update(source_dataset=source, label=label, attack_category=category,
+                          protocol='tcp', timestamp='2019-04-24T12:00:00Z')
+            result.update(values)
+            return result
+
+        first = [
+            make_row('cic-2017/Monday-WorkingHours.csv'),
+            make_row('cic-2017/Thursday-WorkingHours-Morning-WebAttacks.csv', 1, 'cic:brute_force_web'),
+            make_row('cic-2017/Friday-DDos.csv', 1, 'cic:ddos'),
+            make_row('cic-2018/Friday-16-02-2018.csv', 0),
+            make_row('cic-2018/Wednesday-21-02-2018.csv', 1, 'cic:ddos'),
+            make_row('cic-2018/Wednesday-28-02-2018.csv', 0),
+            make_row('cic-2018/Friday-02-03-2018.csv', 1, 'cic:bot'),
+            make_row('UWF-ZeekData/UWF-ZeekData24', 1, 'mitre:reconnaissance'),
+            make_row('UWF-ZeekData/UWF-ZeekDataFall24', 0),
+            make_row('UWF-ZeekData/UWF-HostData25', 0),
+            make_row('UWF-ZeekData/UWF-ZeekDataSum25-1', 0),
+        ]
+        pq.write_table(pa.Table.from_pylist(first, schema=pool.SCHEMA), self.inputs[0])
+        ton_rows = [
+            make_row('Processed_Network_dataset/one.csv', label=0, attack_category='benign',
+                     timestamp='2019-04-24T12:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=0, attack_category='benign',
+                     timestamp='2019-04-25T10:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=1, attack_category='ton_iot:scanning',
+                     timestamp='2019-04-25T12:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=0, attack_category='benign',
+                     timestamp='2019-04-26T12:00:00Z', duration=2),
+            make_row('Processed_Network_dataset/one.csv', label=1, attack_category='ton_iot:scanning',
+                     timestamp='2019-04-27T12:00:00Z', duration=2),
+        ]
+        pq.write_table(pa.Table.from_pylist(ton_rows, schema=pool.SCHEMA), self.inputs[3])
+        pq.write_table(pa.table({'fwd_ip_bytes': [100.] * len(ton_rows),
+                                 'bwd_ip_bytes': [100.] * len(ton_rows)}), self.evidence)
         with patch.object(pool, 'INPUTS', self.inputs):
             workflow_v2.prepare(
                 src_out,

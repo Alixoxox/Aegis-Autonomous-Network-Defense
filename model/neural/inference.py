@@ -204,6 +204,7 @@ def predict_features(frame, detector, host_tracker=None, raw_context=None):
         allow_nan=allow_nan,
         novelty_numeric_clip=contract.get('novelty_numeric_clip', clip),
     )
+    boosts = np.zeros(len(scores), dtype=np.float64)
     if host_tracker is not None:
         source_df = raw_context if raw_context is not None else frame
         if 'src_ip' in source_df.columns:
@@ -212,13 +213,41 @@ def predict_features(frame, detector, host_tracker=None, raw_context=None):
             timestamps = source_df['timestamp'].to_numpy() if 'timestamp' in source_df.columns else [None] * len(src_ips)
             syn_flags = source_df['syn_flag'].to_numpy() if 'syn_flag' in source_df.columns else [False] * len(src_ips)
             ack_flags = source_df['ack_flag'].to_numpy() if 'ack_flag' in source_df.columns else [False] * len(src_ips)
-            boosts = np.zeros(len(scores), dtype=np.float64)
             for idx in range(len(scores)):
                 is_syn_only = bool(syn_flags[idx]) and not bool(ack_flags[idx])
                 _, boost = host_tracker.observe(src_ips[idx], dst_ports[idx], timestamps[idx], is_syn_only=is_syn_only)
                 boosts[idx] = boost
             scores = scores + boosts
     attack, unknown = scores >= contract['threshold'], errors >= contract['novelty_threshold']
+    guardrail = contract.get('behavioral_guardrail', {})
+    if guardrail.get('enabled', False):
+        low_thr = float(guardrail.get('low_threshold', -1.5))
+        frac_max = float(guardrail.get('fwd_packet_fraction_max', 0.5))
+        proto_name = guardrail.get('protocol_feature', 'protocol__protocol_tcp')
+        dur_max = guardrail.get('duration_max', None)
+        exclude_ports = guardrail.get('exclude_dst_ports', None)
+
+        tcp_idx = names.index(proto_name) if proto_name in names else None
+        frac_idx = names.index('numeric__fwd_packet_fraction') if 'numeric__fwd_packet_fraction' in names else None
+        dur_idx = names.index('numeric__duration') if ('numeric__duration' in names and dur_max is not None) else None
+        dst_idx = names.index('numeric__dst_port') if ('numeric__dst_port' in names and exclude_ports) else None
+
+        if tcp_idx is not None and frac_idx is not None:
+            is_proto = (raw_values[:, tcp_idx] == 1.0)
+            low_frac = (raw_values[:, frac_idx] <= frac_max)
+            guard_cond = (scores >= low_thr) & is_proto & low_frac
+            if dur_idx is not None:
+                guard_cond = guard_cond & (raw_values[:, dur_idx] <= float(dur_max))
+            if exclude_ports:
+                source_df = raw_context if raw_context is not None else frame
+                if 'dst_port' in source_df.columns:
+                    ports = pd.to_numeric(source_df['dst_port'], errors='coerce')
+                    guard_cond = guard_cond & (~ports.isin(exclude_ports).to_numpy())
+                elif dst_idx is not None:
+                    for p in exclude_ports:
+                        target_z = (p - 10729.013605496308) / 18345.44973036683
+                        guard_cond = guard_cond & ~(np.abs(raw_values[:, dst_idx] - target_z) < 1e-3)
+            attack = attack | guard_cond
     alert_policy = contract.get('alert_policy', 'classifier_only')
     if alert_policy == 'hybrid_full':
         alert = attack | unknown
@@ -244,6 +273,8 @@ def predict_features(frame, detector, host_tracker=None, raw_context=None):
         },
         index=frame.index,
     )
+    if host_tracker is not None:
+        result['scan_risk_boost'] = boosts
     if contract.get('contract_version', 1) >= 3:
         result['alert'] = alert
         result['alert_level'] = alert_level

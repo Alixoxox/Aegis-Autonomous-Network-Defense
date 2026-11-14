@@ -156,12 +156,20 @@ def evaluation_family(source_name):
         return 'PDMFC'
     if text.startswith('aci-iot-2023/'):
         return 'ACI-IoT-2023'
-    if text.startswith('bccc-cpacket-cloud-ddos-2024/'):
+    if text.startswith('bccc-cpacket-cloud-ddos-2024/') or 'cloud-ddos' in text or 'cloud_ddos' in text:
         return 'BCCC-CloudDDoS-2024'
     if text.startswith('usb-ids-1/'):
         return 'USB-IDS-1'
     if 'insdn' in text:
         return 'InSDN'
+    if 'enterprise_malware' in text:
+        return 'Enterprise-Malware'
+    if 'fortinet' in text:
+        return 'Fortinet-FortiGate'
+    if 'splunk_botsv1' in text:
+        return 'Splunk-BOTSv1'
+    if 'splunk' in text:
+        return 'Splunk-Corporate'
     return source_group(str(source_name))
 
 

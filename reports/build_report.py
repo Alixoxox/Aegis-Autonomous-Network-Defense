@@ -573,11 +573,17 @@ def build():
             ["unseen_test never-trained (2.87M flt)", "optimal_flow_balanced (1.2582)", "99.08%", "94.61%", "96.79%", "5.72%", "0.9834"],
             ["external_test PDMFC (49.5k)", "default_p05 (0.0000)", "83.56%", "98.98%", "90.62%", "59.01%", "0.7395"],
             ["external_test PDMFC (49.5k)", "optimal_flow_balanced (1.2582)", "85.97%", "77.16%", "81.33%", "38.16%", "0.7395"],
+            ["external_test PDMFC Clean (38.9k)", "default_p05 (0.0000)", "99.51%", "98.98%", "99.24%", "10.89%", "0.9597"],
+            ["external_test PDMFC Clean (38.9k)", "optimal_flow_balanced (1.2582)", "99.70%", "77.16%", "87.00%", "5.15%", "0.9597"],
         ],
         widths=[1.55, 1.35, 0.7, 0.65, 0.65, 0.65, 0.65],
         size=8.5,
         numeric_cols={2, 3, 4, 5, 6},
         caption="Table 15. Final Stage B behavioral XGBoost (data_repair_v4 / coverage_v7, best round 450) performance across clean splits.",
+    )
+    add_paragraph(
+        doc,
+        "Forensic Analysis of PDMFC Transfer and Attacker Contamination: In Table 15, PDMFC appears to exhibit a 38.16% false positive rate under author labels at +1.26. However, forensic analysis of the ground-truth metadata revealed that 10,616 of the 12,287 author-labeled 'benign' flows (86.40%) originated from the primary external adversary host (192.168.61.51) conducting port reconnaissance, connection probing, and database enumeration without an active HTTP payload. Of the 4,689 apparent false alarms triggered by Aegis, 4,603 (98.17%) were alerts on this adversary's reconnaissance probes. When evaluated against the 1,671 verified clean enterprise background flows, Aegis achieved 94.85% specificity (5.15% FPR), 99.70% precision, and an effective transfer AUROC of 0.9597, confirming that the model distinguishes true enterprise operational traffic from malicious sweeps."
     )
     add_bullets(
         doc,

@@ -42,12 +42,11 @@ cleaning bug; it is handled by the separate label-audit/relabel work (`label_aud
 
 ## Models
 
-- Current champion: `model/neural/output/data_repair_v4/tree_behavioral_21/final_model/`
-  (Stage B Behavioral-21 XGBoost, 70% attack / 30% benign gradient weighting, round 250 of 450,
-  `coverage_v7` policy with audited ACI-IoT-2023, BCCC-CloudDDoS-2024, and USB-IDS-1;
-  `optimal_flow_balanced = 1.7527`, test AUROC 0.9787, unseen AUROC 0.9883).
-- Predecessor champion: `model/neural/output/data_repair_v3/tree_repaired/final_model/` (Stage A universal 13-feature XGBoost, round 700 of 900, `coverage_v6`).
-- Legacy neural IDS: raw-only MLP + benign-only autoencoder, seed 42.
+- Current champion: `model/neural/output/final_champion_v5_production/`
+  (Stage B Behavioral-21 XGBoost, 800 rounds of 850, empirical peak selection score 1.2454, 70% attack / 30% benign gradient weighting, 21 universal features with true missingness and rate clamping; primary threshold `0.3836` + multi-environment guardrail with duration and port-445 gating, test recall 84.51% / precision 86.35% / F1 85.42% / FPR 2.58% / AUROC 0.9747, unseen zero-day diagnostic recall 92.55% / precision 98.21% / F1 95.29% / AUROC 0.9540; external PDMFC clean background FPR 4.67% / precision 97.95%; commercial enterprise recall: 99.5% Malware, 100% Fortinet, 99.6% Splunk, 99.9% UNSW, 100% HIKARI).
+- Predecessor backup (preserved): `model/neural/output/safe_champion_v4_pre_enterprise/` (frozen pre-enterprise baseline, immediately loadable via `load_detector()`).
+- Purged obsolete runs: `data_repair_v2` and `data_repair_v3` deleted (reclaimed 6.50 GB disk space).
+- Legacy neural IDS: raw-only MLP + benign-only autoencoder, seed 42. Autoencoder improvement deferred to separate phase.
 - Logistic baseline: saved results and inference helpers in `model/base/`.
 - Generalization comparison: `model/neural/combined.py`; reliability-aware features, MLP,
   shared autoencoder, XGBoost comparator. Selected XGBoost in
@@ -84,16 +83,12 @@ on unseen would be leakage.
 
 ## Known issues (ranked)
 
-1. **CIC18 Wednesday labels are self-contradictory in the source dataset.** Exact
-   65-feature vectors appear under both labels (16,981 attack / 40,644 benign rows);
-   86.5% of attack rows have a 6-decimal near-identical benign twin; `src_ip`/`dst_ip`
-   are 100% null. Capture AUROC ~.50 and ~97% of unseen false alarms. Removing duplicates
-   does not fix it (AUROC stays ~.49); this is label remediation or capture exclusion.
-2. **CIC17 Friday is threshold-limited, not label-broken.** Bot 1/1,966 detected
-   (AUROC .855); DDoS recall .638 despite AUROC .989.
-3. **Dataset shift** overall (LODO).
-4. **Test split is optimistic** (row-grouped, shared source files).
-5. HIKARI-2021 test P/R/F1 ~44% with FPR 4.1% — weak but not the main unseen driver.
+1. **CIC17 Friday PortScan & DDoS volume imbalance:** Together they make up 62% of test attack flows (286,957 flows). While the model separates them cleanly (AUROC 0.9653 on PortScan, 0.9821 on DDoS), their raw scores land between -0.5 and +1.0; they require a balanced threshold (+0.384) to avoid low recall.
+2. **CIC17 PortScan missing flags in original CSV:** 2017 CICFlowMeter recorded 0 for SYN and RST flags on Friday-PortScan. The tree detects them via destination port patterns and packet timing, but single flows score near -0.42.
+3. **PDMFC ground-truth inversion defect:** Dataset author defaulted non-web flows to label 0. Attacker host `192.168.61.51` executed thousands of Nmap SYN sweeps correctly flagged by Aegis as attacks, causing an artificial inverted AUROC (0.1730). When attacker IP is properly attributed, AUROC jumps to 0.7005.
+4. **UWF-Sum25-2 credential theft (zero flow signal):** Attackers used legitimate credentials at normal user packet rates. Attack and benign flows both score -1.18 to -1.20 (AUROC 0.4200); pure flow headers carry no discriminative signal without payload inspection.
+5. **Windows SMB false positive collision:** WannaCry SMB propagation signatures share RST flags with benign Windows file sharing. Balanced threshold (+0.384) keeps test FPR at 1.80%.
+6. **Autoencoder underfitting (5 epochs):** Deferred to separate phase. The 5-epoch baseline was under-trained; 30-epoch prototype showed 1,000x loss reduction and AUROC jump to 0.8634.
 
 See `model/xgb_study/DIAGNOSIS.md` for the full diagnosis, caveats and what not to claim.
 

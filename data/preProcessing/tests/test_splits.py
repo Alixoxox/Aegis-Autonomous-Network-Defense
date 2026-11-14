@@ -317,6 +317,49 @@ class SplitTests(unittest.TestCase):
         self.assertEqual(prov['version'], 'coverage_v7')
         self.assertIn('usb-ids-1 (author TEST holdout)', prov['test_sources'])
 
+    def test_coverage_v8_adds_splunk_bots_enterprise(self):
+        base = pd.DataFrame({
+            'source_dataset': ['splunk_botsv1'] * 40,
+            'label': [i % 2 for i in range(40)],
+            'src_port': [1000 + i // 2 for i in range(40)],
+            'dst_port': 443,
+            'protocol': 'tcp',
+            'duration': 0.5,
+            'fwd_packets': 4,
+            'bwd_packets': 4,
+            'fwd_bytes': 200,
+            'bwd_bytes': 200,
+            'flow_bytes_per_sec': 800.0,
+            'flow_packets_per_sec': 16.0,
+            'fwd_packet_len_mean': 50.0,
+            'bwd_packet_len_mean': 50.0,
+            'packet_len_min': 50.0,
+            'packet_len_max': 50.0,
+            'packet_len_mean': 50.0,
+            'packet_len_std': 0.0,
+            'flow_iat_mean': 0.1,
+            'flow_iat_std': 0.0,
+            'flow_iat_max': 0.1,
+            'flow_iat_min': 0.1,
+            'syn_flag': 1,
+            'ack_flag': 1,
+            'rst_flag': 0,
+            'fin_flag': 0,
+            'psh_flag': 0,
+        })
+        bots_assigned = splits.assign_splits(base, policy='coverage_v8')
+        self.assertTrue(set(bots_assigned).issubset({'train', 'validation', 'test'}))
+        for i in range(0, 40, 2):
+            self.assertEqual(bots_assigned.iloc[i], bots_assigned.iloc[i + 1])
+        dev = splits.split_development(base, bots_assigned, policy='coverage_v8')
+        val_idx = (bots_assigned == 'validation')
+        if val_idx.any():
+            self.assertTrue(set(dev.loc[val_idx]).issubset({'selection', 'calibration'}))
+
+        prov = splits.split_provenance(policy='coverage_v8')
+        self.assertEqual(prov['version'], 'coverage_v8')
+        self.assertIn('splunk_botsv1 (15% enterprise observation holdout)', prov['test_sources'])
+
 
 if __name__ == '__main__':
     unittest.main()

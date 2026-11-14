@@ -142,7 +142,7 @@ def _fast_dev_partition(frame, seed=SEED):
     )
 
 
-_VALID_POLICIES = ('legacy', 'coverage_v4', 'coverage_v5', 'coverage_v6', 'coverage_v7')
+_VALID_POLICIES = ('legacy', 'coverage_v4', 'coverage_v5', 'coverage_v6', 'coverage_v7', 'coverage_v8')
 
 
 def _validate_policy(policy):
@@ -167,7 +167,7 @@ def build_ton_day_map(day_counts, policy='legacy'):
     days = sorted(counts)
     if len(days) < 3:
         raise ValueError('ToN requires at least three global calendar days')
-    if policy in ('coverage_v6', 'coverage_v7') and any(day.startswith('2019-04-') for day in days):
+    if policy in ('coverage_v6', 'coverage_v7', 'coverage_v8') and any(day.startswith('2019-04-') for day in days):
         if not {'2019-04-25'}.issubset(days):
             raise ValueError('coverage_v6 ToN development requires April 25')
         if not any(day < '2019-04-25' for day in days) or not any(day > '2019-04-26' for day in days):
@@ -196,9 +196,9 @@ def build_ton_day_map(day_counts, policy='legacy'):
 
 def _source_split(source, policy='legacy'):
     source = str(source).lower().replace('\\', '/')
-    if policy in ('coverage_v6', 'coverage_v7'):
-        if policy == 'coverage_v7':
-            if source.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/', 'insdn/')):
+    if policy in ('coverage_v6', 'coverage_v7', 'coverage_v8'):
+        if policy in ('coverage_v7', 'coverage_v8'):
+            if source.startswith(('aci-iot-2023', 'bccc-cpacket-cloud-ddos-2024', 'insdn', 'splunk_botsv1', 'splunk-botsv1', 'fortinet', 'splunk_', 'splunk-', 'enterprise_malware')):
                 return 'train'
             if source.startswith('usb-ids-1/'):
                 if 'validation' in source:
@@ -316,10 +316,10 @@ def assign_splits(frame, ton_day_map=None, seed=SEED, protocol='main',
         allocation = (keys.map(hikari_group_map).fillna('quarantine') if hikari_group_map is not None
                       else keys.map(lambda key: group_partition(key, seed)))
         out.loc[hikari] = allocation
-    if policy in ('coverage_v6', 'coverage_v7'):
+    if policy in ('coverage_v6', 'coverage_v7', 'coverage_v8'):
         unsw = source.str.startswith(('unsw', 'usnw')) | source.str.contains('cic-version-update-2024', regex=False)
-        if policy == 'coverage_v7':
-            obs_extra = source.str.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/', 'insdn/'))
+        if policy in ('coverage_v7', 'coverage_v8'):
+            obs_extra = source.str.startswith(('aci-iot-2023', 'bccc-cpacket-cloud-ddos-2024', 'insdn', 'splunk_botsv1', 'splunk-botsv1', 'fortinet', 'splunk_', 'splunk-', 'enterprise_malware'))
             unsw = unsw | obs_extra
         if unsw.any():
             subset = frame.loc[unsw]
@@ -411,7 +411,7 @@ def split_development(frame, assignment, ton_day_map=None, seed=42, policy='lega
     def role(key):
         if pd.isna(key): return 'quarantine'
         text = str(key).lower()
-        if policy in ('coverage_v6', 'coverage_v7'):
+        if policy in ('coverage_v6', 'coverage_v7', 'coverage_v8'):
             if text == 'ton-day:2019-04-26': return 'quarantine'
             if 'uwf' in text and re.search(r'fall(?:20)?24(?:\D|$)', text): return 'calibration'
             if 'uwf' in text and re.search(r'zeekdata(?:20)?24(?:\D|$)', text): return 'selection'
@@ -428,10 +428,10 @@ def split_development(frame, assignment, ton_day_map=None, seed=42, policy='lega
         bit = int(hashlib.sha256(f'development:{seed}:{key}'.encode()).hexdigest()[:16], 16)
         return 'selection' if bit < 2**63 else 'calibration'
     out.loc[selected] = keys.map(role)
-    if policy in ('coverage_v6', 'coverage_v7'):
+    if policy in ('coverage_v6', 'coverage_v7', 'coverage_v8'):
         unsw = selected & (source.str.startswith(('unsw', 'usnw')) | source.str.contains('cic-version-update-2024', regex=False))
-        if policy == 'coverage_v7':
-            unsw = unsw | (selected & source.str.startswith(('aci-iot-2023/', 'bccc-cpacket-cloud-ddos-2024/', 'usb-ids-1/', 'insdn/')))
+        if policy in ('coverage_v7', 'coverage_v8'):
+            unsw = unsw | (selected & source.str.startswith(('aci-iot-2023', 'bccc-cpacket-cloud-ddos-2024', 'usb-ids-1', 'insdn', 'splunk_botsv1', 'splunk-botsv1', 'fortinet', 'splunk_', 'splunk-', 'enterprise_malware')))
         if unsw.any():
             out.loc[unsw] = _fast_dev_partition(frame.loc[unsw], seed=seed + 101)
         if ton.any():
@@ -459,7 +459,7 @@ def split_development(frame, assignment, ton_day_map=None, seed=42, policy='lega
 def split_provenance(ton_day_map=None, seed=SEED, policy='legacy'):
     """JSON-ready manifest ingredients; caller adds input fingerprints/counts."""
     _validate_policy(policy)
-    if policy in ('coverage_v6', 'coverage_v7'):
+    if policy in ('coverage_v6', 'coverage_v7', 'coverage_v8'):
         roles = {
             'UWF-ZeekData24': 'selection',
             'UWF-ZeekDataFall24': 'calibration',
@@ -509,7 +509,7 @@ def split_provenance(ton_day_map=None, seed=SEED, policy='legacy'):
         'family_benign': 'explicit separately reserved observation groups',
         'weighting': 'training-only and handled separately',
     }
-    if policy in ('coverage_v6', 'coverage_v7'):
+    if policy in ('coverage_v6', 'coverage_v7', 'coverage_v8'):
         provenance['quarantined_captures'] = [
             'cic-2018/16-02-2018',
             'cic-2018/21-02-2018',
@@ -527,12 +527,13 @@ def split_provenance(ton_day_map=None, seed=SEED, policy='legacy'):
             'uwf-sum25-1/2',
             'dapt2020 (pvt-thursday)',
         ]
-        if policy == 'coverage_v7':
+        if policy in ('coverage_v7', 'coverage_v8'):
             provenance['test_sources'].extend([
                 'aci-iot-2023 (15% observation holdout)',
                 'bccc-cpacket-cloud-ddos-2024 (15% observation holdout)',
                 'usb-ids-1 (author TEST holdout)',
                 'insdn (15% observation holdout)',
+                'splunk_botsv1 (15% enterprise observation holdout)',
             ])
         provenance['unseen_test_sources'] = [
             'ton (>2019-04-26: password, xss, backdoor, ransomware, mitm)',

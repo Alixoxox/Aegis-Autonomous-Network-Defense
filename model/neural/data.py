@@ -70,6 +70,10 @@ def source_group(source):
     if text.startswith("pdmfc/"): return "PDMFC"
     if text.startswith("insdn/"): return "InSDN"
     if text.startswith("processed_network_dataset/"): return "ToN-IoT"
+    if "enterprise_malware" in text: return "Enterprise-Malware"
+    if "fortinet" in text: return "Fortinet-FortiGate"
+    if "splunk" in text: return "Splunk-Enterprise"
+    if "cloud_ddos" in text or "cloud-ddos" in text: return "BCCC-CloudDDoS-2024"
     if text.split("/")[0].endswith("_attackers_only"): return "LITNET-2020"
     raise ValueError(f"Unrecognized real source: {source}")
 

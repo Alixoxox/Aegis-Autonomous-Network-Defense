@@ -378,15 +378,17 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
         raise ValueError('LITNET inclusion is a separate main-protocol ablation')
     if include_context and feature_set != 'full':
         raise ValueError('Context requires the full feature set')
-    dev_role_policies = ('selection_calibration_v3', 'selection_calibration_v4', 'coverage_v5', 'coverage_v6')
+    dev_role_policies = ('selection_calibration_v3', 'selection_calibration_v4', 'coverage_v5', 'coverage_v6', 'coverage_v7', 'coverage_v8')
     if role_policy not in ('legacy', *dev_role_policies):
         raise ValueError('Unknown development role policy')
-    split_policy = ('coverage_v6' if role_policy == 'coverage_v6'
+    split_policy = ('coverage_v8' if role_policy == 'coverage_v8'
+                    else 'coverage_v7' if role_policy == 'coverage_v7'
+                    else 'coverage_v6' if role_policy == 'coverage_v6'
                     else 'coverage_v5' if role_policy == 'coverage_v5'
                     else 'coverage_v4' if role_policy == 'selection_calibration_v4'
                     else 'legacy')
     if selection_policy is None:
-        selection_policy = ('shared_cutoff_v4' if role_policy in ('selection_calibration_v4', 'coverage_v5', 'coverage_v6')
+        selection_policy = ('shared_cutoff_v4' if role_policy in ('selection_calibration_v4', 'coverage_v5', 'coverage_v6', 'coverage_v7', 'coverage_v8')
                             else 'low_fpr_v3' if role_policy == 'selection_calibration_v3' else None)
     if selection_policy not in (None, 'low_fpr_v3', 'shared_cutoff_v4'):
         raise ValueError('Unknown selection policy')
@@ -875,7 +877,9 @@ def prepare(output, hikari, pdmfc, include_hikari=True, protocol='main', weighti
                 real_benign_rows=sum(n for (_,y,_),n in counts.items() if y==0))
     if role_policy in dev_role_policies:
         config.update(selection_policy=selection_policy,
-                      protocol_version=(6 if role_policy == 'coverage_v6'
+                      protocol_version=(8 if role_policy == 'coverage_v8'
+                                        else 7 if role_policy == 'coverage_v7'
+                                        else 6 if role_policy == 'coverage_v6'
                                         else 5 if role_policy == 'coverage_v5'
                                         else 4 if role_policy == 'selection_calibration_v4' else 3),
                       selection_file=evaluations['selection'],calibration_file=evaluations['calibration'])
@@ -906,7 +910,7 @@ def main():
     parser.add_argument('--drop-ports',action='store_true')
     parser.add_argument('--no-missing-indicators',action='store_true')
     parser.add_argument('--scaling',choices=('standard','robust'),default='standard')
-    parser.add_argument('--role-policy',choices=('legacy','selection_calibration_v3','selection_calibration_v4','coverage_v5','coverage_v6','coverage_v7'),default='selection_calibration_v3')
+    parser.add_argument('--role-policy',choices=('legacy','selection_calibration_v3','selection_calibration_v4','coverage_v5','coverage_v6','coverage_v7','coverage_v8'),default='selection_calibration_v3')
     parser.add_argument('--numeric-clip',choices=('10','none'),default='10')
     parser.add_argument('--leave-unsw-out',action='store_true',help='Reserve all UNSW as a development source-transfer diagnostic')
     parser.add_argument('--reuse-canonical-from',type=Path,help='Copy verified unchanged cleaned-input prefix chunks into a fresh output')

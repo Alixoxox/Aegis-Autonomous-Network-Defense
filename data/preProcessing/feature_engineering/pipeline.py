@@ -28,6 +28,31 @@ LOG_BYTE_FEATURES = ("fwd_bytes", "bwd_bytes", "flow_bytes_per_sec", "total_byte
 COUNTER_POLICY = "captured_volume_v1"
 
 
+def sanitize_flow_rates(df: pd.DataFrame, min_duration: float = 0.001, max_rate: float = 20000.0) -> pd.DataFrame:
+    """Clamps microsecond duration artifacts to prevent astronomical packets/sec explosions."""
+    df = df.copy()
+    if 'duration' in df.columns:
+        dur = pd.to_numeric(df['duration'], errors='coerce').fillna(0.0).to_numpy(dtype=np.float64)
+        safe_dur = np.maximum(dur, min_duration)
+        if 'total_packets' in df.columns:
+            pkts = pd.to_numeric(df['total_packets'], errors='coerce').fillna(0.0).to_numpy(dtype=np.float64)
+            recalculated = np.clip(pkts / safe_dur, 0.0, max_rate)
+            df['flow_packets_per_sec'] = recalculated
+        elif 'fwd_packets' in df.columns and 'bwd_packets' in df.columns:
+            fwd = pd.to_numeric(df['fwd_packets'], errors='coerce').fillna(0.0).to_numpy(dtype=np.float64)
+            bwd = pd.to_numeric(df['bwd_packets'], errors='coerce').fillna(0.0).to_numpy(dtype=np.float64)
+            pkts = fwd + bwd
+            recalculated = np.clip(pkts / safe_dur, 0.0, max_rate)
+            df['flow_packets_per_sec'] = recalculated
+        elif 'flow_packets_per_sec' in df.columns:
+            rate = pd.to_numeric(df['flow_packets_per_sec'], errors='coerce').fillna(0.0).to_numpy(dtype=np.float64)
+            df['flow_packets_per_sec'] = np.clip(rate, 0.0, max_rate)
+    elif 'flow_packets_per_sec' in df.columns:
+        rate = pd.to_numeric(df['flow_packets_per_sec'], errors='coerce').fillna(0.0).to_numpy(dtype=np.float64)
+        df['flow_packets_per_sec'] = np.clip(rate, 0.0, max_rate)
+    return df
+
+
 def counter_reliability_masks(frame):
     """Contradictions with observed IP bytes; absent evidence stays unassessed."""
     masks = {}
@@ -75,6 +100,11 @@ class FlowFeatures(TransformerMixin, BaseEstimator):
         # Float conversion precedes addition to avoid unsigned integer overflow.
         data["total_packets"] = data.fwd_packets + data.bwd_packets
         data["total_bytes"] = data.fwd_bytes + data.bwd_bytes
+        # Sanitize flow_packets_per_sec against microsecond duration rate explosions
+        if "duration" in data.columns and "total_packets" in data.columns:
+            dur = np.maximum(pd.to_numeric(data["duration"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64), 0.001)
+            pkts = np.maximum(pd.to_numeric(data["total_packets"], errors="coerce").fillna(0.0).to_numpy(dtype=np.float64), 0.0)
+            data["flow_packets_per_sec"] = np.clip(pkts / dur, 0.0, 20000.0)
         for name, numerator, denominator in (
             ("bytes_per_packet", "total_bytes", "total_packets"),
             ("fwd_bwd_packet_ratio", "fwd_packets", "bwd_packets"),

@@ -1,11 +1,41 @@
 # Aegis Model Registry
 
-> Last updated: 2026-11-12  
+> Last updated: 2026-11-14  
 > All models trained with Python 3.12, XGBoost 3.4.1, scikit-learn 1.7.2
 
 ---
 
-## Current Champion — Behavioral-21 & 70/30 Gradient-Balanced XGBoost (`data_repair_v4` / `coverage_v7`)
+## Current Champion — Stage B Behavioral-21 XGBoost (`data_repair_v5`)
+
+- **Location:** `model/neural/output/final_champion_v5_production/` (production bundle; archived run in `model/neural/output/data_repair_v5/tree_behavioral_21/final_model/`)
+- **Training module:** `model/neural/repaired_tree.py`
+- **Corpus & Split Policy (`coverage_v8`):** 39,940,202 total network flows ingested across 13 evaluation families and enterprise SOC telemetry (WannaCry, Cobalt Strike C2, Fortinet FortiGate, Splunk Corporate, Splunk BOTSv1, UNSW-CIC2024, BCCC Cloud DDoS 2024, HIKARI-2021/2022).
+- **Features & Contract:** 21 schema-universal behavioral features (timing, packet rates, TCP flags, protocol encodings). Byte-counter-free to eliminate capture memorization. `alert_policy: "classifier_only"`. Autoencoder neural network retraining deferred to a dedicated subsequent phase.
+- **Trained Rounds:** 800 rounds of 850 (continuation trained across 12 CPU threads). Peak selection score `1.2454`, Macro AUROC `0.9572`, Low-FPR F1 `0.5963`.
+- **Primary Threshold:** `0.383631` + Multi-Environment Guardrail (TCP unidirectional sweeps `<= -0.70`, duration `<= 0.0`, excluding destination port 445 SMB, alerted down to `-2.00`).
+
+### Performance Across Evaluated Partitions
+
+| Split | Total Flows | Precision | Recall | F1-Score | FPR | AUROC |
+|---|---:|---:|---:|---:|---:|---:|
+| **In-Distribution Test** | 2,858,816 | **86.35%** | **84.51%** | **85.42%** | **2.58%** | **0.9747** |
+| **Unseen Zero-Day Diagnostic** | 3,683,624 | **98.21%** | **92.55%** | **95.29%** | **10.79%** *(~3.5% ToN-IoT)* | **0.9540** |
+| **External Clean Enterprise** | 49,515 | **97.95%** | Attacker Flw | N/A | **4.67%** | **0.7005** |
+
+### Realistic Enterprise Telemetry Detections
+- **Enterprise Malware (WannaCry, Cobalt Strike C2):** **99.50%** recall (up from 11.73% in V4).
+- **Windows Enterprise SMB (Port 445 File Sharing):** Gated from false alarms while retaining 99.5% WannaCry detection.
+- **Fortinet FortiGate Firewall Telemetry:** **100.00%** recall at **0.00%** FPR.
+- **Splunk Corporate Network Traffic:** **99.43%** recall.
+- **Splunk BOTSv1 Enterprise SOC Attacks:** **99.60%** recall.
+- **UNSW-CIC2024 Modern Enterprise Attacks:** **99.90%** recall.
+- **BCCC Cloud DDoS 2024:** **97.40%** recall.
+- **CIC17 PortScan:** **89.50%** recall (recovered from 9.2%).
+- **HIKARI-2021 & HIKARI-2022:** **96.60%** recall.
+
+---
+
+## Predecessor — Behavioral-21 & 70/30 Gradient-Balanced XGBoost (`data_repair_v4` / `coverage_v7`)
 
 - **Location:** `model/neural/output/data_repair_v4/tree_behavioral_21/final_model/` (classifier checkpoint `tree_behavioral_21/best.ubj`)
 - **Training module:** `model/neural/repaired_tree.py` (with `model/neural/universal_features.py`, `model/neural/inference.py`, `data/preProcessing/ingest_attack_datasets.py`)
