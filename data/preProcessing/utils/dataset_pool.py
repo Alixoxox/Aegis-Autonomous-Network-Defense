@@ -9,18 +9,23 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from config import CLEANING_OUTPUT_DIR, REPO_ROOT
-from .schema import CANONICAL_COLUMNS
+from .schema import CANONICAL_COLUMNS, CANONICAL_36_COLUMNS
 
 INPUTS = [CLEANING_OUTPUT_DIR / "cleaned.parquet"] + [
     CLEANING_OUTPUT_DIR.parent / "cleaning-new" / name / f"{name}.parquet"
     for name in ("DAPT2020", "HIKARI-2021", "ToN-IoT", "LITNET-2020")]
 OUTPUT = REPO_ROOT / "data/preProcessing/outputs/general"
 BATCH_SIZE = 65536
-TEXT = {"timestamp", "src_ip", "dst_ip", "protocol", "attack_category", "attack_technique", "source_dataset"}
+TEXT = {"timestamp", "src_ip", "dst_ip", "protocol", "attack_category", "attack_technique", "source_dataset", "attack_family"}
 COUNTS = {"fwd_packets", "bwd_packets", "fwd_bytes", "bwd_bytes", "syn_flag", "ack_flag", "rst_flag", "fin_flag", "psh_flag"}
 SCHEMA = pa.schema([(name, pa.string() if name in TEXT else pa.uint64() if name in COUNTS
                     else pa.uint16() if name in {"src_port", "dst_port"}
                     else pa.uint8() if name == "label" else pa.float64()) for name in CANONICAL_COLUMNS])
+SCHEMA_36 = pa.schema([(name, pa.string() if name in TEXT else pa.uint64() if name in COUNTS
+                       else pa.uint16() if name in {"src_port", "dst_port"}
+                       else pa.uint8() if name == "label"
+                       else pa.bool_() if name == "family_benign_reserved"
+                       else pa.float64()) for name in CANONICAL_36_COLUMNS])
 
 # Keep the established block pattern, per-source offsets and capture overrides.
 K = 40

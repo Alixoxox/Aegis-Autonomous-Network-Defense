@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-ids"
+version = "1.0.0"
+description = "Aegis: Autonomous Network Intrusion Detection System"
+readme = "readme.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Aegis Development Team"}
+]
+dependencies = [
+    "numpy>=1.24.0",
+    "pandas>=2.0.0",
+    "pyarrow>=14.0.0",
+    "scikit-learn>=1.3.0",
+    "xgboost>=3.0.0",
+    "joblib>=1.3.0",
+    "psutil>=5.9.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+neural = [
+    "torch>=2.0.0",
+]
+
+[project.scripts]
+aegis-verify = "models.champion.verify_champion:main"
+aegis-stress = "models.champion.stress_test_champion:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["models*", "data.preProcessing*", "data.scapy*"]
+exclude = [
+    "data.preProcessing.outputs*",
+    "data.preProcessing.reports*",
+    "data.data_repair_*",
+    "models.xgb_study.output*",
+]
+namespaces = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = [
+    "models/tests",
+    "data/preProcessing/tests",
+    "data/preProcessing/feature_engineering/tests",
+    "data/scapy/tests",
+]
+python_files = ["test_*.py"]

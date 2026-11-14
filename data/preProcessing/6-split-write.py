@@ -7,7 +7,15 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from data.preProcessing.utils.dataset_pool import OUTPUT, SCHEMA, batches, totals, source_totals, split_labels
+from data.preProcessing.utils.dataset_pool import (
+    OUTPUT,
+    SCHEMA,
+    SCHEMA_36,
+    batches,
+    totals,
+    source_totals,
+    split_labels,
+)
 
 LIMIT = int(sys.argv[1]) if len(sys.argv) > 1 else None
 OUT = OUTPUT / ("splits_test" if LIMIT else "splits")
@@ -38,9 +46,12 @@ for i, t in enumerate(batches()):
             counts[key] = counts.get(key, 0) + int(c)
         if name == "gap":
             continue
-        sub = t.filter(pa.array(m)).cast(schema)
+        target_schema = SCHEMA_36 if ("fwd_ip_bytes" in t.schema.names or "attack_family" in t.schema.names) else schema
+        sub = t.filter(pa.array(m))
+        if sub.schema != target_schema and set(target_schema.names).issubset(sub.schema.names):
+            sub = sub.select(target_schema.names).cast(target_schema)
         if name not in writers:
-            writers[name] = pq.ParquetWriter(OUT / f"{name}.parquet.tmp", schema, compression="zstd")
+            writers[name] = pq.ParquetWriter(OUT / f"{name}.parquet.tmp", sub.schema, compression="zstd")
         writers[name].write_table(sub)
     if i % 25 == 0 or i + 1 == last:
         print(f"batch {i + 1}/{last} done", flush=True)

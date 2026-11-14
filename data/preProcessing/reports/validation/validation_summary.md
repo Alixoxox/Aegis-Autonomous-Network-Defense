@@ -1,10 +1,13 @@
 # Stage 3 validation
 
-Input: C:\Materials\FYDP - Datasets\normalized-wo
+Validation results for the normalized input set. Loaded rows: 31,285,011; files inspected: 84.
 
-Loaded rows: 31,285,011. Files inspected: 84.
+Input: `C:\Materials\FYDP - Datasets\normalized-wo`
 
-Empty feature columns are listed because source schemas differ. Timestamp parsing checks syntax; timezones and measurement units remain unchanged.
+- Empty feature columns are listed because source schemas differ.
+- Timestamp parsing checks syntax; timezones and measurement units remain unchanged.
+
+## File results
 
 | File | Rows | Status | Findings |
 | --- | ---: | --- | --- |

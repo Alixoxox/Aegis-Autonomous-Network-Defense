@@ -1,6 +1,6 @@
 import re
 
-# CANONICAL SCHEMA
+# CANONICAL SCHEMA (32-column legacy and 36-column corpus)
 CANONICAL_COLUMNS = [
     "timestamp", "src_ip", "src_port", "dst_ip", "dst_port", "protocol", "duration",
     "fwd_packets", "bwd_packets", "fwd_bytes", "bwd_bytes",
@@ -10,6 +10,11 @@ CANONICAL_COLUMNS = [
     "syn_flag", "ack_flag", "rst_flag", "fin_flag", "psh_flag",
     "label", "attack_category", "attack_technique", "source_dataset"
 ]
+CANONICAL_32_COLUMNS = list(CANONICAL_COLUMNS)
+CANONICAL_EXTRA_COLUMNS = [
+    "fwd_ip_bytes", "bwd_ip_bytes", "attack_family", "family_benign_reserved"
+]
+CANONICAL_36_COLUMNS = CANONICAL_32_COLUMNS + CANONICAL_EXTRA_COLUMNS
 
 # COLUMN ALIASES
 ALIASES = {
@@ -51,10 +56,14 @@ ALIASES = {
     "fin_flag": ["FIN Flag Cnt", "FIN Flag Count", "FIN Flag Count "],
     "psh_flag": ["PSH Flag Cnt", "PSH Flag Count", "PSH Flag Count ", "Fwd PSH Flags", "Bwd PSH Flags"],
     
-    # Labels
+    # Labels & Context
     "label": ["Label", "label", "label_binary"],
     "attack_category": ["attack_cat", "Attack category", "label_tactic"],
-    "attack_technique": ["label_technique"]
+    "attack_technique": ["label_technique"],
+    "attack_family": ["attack_family", "threat_family", "family"],
+    "fwd_ip_bytes": ["fwd_ip_bytes", "fwd_raw_ip_bytes", "orig_ip_bytes"],
+    "bwd_ip_bytes": ["bwd_ip_bytes", "bwd_raw_ip_bytes", "resp_ip_bytes"],
+    "family_benign_reserved": ["family_benign_reserved", "is_benign_reserved"],
 }
 UNSW_RAW_HEADERS = [
     "srcip", "sport", "dstip", "dsport", "proto", "state", "dur", "sbytes", 

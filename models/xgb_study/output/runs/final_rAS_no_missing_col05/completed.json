@@ -1,0 +1,34 @@
+{
+  "name": "final_rAS_no_missing_col05",
+  "recipe": "R+A+S",
+  "features": "no_missing",
+  "full_data": false,
+  "train_rows": 17925534,
+  "validation_rows": 6702074,
+  "best_round": 284,
+  "completed_rounds": 300,
+  "threshold": 1.3136819601058962,
+  "best_validation": {
+    "macro_f1": 0.8656354715216656,
+    "macro_recall": 0.8667654271692172,
+    "threshold": 1.3136819601058962,
+    "validation_log_loss": 0.09182292677878721,
+    "validation_fpr": 0.009454120440532272
+  },
+  "validation_pooled": {
+    "group": "ALL",
+    "rows": 6702074,
+    "attacks": 4207183,
+    "benign": 2494891,
+    "precision": 0.9939073326660425,
+    "recall": 0.9145758575274715,
+    "f1": 0.9525927770772953,
+    "fpr": 0.009454120440532272,
+    "auroc": 0.9954881929707429
+  },
+  "device": "cuda:0",
+  "gpu_peak_mib": 1685,
+  "matrix_seconds": 652.6414824999956,
+  "training_seconds": 235.9772981999995,
+  "test_or_unseen_read": false
+}
