@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[4]
 FEATURES = ROOT / "data/preProcessing/outputs/general/features"
 BATCH_SIZE, SHUFFLE_ROWS, SEED = 32768, 262144, 42
 EXPERIMENTS = {"raw": ["R"], "raw+scapy": ["R", "S"],
-              "raw+aug": ["R", "A"], "raw+scapy+aug": ["R", "A", "S"]}
+              "raw+aug": ["R", "A"], "raw+scapy+aug": ["R", "A", "S"],
+              "raw+aug+scapy": ["R", "A", "S"]}
 META = ["label", "source_dataset", "attack_family", "attack_category"]
 
 

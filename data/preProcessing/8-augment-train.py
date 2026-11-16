@@ -11,7 +11,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from data.preProcessing.utils.dataset_pool import OUTPUT, BATCH_SIZE
 from data.preProcessing.utils.schema import CANONICAL_COLUMNS
 
-D = OUTPUT / "splits_labeled"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CANONICAL_TRAIN = REPO_ROOT / "data/data_repair_v5/canonical/train.parquet"
+D = CANONICAL_TRAIN.parent if CANONICAL_TRAIN.exists() else OUTPUT / "splits_labeled"
 
 
 def _validate_donors(frame):
@@ -31,7 +33,7 @@ def _validate_donors(frame):
 
 def augment_train(input_path, output_path, report_path=None, seed=42, *, family_cap=5000,
                   preprocessor_path=None, training_registry=None, max_attempts_per_row=20,
-                  numeric_clip=10.):
+                  numeric_clip=10., min_donors=30):
     """Augment toward the largest real attack family, bounded by donor diversity.
 
     Outputs contain additions only. All original training rows remain untouched.
@@ -128,8 +130,9 @@ def augment_train(input_path, output_path, report_path=None, seed=42, *, family_
                 groups=[np.asarray(indices) for indices in sub.groupby(keys,dropna=False,sort=False).indices.values() if len(indices)>=2]
             eligible=np.concatenate(groups) if groups else np.array([],dtype=int)
             report['eligible_distinct_donors']=len(eligible)
-            need=min(report['requested_added'],len(eligible)) if len(eligible)>=30 else 0
-            report['reason']='too_few_distinct_compatible_donors' if len(eligible)<30 else 'diversity_cap' if need<report['requested_added'] else 'target_reached'
+            effective_cap = len(eligible) if len(eligible) >= min_donors else len(eligible) * max(1, min_donors // max(1, len(eligible)))
+            need = min(report['requested_added'], effective_cap) if len(eligible) >= min_donors else 0
+            report['reason'] = 'too_few_distinct_compatible_donors' if len(eligible) < min_donors else 'diversity_cap' if need < report['requested_added'] else 'target_reached'
             report['diversity_limited_requested']=need
             budget=need*max_attempts_per_row; made=[]
             while len(made)<need and report['attempted_candidates']<budget:
@@ -146,12 +149,30 @@ def augment_train(input_path, output_path, report_path=None, seed=42, *, family_
                     if pa.types.is_integer(dtype): mixed=np.rint(mixed)
                     synthetic[name]=pd.Series(pa.array(mixed,type=dtype,from_pandas=True),dtype=pd.ArrowDtype(dtype))
                 for rate,left,right in (('flow_bytes_per_sec','fwd_bytes','bwd_bytes'),('flow_packets_per_sec','fwd_packets','bwd_packets')):
-                    valid=synthetic[rate].notna()&synthetic[left].notna()&synthetic[right].notna()&synthetic.duration.gt(0)
+                    valid = synthetic[left].notna() & synthetic[right].notna() & synthetic.duration.gt(0)
                     safe_dur=np.maximum(pd.to_numeric(synthetic.duration).astype(float), 0.001)
                     calculated=(pd.to_numeric(synthetic[left]).astype(float)+pd.to_numeric(synthetic[right]).astype(float))/safe_dur
                     if rate == 'flow_packets_per_sec':
                         calculated = np.clip(calculated, 0.0, 20000.0)
+                    elif rate == 'flow_bytes_per_sec':
+                        calculated = np.clip(calculated, 0.0, 1.25e9)
                     synthetic[rate]=synthetic[rate].where(~valid,calculated)
+                for flag in ('syn_flag', 'ack_flag', 'rst_flag', 'fin_flag', 'psh_flag'):
+                    if flag in synthetic:
+                        f_vals = pd.to_numeric(synthetic[flag], errors='coerce')
+                        synthetic[flag] = synthetic[flag].where(f_vals.isna(), f_vals.clip(0, 1).round())
+                if all(col in synthetic for col in ('packet_len_min', 'packet_len_mean', 'packet_len_max')):
+                    p_min, p_mean, p_max = (pd.to_numeric(synthetic[c], errors='coerce') for c in ('packet_len_min', 'packet_len_mean', 'packet_len_max'))
+                    valid_p = p_min.notna() & p_mean.notna() & p_max.notna()
+                    if valid_p.any():
+                        synthetic.loc[valid_p, 'packet_len_min'] = np.minimum(p_min[valid_p], p_mean[valid_p])
+                        synthetic.loc[valid_p, 'packet_len_max'] = np.maximum(p_max[valid_p], p_mean[valid_p])
+                if all(col in synthetic for col in ('flow_iat_min', 'flow_iat_mean', 'flow_iat_max')):
+                    i_min, i_mean, i_max = (pd.to_numeric(synthetic[c], errors='coerce') for c in ('flow_iat_min', 'flow_iat_mean', 'flow_iat_max'))
+                    valid_i = i_min.notna() & i_mean.notna() & i_max.notna()
+                    if valid_i.any():
+                        synthetic.loc[valid_i, 'flow_iat_min'] = np.minimum(i_min[valid_i], i_mean[valid_i])
+                        synthetic.loc[valid_i, 'flow_iat_max'] = np.maximum(i_max[valid_i], i_mean[valid_i])
                 synthetic['is_synthetic']=True
                 for name in CONTEXT_COLUMNS:
                     if name in synthetic: synthetic[name]=np.nan
@@ -191,10 +212,12 @@ def main():
     parser.add_argument('--preprocessor',type=Path)
     parser.add_argument('--training-registry',type=Path)
     parser.add_argument('--numeric-clip',choices=('10','none'),default='10')
+    parser.add_argument('--min-donors',type=int,default=30)
     args = parser.parse_args()
     augment_train(args.input, args.output, args.report, args.seed,family_cap=args.family_cap,
                   preprocessor_path=args.preprocessor,training_registry=args.training_registry,
-                  numeric_clip=None if args.numeric_clip=='none' else 10.)
+                  numeric_clip=None if args.numeric_clip=='none' else 10.,
+                  min_donors=args.min_donors)
 
 
 if __name__ == "__main__":

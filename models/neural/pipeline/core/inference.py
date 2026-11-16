@@ -24,12 +24,18 @@ class ResidualBlock(nn.Module):
 
 
 def build_classifier(n_features, architecture='mlp'):
-    """Legacy MLP by default; either architecture emits one binary logit."""
+    """Legacy MLP by default; supports residual_mlp, conv1d, transformer, and gru."""
     if not isinstance(n_features, int) or isinstance(n_features, bool) or n_features <= 0:
         raise ValueError('n_features must be a positive integer')
     if architecture == 'residual_mlp':
         return nn.Sequential(nn.Linear(n_features, 128), nn.LayerNorm(128), nn.ReLU(),
                              nn.Dropout(.1), ResidualBlock(), ResidualBlock(), nn.Linear(128, 1))
+    if architecture in ('transformer', 'tabular_transformer'):
+        from models.neural.architectures import TabularTransformerClassifier
+        return TabularTransformerClassifier(n_features)
+    if architecture == 'snn':
+        from models.neural.architectures import SNNClassifier
+        return SNNClassifier(n_features)
     if architecture != 'mlp':
         raise ValueError(f'Unknown classifier architecture: {architecture}')
     layers = []
@@ -110,7 +116,7 @@ def load_detector(folder):
         raise ValueError('Unknown classifier backend')
     architecture = contract.get('classifier_architecture', 'gbtree' if backend == 'xgboost' else 'mlp')
     if backend == 'mlp':
-        if architecture not in ('mlp', 'residual_mlp'):
+        if architecture not in ('mlp', 'residual_mlp', 'conv1d', 'transformer', 'gru', 'snn', 'gnn'):
             raise ValueError('Unknown or incompatible classifier architecture')
     elif architecture not in (None, 'gbtree', 'mlp'):
         raise ValueError('Unknown or incompatible classifier architecture')

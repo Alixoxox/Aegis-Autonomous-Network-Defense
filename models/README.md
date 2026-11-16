@@ -47,8 +47,9 @@ models/
 
 ### 3. Deep Learning & Anomaly Detection ([models/neural/](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/README.md))
 - **Role**: Neural architectures and modular pipeline exploring supervised deep classification, reconstruction anomaly detection, and data repair:
-  - `mlp/`: PyTorch Multi-Layer Perceptron classifiers (`MLPClassifier`, `ResidualMLPClassifier`).
-  - `autoencoder/`: PyTorch Benign Autoencoder anomaly detector (`BenignAutoencoder`).
+  - `architectures/`: Focused tabular neural architecture suite (`ResidualMLPClassifier`, `TabularTransformerClassifier`, `SNNClassifier`, `BenignAutoencoder`).
+  - `train_gpu.py`: High-throughput RTX 3090 GPU execution and offline fine-tuning runner with AMP FP16 and Focal Loss.
+  - `evaluate.py`: Unified benchmark evaluation engine across in-distribution test, unseen zero-day diagnostic, and external enterprise splits.
   - `pipeline/`: Refactored three-tier architecture:
     - `core/`: Active streaming data loader, feature schemas, inference wrappers, and metrics reporting.
     - `data_repair/`: Controlled data repair algorithms, counter-evidence census, and diagnostic false-positive audits.

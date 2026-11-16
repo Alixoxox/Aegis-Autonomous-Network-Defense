@@ -38,7 +38,7 @@ models/neural/pipeline/
 | Subpackage | File | Status | Description |
 | :--- | :--- | :--- | :--- |
 | **`core/`** | [data.py](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/pipeline/core/data.py) | Active | Streaming Parquet ingestion, validation datasets, and sample weighting |
-| **`core/`** | [inference.py](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/pipeline/core/inference.py) | Active | `MLPClassifier` and `BenignAutoencoder` PyTorch model definitions & scoring |
+| **`core/`** | [inference.py](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/pipeline/core/inference.py) | Active | `ResidualMLPClassifier` and `BenignAutoencoder` PyTorch model definitions & scoring |
 | **`core/`** | [universal_features.py](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/pipeline/core/universal_features.py) | Active | Universal behavioral feature schemas, true missingness indicators |
 | **`core/`** | [reporting.py](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/pipeline/core/reporting.py) | Active | Comprehensive evaluation metrics, AUROC, log-loss, FPR thresholding |
 | **`core/`** | [host_tracker.py](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/pipeline/core/host_tracker.py) | Active | Host-level window tracker for live multi-flow contextual tracking |

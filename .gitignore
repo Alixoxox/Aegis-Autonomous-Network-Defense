@@ -2,6 +2,7 @@ __pycache__/
 .env
 .venv/
 .codex/
+.superpowers/
 .opencode/
 *.sqlite
 .local-deps/
@@ -9,6 +10,7 @@ __pycache__/
 *.pyo
 *.parquet
 *.ubj
+docs/superpowers/
 !models/champion/classifier.ubj
 *.page
 DMatrix*

@@ -4,16 +4,18 @@ import unittest
 import numpy as np
 import torch
 
-from models.neural.mlp import (
+from models.neural.architectures.feedforward import (
     MLPClassifier,
     ResidualMLPClassifier,
     build_mlp,
     score_mlp,
+    load_mlp_model,
 )
-from models.neural.autoencoder import (
+from models.neural.architectures.anomaly import (
     BenignAutoencoder,
     build_autoencoder,
     compute_reconstruction_error,
+    load_autoencoder_model,
 )
 
 
@@ -24,7 +26,7 @@ class TestDecoupledNeuralModules(unittest.TestCase):
         model = MLPClassifier(n_features)
         x = torch.randn(batch_size, n_features)
         out = model(x)
-        self.assertEqual(out.shape, (batch_size,))
+        self.assertEqual(out.shape, (batch_size, 1))
         self.assertTrue(torch.isfinite(out).all())
 
     def test_residual_mlp_forward(self):
@@ -33,7 +35,7 @@ class TestDecoupledNeuralModules(unittest.TestCase):
         model = ResidualMLPClassifier(n_features)
         x = torch.randn(batch_size, n_features)
         out = model(x)
-        self.assertEqual(out.shape, (batch_size,))
+        self.assertEqual(out.shape, (batch_size, 1))
         self.assertTrue(torch.isfinite(out).all())
 
     def test_build_mlp_factory(self):
@@ -75,25 +77,23 @@ class TestDecoupledNeuralModules(unittest.TestCase):
     def test_cross_loading_flat_sequential_mlp(self):
         import tempfile
         from pathlib import Path
-        from models.neural.mlp.inference import load_mlp_model
         from models.neural.pipeline.core.inference import build_classifier as build_core_classifier
 
         n_features = 15
-        core_model = build_core_classifier(n_features, architecture='mlp').eval()
+        core_model = build_core_classifier(n_features, architecture='residual_mlp').eval()
         with tempfile.TemporaryDirectory() as tmp:
             ckpt_path = Path(tmp) / "model.pt"
             torch.save(core_model.state_dict(), ckpt_path)
-            loaded_mlp = load_mlp_model(ckpt_path, n_features=n_features, architecture='mlp')
+            loaded_mlp = load_mlp_model(ckpt_path, n_features=n_features)
             self.assertIsNotNone(loaded_mlp)
             x = torch.randn(5, n_features)
             y_core = core_model(x).squeeze(-1)
-            y_mlp = loaded_mlp(x)
+            y_mlp = loaded_mlp(x).squeeze(-1)
             torch.testing.assert_close(y_core, y_mlp)
 
     def test_cross_loading_flat_sequential_autoencoder(self):
         import tempfile
         from pathlib import Path
-        from models.neural.autoencoder.inference import load_autoencoder_model
         from models.neural.pipeline.core.inference import build_autoencoder as build_core_autoencoder
 
         n_features = 15
@@ -108,7 +108,13 @@ class TestDecoupledNeuralModules(unittest.TestCase):
             y_loaded = loaded_ae(x)
             torch.testing.assert_close(y_core, y_loaded)
 
+    def test_legacy_namespace_shims(self):
+        import models.neural
+        from models.neural.mlp import MLPClassifier as ShimMLP
+        from models.neural.autoencoder import BenignAutoencoder as ShimAE
+        self.assertIs(ShimMLP, MLPClassifier)
+        self.assertIs(ShimAE, BenignAutoencoder)
+
 
 if __name__ == '__main__':
     unittest.main()
-

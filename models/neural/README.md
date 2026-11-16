@@ -1,13 +1,18 @@
 # Neural Flow IDS (`models/neural/`)
 
-This directory contains deep learning architectures explored for network intrusion detection in the Aegis project. The neural codebase is decoupled into dedicated, modular subpackages:
+This directory contains deep learning architectures, GPU acceleration runners, and benchmark evaluation engines for network intrusion detection across the 25.7M-row Aegis dataset.
 
-- **[models/neural/mlp/](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/mlp/README.md)**: Standalone **Multi-Layer Perceptron (MLP)** classifier package (`MLPClassifier` and `ResidualMLPClassifier`).
-- **[models/neural/autoencoder/](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/autoencoder/README.md)**: Standalone **Benign Autoencoder** anomaly detector (`BenignAutoencoder` reconstruction error monitoring).
-- **[models/neural/pipeline/](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/neural/pipeline/README.md)**: Modular data engineering, data repair, and neural training pipeline organized into:
-  - **`core/`**: Active streaming data ingestion (`data.py`), model inference definitions (`inference.py`), universal features (`universal_features.py`), evaluation reporting (`reporting.py`), host tracking (`host_tracker.py`), and PyTorch training loops (`training.py`).
-  - **`data_repair/`**: Controlled data repair synthesis engine (`data_repair.py`), counter-evidence scanner (`counter_evidence.py`), canonical schema preparation (`repair_inputs.py`), repair selection gate (`repair_selection.py`), and diagnostic audits (`repair_diagnosis.py`).
-  - **`experiments/`**: Exclusively **pure neural ablations** (`baseline.py`, `combined.py`, `raw_only.py`).
+The neural codebase is organized into dedicated, decoupled modules:
+
+- **[architectures/](architectures/README.md)**: The focused **Neural Architecture Suite**, structured into 3 high-value tabular paradigm subpackages:
+  - **`feedforward/`**: Deep `ResidualMLPClassifier` (ResNet style) and `SNNClassifier` (Self-Normalizing SELU), superseding vanilla MLP.
+  - **`attention/`**: Feature Tokenizer Transformer (`TabularTransformerClassifier` / FT-Transformer).
+  - **`anomaly/`**: Unsupervised bottleneck reconstruction detector (`BenignAutoencoder`).
+  - **`factory.py`**: Dynamic instantiation factory, GPU hyperparameter presets, and backbone freezing utilities.
+- **`train_gpu.py`**: High-performance RTX 3090 GPU execution and offline fine-tuning runner (supporting large-batch scaling, Automatic Mixed Precision FP16, and Class-Balanced Focal Loss).
+- **`evaluate.py`**: Unified benchmark evaluation runner across all 3 canonical Aegis evaluation partitions (In-Distribution Test, Unseen Zero-Day Diagnostic, and External Clean Enterprise).
+- **[pipeline/](pipeline/README.md)**: Modular streaming data ingestion (`core/data.py`), feature extraction (`universal_features.py`), model inference definitions (`inference.py`), and historical experiments (`experiments/`).
+- **Backward-Compatibility Aliases**: Legacy imports `from models.neural.mlp import ...` and `from models.neural.autoencoder import ...` are automatically routed through `sys.modules` to `architectures.feedforward` and `architectures.anomaly`.
 
 > **Tree Model Relocation**: Tree-based gradient boosting models (`tree_baseline.py` and `repaired_tree.py`) that originally resided under neural experiments have been relocated to the dedicated, standalone [models/xgboost_final/](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/xgboost_final/README.md) package. `models/neural/pipeline/experiments/` is strictly reserved for pure neural network architectures and ablations.
 

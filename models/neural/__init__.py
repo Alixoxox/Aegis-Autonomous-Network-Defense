@@ -7,9 +7,19 @@ This package hosts:
 """
 
 import sys
-from . import mlp
-from . import autoencoder
+from . import architectures
 from . import pipeline
+
+# Backward-compatibility shims aliasing feedforward and anomaly architectures
+mlp = architectures.feedforward
+autoencoder = architectures.anomaly
+
+sys.modules['models.neural.mlp'] = mlp
+sys.modules['models.neural.mlp.model'] = mlp
+sys.modules['models.neural.mlp.inference'] = mlp
+sys.modules['models.neural.autoencoder'] = autoencoder
+sys.modules['models.neural.autoencoder.model'] = autoencoder
+sys.modules['models.neural.autoencoder.inference'] = autoencoder
 
 try:
     from .. import tests as models_tests
@@ -36,9 +46,22 @@ training = pipeline.training
 from models.xgboost_final import tree_baseline
 from models.xgboost_final import train as repaired_tree
 
+from .architectures import (
+    TabularTransformerClassifier,
+    ResidualMLPClassifier,
+    MLPClassifier,
+    SNNClassifier,
+    BenignAutoencoder,
+    build_neural_classifier,
+    ARCHITECTURE_DEFAULTS,
+    freeze_backbone,
+)
+
 _COMPAT_MODULES = {
     'models.neural': sys.modules[__name__],
     'model.neural': sys.modules[__name__],
+    'models.neural.architectures': architectures,
+    'model.neural.architectures': architectures,
     'models.neural.data': data,
     'model.neural.data': data,
     'models.neural.inference': inference,
@@ -81,6 +104,7 @@ for _name, _mod in _COMPAT_MODULES.items():
 __all__ = [
     "mlp",
     "autoencoder",
+    "architectures",
     "pipeline",
     "data",
     "inference",
@@ -98,4 +122,12 @@ __all__ = [
     "training",
     "tree_baseline",
     "repaired_tree",
+    "TabularTransformerClassifier",
+    "ResidualMLPClassifier",
+    "MLPClassifier",
+    "SNNClassifier",
+    "BenignAutoencoder",
+    "build_neural_classifier",
+    "ARCHITECTURE_DEFAULTS",
+    "freeze_backbone",
 ]

@@ -28,7 +28,7 @@ from .generation import GenerationConfig, SCENARIO_INFO, SCENARIO_PAIRS, generat
 # A simulated scanning pattern supports probing/recon, not an assertion of a
 # particular malware infection. C2, infiltration and lateral-movement proxies
 # remain excluded because individual flow measurements do not establish intent.
-TARGETS = (
+BASE_TARGETS = (
     ('hikari2021_probing', 'host_discovery', True),
     ('recon', 'host_discovery', True),
     ('web_attack', 'web_attempts', False),
@@ -36,6 +36,13 @@ TARGETS = (
     ('hikari2021_bruteforce', 'https_auth', False),
     ('hikari2021_bruteforce_xml', 'https_xmlrpc', False),
 )
+EXTENDED_TARGETS = BASE_TARGETS + (
+    ('mitre_command_and_control', 'beaconing', False),
+    ('mitre_lateral_movement', 'lateral_access', False),
+    ('worms', 'worm_proxy', False),
+    ('mitre_exfiltration', 'exfiltration', False),
+)
+TARGETS = BASE_TARGETS
 _AUTH_SCENARIOS = {'credential_attempts', 'https_auth', 'https_xmlrpc'}
 # Only reuse a reference for a zero-training family when the observed behavior
 # is the same broad flow pattern. Never infer C2/exfiltration/compromise labels.
@@ -43,6 +50,10 @@ _RELATED_REFERENCE = {
     'recon': ('hikari2021_probing', 'ton_iot_scanning', 'dapt2020_reconnaissance',
               'mitre_reconnaissance', 'mitre_discovery'),
     'bruteforce': ('hikari2021_bruteforce', 'hikari2021_bruteforce_xml'),
+    'mitre_command_and_control': ('bot', 'infiltration', 'mitre_discovery'),
+    'mitre_lateral_movement': ('infiltration', 'exploit', 'mitre_credential_access'),
+    'worms': ('exploit', 'generic', 'bot'),
+    'mitre_exfiltration': ('web_attack', 'generic', 'dos'),
 }
 _BATCH = 32768
 _CAPTURE_BATCH = 25
@@ -164,7 +175,8 @@ def _sample_mask(patterns, seed, family, metadata):
 
 
 def prepare_training_supplement(real_train_path, output_dir, seed=42, protocol='main',
-                                max_attack_rows_per_family=5000, flows_per_capture=20):
+                                max_attack_rows_per_family=5000, flows_per_capture=20,
+                                augmented_path=None, targets=None):
     """Generate/reuse an offline supplement; checkpoint every 25 capture pairs.
 
     Only complete part files with matching fingerprints are reused after a stop.
@@ -179,6 +191,8 @@ def prepare_training_supplement(real_train_path, output_dir, seed=42, protocol='
         raise ValueError('Unknown supplement protocol')
     if not 1 <= int(flows_per_capture) <= 1000 or not 1 <= int(max_attack_rows_per_family) <= 5000:
         raise ValueError('Invalid capture or per-family row limit')
+    aug_p = Path(augmented_path).resolve() if augmented_path else None
+    targets_to_use = EXTENDED_TARGETS if (targets == 'all' or targets == 'extended') else (TARGETS if targets is None else tuple(targets))
     signature = {
         'version': 1, 'input': _fingerprint(train), 'seed': int(seed), 'protocol': protocol,
         'max_attack_rows_per_family': int(max_attack_rows_per_family),
@@ -189,6 +203,10 @@ def prepare_training_supplement(real_train_path, output_dir, seed=42, protocol='
                                             Path(__file__).parent/'fixtures/offline-tls-key.pem',
                                             Path(__file__).parents[2]/'preProcessing/feature_engineering/pipeline.py')},
     }
+    if aug_p is not None and aug_p.exists():
+        signature['augmented_input'] = _fingerprint(aug_p)
+    if targets is not None:
+        signature['targets'] = [list(t) for t in targets_to_use]
     out.mkdir(parents=True, exist_ok=True)
     state_file = out / 'adaptive_state.json'
     if state_file.exists():
@@ -196,12 +214,22 @@ def prepare_training_supplement(real_train_path, output_dir, seed=42, protocol='
         if state['signature'] != signature: raise ValueError('Scapy reference/code/settings fingerprint changed')
     else:
         counts = _source_inventory(train, seed, protocol)
+        augmented_counts = Counter()
+        if aug_p is not None and aug_p.exists():
+            with pq.ParquetFile(aug_p) as aug_file:
+                check_cols = [c for c in ('attack_family', 'label') if c in aug_file.schema_arrow.names]
+                for batch in aug_file.iter_batches(batch_size=_BATCH, columns=check_cols):
+                    b_df = batch.to_pandas()
+                    mask = b_df.label.eq(1) if 'label' in b_df else pd.Series(True, index=b_df.index)
+                    if 'attack_family' in b_df:
+                        augmented_counts.update(b_df.loc[mask, 'attack_family'].astype(str).value_counts().to_dict())
         active = []
-        for family, scenario, priority in TARGETS:
+        for family, scenario, priority in targets_to_use:
             if protocol != 'main' and scenario in _AUTH_SCENARIOS: continue
             if not SCENARIO_INFO[scenario]['training_eligible']: continue
+            existing_total = counts[family] + augmented_counts.get(family, 0)
             if counts[family]:
-                if priority or counts[family] < 5000: active.append((family, scenario, priority, family))
+                if priority or existing_total < 5000: active.append((family, scenario, priority, family))
             else:
                 reference = next((name for name in _RELATED_REFERENCE.get(family, ()) if counts[name]), None)
                 if reference: active.append((family, scenario, priority, reference))
@@ -209,12 +237,17 @@ def prepare_training_supplement(real_train_path, output_dir, seed=42, protocol='
         plan = []
         for family, scenario, priority, reference in active:
             if not masks.get(reference): raise ValueError(f'No measured training availability for {reference}')
-            target = min(max_attack_rows_per_family, 5000 if priority else max(1, 5000-counts[family]))
+            existing_total = counts[family] + augmented_counts.get(family, 0)
+            target = min(max_attack_rows_per_family, 5000 if priority else max(0, 5000 - existing_total))
+            if target <= 0:
+                continue
             config = _configuration(samples[reference], flows_per_capture)
             configuration = asdict(config)
             configuration['base_time'] = str(configuration['base_time'])
             plan.append(dict(family=family, scenario=scenario, benign=SCENARIO_PAIRS[scenario],
                              priority=priority, real_attack_rows=counts[family],
+                             augmented_attack_rows=augmented_counts.get(family, 0),
+                             total_existing_attack_rows=existing_total,
                              synthetic_only=not bool(counts[family]), reference_family=reference,
                              target_attack_rows=target,
                              captures_per_scenario=ceil(target/flows_per_capture),
@@ -225,7 +258,7 @@ def prepare_training_supplement(real_train_path, output_dir, seed=42, protocol='
         selected = {item['family'] for item in plan}
         skipped = {family: count for family, count in counts.items()
                    if family not in selected and count < 5000}
-        zero = sorted({family for family, scenario, _ in TARGETS if not counts[family] and family not in selected
+        zero = sorted({family for family, scenario, _ in targets_to_use if not counts[family] and family not in selected
                        and not (protocol != 'main' and scenario in _AUTH_SCENARIOS)})
         state = dict(signature=signature, training_only=True, counts=dict(counts), plan=plan,
                      unsupported_scarce_families=skipped, supported_zero_training_families=zero, completed=[])
@@ -332,3 +365,34 @@ def prepare_training_supplement(real_train_path, output_dir, seed=42, protocol='
     temporary.replace(final)
     publish(total_rows)
     return final
+
+
+def main():
+    import argparse
+    repo_root = Path(__file__).resolve().parents[3]
+    default_train = repo_root / 'data/data_repair_v5/canonical/train.parquet'
+    default_out = repo_root / 'data/scapy/output/general_train'
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--train', type=Path, default=default_train, help='Path to real canonical train.parquet')
+    parser.add_argument('--output', type=Path, default=default_out, help='Output directory for Scapy supplement')
+    parser.add_argument('--augmented', type=Path, default=None, help='Path to train_augmented.parquet to deduct prior augmentation rows')
+    parser.add_argument('--seed', type=int, default=42, help='Random seed')
+    parser.add_argument('--protocol', default='main', choices=('main', 'credentials_holdout'))
+    parser.add_argument('--targets', default='all', choices=('all', 'base', 'extended'), help='Target families to supplement')
+    parser.add_argument('--max-rows-per-family', type=int, default=5000, help='Max attack rows per family cap')
+    parser.add_argument('--flows-per-capture', type=int, default=20, help='Flows per independent capture')
+    args = parser.parse_args()
+
+    targets_choice = EXTENDED_TARGETS if args.targets in ('all', 'extended') else BASE_TARGETS
+    out_path = prepare_training_supplement(
+        args.train, args.output, seed=args.seed, protocol=args.protocol,
+        max_attack_rows_per_family=args.max_rows_per_family,
+        flows_per_capture=args.flows_per_capture,
+        augmented_path=args.augmented,
+        targets=targets_choice
+    )
+    print(f'SUCCESS: Scapy supplement generated at: {out_path}', flush=True)
+
+
+if __name__ == '__main__':
+    main()

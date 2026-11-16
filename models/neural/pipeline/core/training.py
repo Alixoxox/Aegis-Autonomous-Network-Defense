@@ -52,7 +52,7 @@ def _settings(config):
 def _signature(config):
     files = [Path(__file__), Path(__file__).with_name('inference.py'), Path(__file__).with_name('data.py')]
     architecture = config.get('classifier_architecture', 'mlp')
-    if architecture not in ('mlp', 'residual_mlp'):
+    if architecture not in ('mlp', 'residual_mlp', 'conv1d', 'transformer', 'gru', 'snn', 'gnn'):
         raise ValueError('Unknown classifier architecture')
     provenance = {'data': config['signature'], 'settings': _settings(config),
                   'code': {p.name: _hash(p) for p in files if p.exists()}}
@@ -577,7 +577,8 @@ def _bundle(config, experiment, threshold, novelty_threshold, destination):
           selection_policy=config.get('selection_policy','legacy'),
           classifier_architecture=config.get('classifier_architecture', 'mlp'),
           architecture=dict(classifier=([128, 64, 32] if config.get('classifier_architecture', 'mlp') == 'mlp'
-                                       else dict(width=128, residual_blocks=2, linear_layers_per_block=2)),
+                                       else dict(width=128, residual_blocks=2, linear_layers_per_block=2) if config.get('classifier_architecture') == 'residual_mlp'
+                                       else dict(type=config.get('classifier_architecture'))),
                             novelty=[64, 16, 64]),
           experiment=experiment, protocol=config.get('protocol', 'main'),
           feature_profile=config.get('feature_profile', 'legacy'), signature=_signature(config),

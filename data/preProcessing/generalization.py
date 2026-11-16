@@ -89,7 +89,8 @@ def supplementary_inputs(config, experiment):
     if 'scapy' in experiment:
         from data.scapy.utils.adaptive import prepare_training_supplement
         inputs['S']=prepare_training_supplement(root/'canonical/train.parquet',
-            root/'scapy',seed=42,protocol=config['protocol'])
+            root/'scapy',seed=42,protocol=config['protocol'],
+            augmented_path=inputs.get('A'))
     for key, source in inputs.items():
         destination=root/'features'/('supplement_'+key+'.parquet')
         marker=destination.with_suffix('.json')

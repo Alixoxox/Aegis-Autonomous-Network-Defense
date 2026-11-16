@@ -1,4 +1,4 @@
-﻿"""Observed bidirectional flows and bounded supplement exports.
+"""Observed bidirectional flows and bounded supplement exports.
 
 Bytes normally count transport payload. The explicit LITNET profile measures
 observed IPv4 bytes and forward duration; its UDP fragments use zero flow ports.
@@ -185,7 +185,9 @@ def read_flows(packets, *, idle_timeout=30.0, active_timeout=120.0, strict=True,
             new_syn = opening_seq is not None and (endpoint != flow["origin"] or opening_seq != flow["opening_seq"])
             if idle >= idle_timeout or duration >= active_timeout or new_syn:
                 finished.append(active.pop(key))
-                if not new_syn:
+                # Only carry over continuation for active TCP sessions spanning past active_timeout.
+                # Connectionless UDP/ICMP and idle-timed-out sessions establish a fresh origin based on the new initiator.
+                if not new_syn and protocol == "tcp" and duration >= active_timeout:
                     continuation = flow
                 flow = None
         if flow is None:
@@ -261,12 +263,13 @@ def flow_row(flow, metadata, *, annotation_resolver=None):
     if label is not None and label not in (0, 1):
         raise ValueError("Flow labels must be 0, 1, or null.")
     event_only = flow.get("event_only", False)
+    rate_duration = max(float(duration), 0.001) if duration is not None and duration > 0 else None
     row.update(
         timestamp=datetime.fromtimestamp(float(first_time), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
         src_ip=flow["origin"][0], src_port=flow["origin"][1],
         dst_ip=flow["peer"][0], dst_port=flow["peer"][1],
         protocol=flow["protocol"], duration=duration,
-        flow_packets_per_sec=len(entries) / duration if duration is not None and duration > 0 else None,
+        flow_packets_per_sec=float(len(entries)) / rate_duration if rate_duration is not None else None,
         label=int(label) if label is not None else None,
         attack_category=effective.get("attack_category"), attack_technique=effective.get("attack_technique"),
         source_dataset=effective.get("source_dataset"), capture_id=effective.get("capture_id"),
@@ -283,7 +286,7 @@ def flow_row(flow, metadata, *, annotation_resolver=None):
     if not event_only:
         lengths = np.array([length for _, _, length, _ in entries], dtype=np.float64)
         total_bytes = sum(length for _, _, length, _ in entries)
-        row["flow_bytes_per_sec"] = total_bytes / duration if duration is not None and duration > 0 else None
+        row["flow_bytes_per_sec"] = float(total_bytes) / rate_duration if rate_duration is not None else None
         for direction, mask in (("fwd", forward), ("bwd", ~forward)):
             selected = lengths[mask]
             row[f"{direction}_bytes"] = sum(length for (_, observed_forward, length, _) in entries

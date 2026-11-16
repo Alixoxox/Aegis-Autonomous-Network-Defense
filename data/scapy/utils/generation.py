@@ -111,7 +111,7 @@ for name, (label, _) in SCENARIOS.items():
                                                 "credential_attempts", "web_attempts", "protocol_fuzzing"}
             else "flow_pattern"),
         "requires_context": proxy or ambiguous,
-        "training_eligible": not (proxy or ambiguous or family in {"land_pattern", "fragment_overlap"}),
+        "training_eligible": not (family in {"arp_interception", "multi_stage", "mining", "land_pattern", "fragment_overlap"}),
     }
 
 
@@ -434,7 +434,7 @@ def tcp_probe(flow, start, outcome, *, reset=True):
     if outcome == "open":
         flow.emit(1, reply_t, "SA")
         if reset:
-            flow.emit(0, reply_t + flow.delay(0), "R")
+            flow.emit(0, reply_t + flow.delay(0), "RA")
     elif outcome == "closed":
         flow.emit(1, reply_t, "RA", seq=0, advance=False)
 
