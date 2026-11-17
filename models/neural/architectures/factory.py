@@ -4,7 +4,7 @@ from typing import List, Literal
 import torch
 from torch import nn
 
-from .feedforward import MLPClassifier, ResidualMLPClassifier, SNNClassifier
+from .feedforward import ResidualMLPClassifier, SNNClassifier
 from .attention import TabularTransformerClassifier
 from .anomaly import BenignAutoencoder
 
@@ -46,25 +46,23 @@ def freeze_backbone(model: nn.Module) -> List[torch.nn.Parameter]:
 
 def build_neural_classifier(
     n_features: int,
-    architecture: Literal['residual_mlp', 'transformer', 'tabular_transformer', 'snn', 'mlp'] = 'residual_mlp',
+    architecture: Literal['residual_mlp', 'transformer', 'tabular_transformer', 'snn', 'autoencoder'] = 'residual_mlp',
     **kwargs,
 ) -> nn.Module:
-    """Factory helper to construct configured neural classifier architecture."""
+    """Factory helper to construct configured active neural architecture."""
     if not isinstance(n_features, int) or isinstance(n_features, bool) or n_features <= 0:
         raise ValueError(f"n_features must be a positive integer, got {n_features}")
 
     arch = architecture.lower()
-    if arch in ('residual_mlp', 'mlp'):
+    if arch == 'residual_mlp':
         return ResidualMLPClassifier(n_features, **kwargs)
     elif arch in ('transformer', 'tabular_transformer'):
         return TabularTransformerClassifier(n_features, **kwargs)
     elif arch == 'snn':
         return SNNClassifier(n_features, **kwargs)
+    elif arch == 'autoencoder':
+        return BenignAutoencoder(n_features, **kwargs)
     raise ValueError(f"Unknown classifier architecture: {architecture}")
-
-
-def build_mlp(n_features: int, architecture: str = 'residual_mlp', **kwargs) -> nn.Module:
-    return build_neural_classifier(n_features, architecture=architecture, **kwargs)
 
 
 def build_residual_mlp(n_features: int, **kwargs) -> ResidualMLPClassifier:

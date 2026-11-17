@@ -33,6 +33,9 @@ def parse_args():
                         help="Path to exported detector bundle directory containing contract.json and classifier.pt")
     parser.add_argument("--batch-size", type=int, default=32768,
                         help="Batch size for batched tensor evaluation")
+    parser.add_argument("--alert-policy", type=str, default=None,
+                        choices=["classifier_only", "hybrid_full", "hybrid_conservative"],
+                        help="Override detector alert policy")
     parser.add_argument("--test-path", type=str,
                         default="data/data_repair_v5/features/test.parquet",
                         help="Path to in-distribution test parquet")
@@ -72,27 +75,32 @@ def compute_binary_metrics(y_true, y_pred, scores):
     }
 
 
-def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path):
+def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path, alert_policy=None):
     detector_path = Path(detector_dir)
     det = load_detector(detector_path)
     contract = det['contract']
     names = contract['model_features']
-    thr = contract['threshold']
+    thr = float(contract.get('threshold', contract.get('novelty_threshold', 0.0)))
     arch = contract.get('classifier_architecture', 'residual_mlp')
-    policy = contract.get('alert_policy', 'classifier_only')
+    if alert_policy:
+        det['contract']['alert_policy'] = alert_policy
+    policy = det['contract'].get('alert_policy', 'classifier_only')
+    has_novelty = det.get('novelty') is not None or (detector_path / 'novelty.pt').exists()
 
     print("=" * 80)
-    print(f"AEGIS NEURAL BENCHMARK EVALUATION: {arch.upper()}")
+    print(f"AEGIS BENCHMARK EVALUATION: {arch.upper()} (Hybrid Alerting: {policy})")
     print("=" * 80)
     print(f"Loaded Bundle       : {detector_path}")
     print(f"Architecture        : {arch}")
     print(f"Primary Threshold   : {thr:.6f}")
     print(f"Alert Policy        : {policy}")
+    print(f"Novelty Autoencoder : {'Active' if has_novelty else 'None'}")
     print(f"Feature Count       : {len(names)}")
     print("Artifact Integrity  : All SHA-256 digests validated cleanly")
     print("-" * 80, flush=True)
 
     results = {}
+    tier_distributions = {}
 
     # 1. In-Distribution Test Split
     if Path(test_path).exists():
@@ -101,9 +109,11 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path):
         x_test_mat = apply_true_missingness(tbl_test, names, true_missing_to_nan=True)
         df_test = pd.DataFrame(x_test_mat, columns=names)
         res_test = predict_features(df_test, det)
-        pred_t = res_test['label'].to_numpy().astype(bool)
+        pred_t = res_test['alert'].to_numpy().astype(bool) if 'alert' in res_test.columns else res_test['label'].to_numpy().astype(bool)
         s_test = res_test['attack_score'].to_numpy()
         results['test'] = compute_binary_metrics(y_test, pred_t, s_test)
+        if 'alert_level' in res_test.columns:
+            tier_distributions['test'] = res_test['alert_level'].value_counts().to_dict()
         del tbl_test, x_test_mat, df_test, res_test
         gc.collect()
 
@@ -114,9 +124,11 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path):
         x_diag_mat = apply_true_missingness(tbl_diag, names, true_missing_to_nan=True)
         df_diag = pd.DataFrame(x_diag_mat, columns=names)
         res_diag = predict_features(df_diag, det)
-        pred_d = res_diag['label'].to_numpy().astype(bool)
+        pred_d = res_diag['alert'].to_numpy().astype(bool) if 'alert' in res_diag.columns else res_diag['label'].to_numpy().astype(bool)
         s_diag = res_diag['attack_score'].to_numpy()
         results['diagnostic'] = compute_binary_metrics(y_diag, pred_d, s_diag)
+        if 'alert_level' in res_diag.columns:
+            tier_distributions['diagnostic'] = res_diag['alert_level'].value_counts().to_dict()
         del tbl_diag, x_diag_mat, df_diag, res_diag
         gc.collect()
 
@@ -128,7 +140,7 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path):
         x_ext_mat = apply_true_missingness(tbl_ext, names, true_missing_to_nan=True)
         df_ext = pd.DataFrame(x_ext_mat, columns=names)
         res_ext = predict_features(df_ext, det)
-        pred_e = res_ext['label'].to_numpy().astype(bool)
+        pred_e = res_ext['alert'].to_numpy().astype(bool) if 'alert' in res_ext.columns else res_ext['label'].to_numpy().astype(bool)
 
         is_attacker = (src_ips == '192.168.61.51')
         benign_spec = float((~pred_e[~is_attacker]).sum() / (~is_attacker).sum()) if (~is_attacker).sum() > 0 else 0.0
@@ -138,6 +150,8 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path):
             'specificity': benign_spec,
             'fpr': ext_fpr,
         }
+        if 'alert_level' in res_ext.columns:
+            tier_distributions['external'] = res_ext['alert_level'].value_counts().to_dict()
         del tbl_ext, tbl_can, x_ext_mat, df_ext, res_ext
         gc.collect()
 
@@ -155,6 +169,19 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path):
         print(f"{'External Clean Enterprise':<26} | {r['specificity']*100:>9.2f}% | {'Attacker Flw':>10} | {'N/A':>10} | {r['fpr']*100:>7.2f}% | {'N/A':>8}")
     print("=" * 80)
 
+    # Multi-Tier Alert Matrix Printout
+    if any(any(k in ('critical_hybrid', 'novel_anomaly') and v > 0 for k, v in dist.items()) for dist in tier_distributions.values()):
+        print("\nMULTI-TIER ALERT ENGINE MATRIX (XGBoost Supervised + Autoencoder Unsupervised)")
+        print("-" * 80)
+        print(f"{'Alert Level / Tier':<32} | {'Test Split':>14} | {'Zero-Day Diag':>14} | {'Clean Enterprise':>14}")
+        print("-" * 80)
+        for tier in ['critical_hybrid', 'known_threat', 'novel_anomaly', 'none']:
+            t_cnt = tier_distributions.get('test', {}).get(tier, 0)
+            d_cnt = tier_distributions.get('diagnostic', {}).get(tier, 0)
+            e_cnt = tier_distributions.get('external', {}).get(tier, 0)
+            print(f"{tier:<32} | {t_cnt:>14,d} | {d_cnt:>14,d} | {e_cnt:>14,d}")
+        print("=" * 80)
+
     return results
 
 
@@ -166,6 +193,7 @@ def main():
         diag_path=args.diag_path,
         ext_path=args.ext_path,
         can_path=args.can_path,
+        alert_policy=args.alert_policy,
     )
 
 

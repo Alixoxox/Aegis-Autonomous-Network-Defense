@@ -52,15 +52,21 @@ class ResidualMLPClassifier(nn.Module):
         self.network = nn.Sequential(*layers)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = torch.nan_to_num(x, nan=0.0)
+        x = torch.nan_to_num(x, nan=0.0, posinf=10.0, neginf=-10.0)
+        x = torch.clamp(x, -10.0, 10.0)
         if x.ndim == 1:
             x = x.unsqueeze(0)
         return self.network(x)
 
     def load_state_dict(self, state_dict, strict: bool = True):
+        if isinstance(state_dict, dict) and 'model' in state_dict:
+            state_dict = state_dict['model']
         has_network = any(k.startswith('network.') for k in state_dict.keys())
-        if not has_network and any(k.startswith(('0.', '1.', '2.', '3.')) for k in state_dict.keys()):
+        model_has_network = any(k.startswith('network.') for k in self.state_dict().keys())
+        if not has_network and model_has_network:
             state_dict = {f'network.{k}': v for k, v in state_dict.items()}
+        elif has_network and not model_has_network:
+            state_dict = {k[len('network.'):]: v for k, v in state_dict.items() if k.startswith('network.')}
         return super().load_state_dict(state_dict, strict=strict)
 
 

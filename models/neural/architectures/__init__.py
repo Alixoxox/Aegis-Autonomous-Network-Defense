@@ -19,7 +19,6 @@ from .anomaly import BenignAutoencoder
 from .factory import (
     ARCHITECTURE_DEFAULTS,
     build_neural_classifier,
-    build_mlp,
     build_residual_mlp,
     build_transformer,
     build_snn,
@@ -58,7 +57,6 @@ __all__ = [
     "BenignAutoencoder",
     "ARCHITECTURE_DEFAULTS",
     "build_neural_classifier",
-    "build_mlp",
     "build_residual_mlp",
     "build_transformer",
     "build_snn",

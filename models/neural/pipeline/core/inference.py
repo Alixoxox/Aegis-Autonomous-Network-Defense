@@ -23,11 +23,11 @@ class ResidualBlock(nn.Module):
         return self.activation(x + self.layers(x))
 
 
-def build_classifier(n_features, architecture='mlp'):
-    """Legacy MLP by default; supports residual_mlp, conv1d, transformer, and gru."""
+def build_classifier(n_features, architecture='residual_mlp'):
+    """ResidualMLP by default; supports residual_mlp, transformer, and snn (vanilla MLP superseded)."""
     if not isinstance(n_features, int) or isinstance(n_features, bool) or n_features <= 0:
         raise ValueError('n_features must be a positive integer')
-    if architecture == 'residual_mlp':
+    if architecture in ('residual_mlp', 'mlp'):
         return nn.Sequential(nn.Linear(n_features, 128), nn.LayerNorm(128), nn.ReLU(),
                              nn.Dropout(.1), ResidualBlock(), ResidualBlock(), nn.Linear(128, 1))
     if architecture in ('transformer', 'tabular_transformer'):
@@ -36,13 +36,7 @@ def build_classifier(n_features, architecture='mlp'):
     if architecture == 'snn':
         from models.neural.architectures import SNNClassifier
         return SNNClassifier(n_features)
-    if architecture != 'mlp':
-        raise ValueError(f'Unknown classifier architecture: {architecture}')
-    layers = []
-    for width in (128, 64, 32):
-        layers.extend([nn.Linear(n_features, width), nn.LayerNorm(width), nn.ReLU(), nn.Dropout(.1)])
-        n_features = width
-    return nn.Sequential(*layers, nn.Linear(n_features, 1))
+    raise ValueError(f'Unknown classifier architecture: {architecture}')
 
 
 def build_autoencoder(n_features):
@@ -80,7 +74,7 @@ def score_values(values, classifier, novelty, names, batch_size=32768, numeric_c
     with torch.inference_mode():
         for start in range(0, len(values), batch_size):
             x = torch.from_numpy(values[start:start + batch_size])
-            ae_x = torch.nan_to_num(x, nan=0.0) if allow_nan else x
+            ae_x = torch.nan_to_num(x, nan=0.0, posinf=10.0, neginf=-10.0) if allow_nan else x
             if novelty_numeric_clip is not None:
                 ae_x = torch.clamp(ae_x, -float(novelty_numeric_clip), float(novelty_numeric_clip))
             if isinstance(classifier, nn.Module):
@@ -158,14 +152,50 @@ def load_detector(folder):
             raise ValueError(f'Artifact fingerprint mismatch: {name}')
     if backend == 'mlp':
         classifier = build_classifier(len(names), architecture)
-        classifier.load_state_dict(torch.load(folder / 'classifier.pt', map_location='cpu', weights_only=True))
+        clf_state = torch.load(folder / 'classifier.pt', map_location='cpu', weights_only=True)
+        if isinstance(clf_state, dict) and 'model' in clf_state:
+            clf_state = clf_state['model']
+        is_seq = isinstance(classifier, nn.Sequential)
+        has_network = any(k.startswith('network.') for k in clf_state.keys())
+        if is_seq and has_network:
+            clf_state = {k[len('network.'):]: v for k, v in clf_state.items() if k.startswith('network.')}
+        elif not is_seq and not has_network and hasattr(classifier, 'network'):
+            clf_state = {f'network.{k}': v for k, v in clf_state.items()}
+        classifier.load_state_dict(clf_state)
         classifier.eval()
     else:
         from models.xgboost_final.tree_utils import load_tree
         classifier = load_tree(folder / 'classifier.ubj')
-    if 'novelty.pt' in contract.get('artifact_sha256', {}) and (folder / 'novelty.pt').exists():
+    if (folder / 'novelty.pt').exists():
         novelty = build_autoencoder(len(names))
-        novelty.load_state_dict(torch.load(folder / 'novelty.pt', map_location='cpu', weights_only=True))
+        nov_state = torch.load(folder / 'novelty.pt', map_location='cpu', weights_only=True)
+        if isinstance(nov_state, dict) and 'model' in nov_state:
+            nov_state = nov_state['model']
+        flat_to_hier = {'0.': 'encoder.0.', '2.': 'encoder.2.', '4.': 'decoder.0.', '6.': 'decoder.2.'}
+        hier_to_flat = {v: k for k, v in flat_to_hier.items()}
+        has_hier = any(k.startswith(('encoder.', 'decoder.')) for k in nov_state.keys())
+        is_seq = isinstance(novelty, nn.Sequential)
+        if is_seq and has_hier:
+            mapped = {}
+            for k, v in nov_state.items():
+                for p, tp in hier_to_flat.items():
+                    if k.startswith(p):
+                        mapped[tp + k[len(p):]] = v
+                        break
+                else:
+                    mapped[k] = v
+            nov_state = mapped
+        elif not is_seq and not has_hier:
+            mapped = {}
+            for k, v in nov_state.items():
+                for p, tp in flat_to_hier.items():
+                    if k.startswith(p):
+                        mapped[tp + k[len(p):]] = v
+                        break
+                else:
+                    mapped[k] = v
+            nov_state = mapped
+        novelty.load_state_dict(nov_state)
         novelty.eval()
     else:
         novelty = None
@@ -295,7 +325,7 @@ def predict_features(frame, detector, host_tracker=None, raw_context=None):
     )
     if host_tracker is not None:
         result['scan_risk_boost'] = boosts
-    if contract.get('contract_version', 1) >= 3:
+    if contract.get('contract_version', 1) >= 3 or 'alert_policy' in contract:
         result['alert'] = alert
         result['alert_level'] = alert_level
     return result

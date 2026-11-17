@@ -10,11 +10,13 @@ Optimized for NVIDIA Ampere (RTX 3090, 24 GB GDDR6X) execution on 25.7M network 
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
+import shutil
 import sys
 import time
-
+import pyarrow.parquet as pq
 import numpy as np
 import torch
 from torch import nn
@@ -60,7 +62,7 @@ class FocalLoss(nn.Module):
 def parse_args():
     parser = argparse.ArgumentParser(description="Aegis RTX 3090 GPU Training & Fine-Tuning Runner")
     parser.add_argument("--architecture", type=str, default="residual_mlp",
-                        choices=["residual_mlp", "transformer", "snn"],
+                        choices=["residual_mlp", "transformer", "snn", "autoencoder"],
                         help="Neural architecture to train")
     parser.add_argument("--experiment", type=str, default="raw",
                         choices=["raw", "raw+aug", "raw+scapy", "raw+scapy+aug"],
@@ -103,6 +105,8 @@ def parse_args():
 
 
 def get_architecture_presets(arch: str):
+    if arch == 'autoencoder':
+        return {'learning_rate': 0.002, 'weight_decay': 0.0001, 'minibatch': 16384, 'finetune_lr': 0.0002}
     presets = ARCHITECTURE_DEFAULTS.get(arch, ARCHITECTURE_DEFAULTS['residual_mlp'])
     return presets
 
@@ -130,6 +134,8 @@ def run_training(args):
     # Build model
     n_features = 21  # Aegis universal feature set
     model = build_neural_classifier(n_features, args.architecture).to(args.device)
+    if args.device == "cuda" and torch.cuda.is_available():
+        torch.backends.cudnn.benchmark = True
 
     # Fine-tuning setup
     if args.finetune_from:
@@ -162,7 +168,17 @@ def run_training(args):
         scaler = torch.amp.GradScaler('cuda', enabled=args.amp and args.device == "cuda")
     else:
         scaler = torch.cuda.amp.GradScaler(enabled=args.amp and args.device == "cuda")
-    loss_fn = FocalLoss(gamma=2.0) if args.loss == "focal" else nn.BCEWithLogitsLoss(reduction='none')
+
+    autocast_ctx = (
+        torch.amp.autocast(device_type=args.device, enabled=args.amp and args.device == "cuda")
+        if hasattr(torch, "amp") and hasattr(torch.amp, "autocast")
+        else torch.cuda.amp.autocast(enabled=args.amp and args.device == "cuda")
+    )
+
+    if args.architecture == "autoencoder":
+        loss_fn = nn.MSELoss(reduction='none')
+    else:
+        loss_fn = FocalLoss(gamma=2.0) if args.loss == "focal" else nn.BCEWithLogitsLoss(reduction='none')
 
     print(f"Model initialized with {sum(p.numel() for p in model.parameters()):,} total parameters.")
 
@@ -172,16 +188,15 @@ def run_training(args):
         y_dummy = torch.randint(0, 2, (min(128, batch_size), 1), device=args.device).float()
         model.train()
         optimizer.zero_grad(set_to_none=True)
-        autocast_ctx = (
-            torch.amp.autocast(device_type=args.device, enabled=args.amp and args.device == "cuda")
-            if hasattr(torch, "amp") and hasattr(torch.amp, "autocast")
-            else torch.cuda.amp.autocast(enabled=args.amp and args.device == "cuda")
-        )
         with autocast_ctx:
-            logits = model(x_dummy)
-            loss = loss_fn(logits, y_dummy)
-            if loss.ndim > 0:
-                loss = loss.mean()
+            if args.architecture == "autoencoder":
+                recon = model(x_dummy)
+                loss = (recon - x_dummy).square().mean()
+            else:
+                logits = model(x_dummy)
+                loss = loss_fn(logits, y_dummy)
+                if loss.ndim > 0:
+                    loss = loss.mean()
         scaler.scale(loss).backward()
         scaler.step(optimizer)
         scaler.update()
@@ -197,7 +212,19 @@ def run_training(args):
             print(f"Warning: Train dataset not found at {train_path}. Halting training loop.")
             return model, optimizer, scheduler, scaler, loss_fn
 
-        import pyarrow.parquet as pq
+        # Collect all active training paths based on experiment ablation track
+        train_paths = [train_path]
+        if args.experiment in ("raw+aug", "raw+scapy+aug") and args.augmented_data:
+            aug_p = Path(args.augmented_data)
+            if aug_p.exists():
+                train_paths.append(aug_p)
+                print(f"Loaded augmented training data from: {aug_p}")
+        if args.experiment in ("raw+scapy", "raw+scapy+aug") and args.scapy_data:
+            scapy_p = Path(args.scapy_data)
+            if scapy_p.exists():
+                train_paths.append(scapy_p)
+                print(f"Loaded Scapy supplement data from: {scapy_p}")
+
         feature_names = [
             'numeric__src_port', 'numeric__dst_port', 'numeric__duration', 'numeric__fwd_packets',
             'numeric__bwd_packets', 'numeric__flow_packets_per_sec', 'numeric__total_packets',
@@ -209,63 +236,284 @@ def run_training(args):
         cols = feature_names + ['label']
         print(f"\nStarting GPU training loop across {args.epochs} epochs...")
         best_loss = float('inf')
-        pf = pq.ParquetFile(train_path)
+        val_path = Path(args.val_data)
 
-        for epoch in range(1, args.epochs + 1):
-            model.train()
-            total_loss = 0.0
-            total_rows = 0
-            t0 = time.time()
+        try:
+            for epoch in range(1, args.epochs + 1):
+                model.train()
+                total_loss = 0.0
+                total_rows = 0
+                t0 = time.time()
 
-            for batch in pf.iter_batches(batch_size=batch_size, columns=cols):
-                df_chunk = batch.to_pandas()
-                x_np = df_chunk[feature_names].to_numpy(dtype=np.float32)
-                y_np = df_chunk['label'].to_numpy(dtype=np.float32)
-                x_tensor = torch.nan_to_num(torch.from_numpy(x_np), nan=0.0).to(args.device)
-                y_tensor = torch.from_numpy(y_np).to(args.device).unsqueeze(1)
+                for p in train_paths:
+                    pf = pq.ParquetFile(p)
+                    for batch in pf.iter_batches(batch_size=batch_size, columns=cols):
+                        # Direct zero-copy Arrow column extraction (100x faster than to_pandas())
+                        x_np = np.column_stack([batch.column(c).to_numpy(zero_copy_only=False) for c in feature_names]).astype(np.float32)
+                        y_np = batch.column('label').to_numpy(zero_copy_only=False).astype(np.float32)
 
-                optimizer.zero_grad(set_to_none=True)
-                with autocast_ctx:
-                    logits = model(x_tensor)
-                    loss = loss_fn(logits, y_tensor)
-                    if loss.ndim > 0:
-                        loss = loss.mean()
+                        if args.architecture == "autoencoder":
+                            benign_mask = (y_np == 0)
+                            if not benign_mask.any():
+                                continue
+                            x_np = x_np[benign_mask]
+                            x_tensor = torch.nan_to_num(torch.from_numpy(x_np), nan=0.0, posinf=10.0, neginf=-10.0).to(args.device)
+                            x_tensor = torch.clamp(x_tensor, -10.0, 10.0)
 
-                scaler.scale(loss).backward()
-                scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-                scaler.step(optimizer)
-                scaler.update()
+                            optimizer.zero_grad(set_to_none=True)
+                            with autocast_ctx:
+                                recon = model(x_tensor)
+                                loss = (recon - x_tensor).square().mean()
 
-                total_loss += loss.item() * len(y_np)
-                total_rows += len(y_np)
+                            scaler.scale(loss).backward()
+                            scaler.unscale_(optimizer)
+                            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                            scaler.step(optimizer)
+                            scaler.update()
 
-            if scheduler:
-                scheduler.step()
+                            total_loss += loss.item() * len(x_np)
+                            total_rows += len(x_np)
+                        else:
+                            x_tensor = torch.nan_to_num(torch.from_numpy(x_np), nan=0.0, posinf=10.0, neginf=-10.0).to(args.device)
+                            x_tensor = torch.clamp(x_tensor, -10.0, 10.0)
+                            y_tensor = torch.from_numpy(y_np).to(args.device).unsqueeze(1)
 
-            epoch_loss = total_loss / max(1, total_rows)
-            dur = time.time() - t0
-            print(f"Epoch {epoch}/{args.epochs} [{dur:.1f}s] - Train Loss: {epoch_loss:.5f} ({total_rows:,} rows)")
+                            optimizer.zero_grad(set_to_none=True)
+                            with autocast_ctx:
+                                logits = model(x_tensor)
+                                loss = loss_fn(logits, y_tensor)
+                                if loss.ndim > 0:
+                                    loss = loss.mean()
 
-            # Save checkpoint
-            torch.save({'model': model.state_dict(), 'optimizer': optimizer.state_dict(), 'epoch': epoch, 'loss': epoch_loss}, out_dir / 'last.pt')
-            if epoch_loss < best_loss:
-                best_loss = epoch_loss
-                torch.save({'model': model.state_dict(), 'epoch': epoch, 'loss': best_loss}, out_dir / 'best.pt')
+                            scaler.scale(loss).backward()
+                            scaler.unscale_(optimizer)
+                            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                            scaler.step(optimizer)
+                            scaler.update()
 
-        # Export bundle
-        contract = {
-            'classifier_architecture': args.architecture,
-            'model_features': feature_names,
-            'threshold': 0.5,
-            'alert_policy': 'classifier_only',
-            'numeric_clip': 10.0,
-            'input_feature_count': len(feature_names),
-        }
-        with open(out_dir / 'contract.json', 'w') as f:
-            json.dump(contract, f, indent=2)
-        torch.save(model.state_dict(), out_dir / 'classifier.pt')
-        print(f"\nModel exported successfully to: {out_dir}")
+                            total_loss += loss.item() * len(y_np)
+                            total_rows += len(y_np)
+
+                if scheduler:
+                    scheduler.step()
+
+                epoch_train_loss = total_loss / max(1, total_rows)
+                dur = time.time() - t0
+
+                # Per-epoch validation loss tracking
+                val_loss = None
+                if val_path.exists():
+                    model.eval()
+                    val_pf = pq.ParquetFile(val_path)
+                    v_loss_sum, v_rows = 0.0, 0
+                    with torch.inference_mode():
+                        for v_idx, vbatch in enumerate(val_pf.iter_batches(batch_size=16384, columns=cols)):
+                            if v_idx >= 20:  # Fast validation streaming (up to ~327K flows)
+                                break
+                            vx_np = np.column_stack([vbatch.column(c).to_numpy(zero_copy_only=False) for c in feature_names]).astype(np.float32)
+                            vy_np = vbatch.column('label').to_numpy(zero_copy_only=False).astype(np.float32)
+                            if args.architecture == "autoencoder":
+                                vben = (vy_np == 0)
+                                if not vben.any():
+                                    continue
+                                vx_tensor = torch.nan_to_num(torch.from_numpy(vx_np[vben]), nan=0.0, posinf=10.0, neginf=-10.0).to(args.device)
+                                vx_tensor = torch.clamp(vx_tensor, -10.0, 10.0)
+                                with autocast_ctx:
+                                    vrecon = model(vx_tensor)
+                                    v_loss = (vrecon.float() - vx_tensor.float()).square().mean()
+                                v_loss_sum += v_loss.item() * len(vx_tensor)
+                                v_rows += len(vx_tensor)
+                            else:
+                                vx_tensor = torch.nan_to_num(torch.from_numpy(vx_np), nan=0.0, posinf=10.0, neginf=-10.0).to(args.device)
+                                vx_tensor = torch.clamp(vx_tensor, -10.0, 10.0)
+                                vy_tensor = torch.from_numpy(vy_np).to(args.device).unsqueeze(1)
+                                with autocast_ctx:
+                                    vlogits = model(vx_tensor)
+                                    v_loss = loss_fn(vlogits, vy_tensor)
+                                    if v_loss.ndim > 0:
+                                        v_loss = v_loss.mean()
+                                v_loss_sum += v_loss.item() * len(vy_np)
+                                v_rows += len(vy_np)
+                    if v_rows > 0:
+                        val_loss = v_loss_sum / v_rows
+
+                eval_metric = val_loss if val_loss is not None else epoch_train_loss
+                val_str = f" | Val Loss: {val_loss:.5f}" if val_loss is not None else ""
+                print(f"Epoch {epoch}/{args.epochs} [{dur:.1f}s] - Train Loss: {epoch_train_loss:.5f}{val_str} ({total_rows:,} rows)")
+
+                # Save checkpoints
+                torch.save({'model': model.state_dict(), 'optimizer': optimizer.state_dict(), 'epoch': epoch, 'loss': epoch_train_loss}, out_dir / 'last.pt')
+                if eval_metric < best_loss:
+                    best_loss = eval_metric
+                    torch.save({'model': model.state_dict(), 'epoch': epoch, 'loss': best_loss}, out_dir / 'best.pt')
+
+                import gc
+                gc.collect()
+
+        except KeyboardInterrupt:
+            print("\n[!] Training paused by user. Finalizing best checkpoint...")
+
+        # Reload best checkpoint weights before export and calibration
+        if (out_dir / 'best.pt').exists():
+            best_ckpt = torch.load(out_dir / 'best.pt', map_location=args.device, weights_only=True)
+            model.load_state_dict(best_ckpt['model'])
+            print(f"\nReloaded best model weights from epoch {best_ckpt.get('epoch', '?')} (Loss: {best_loss:.5f})")
+
+        # Complete Self-Contained Aegis Production Bundle Export
+        champion_dir = REPO_ROOT / "data/data_repair_v5/tree_behavioral_21/final_model"
+        artifacts_to_hash = {}
+
+        if args.architecture == "autoencoder":
+            novelty_threshold = 0.10803255438804626
+            if val_path.exists():
+                print(f"Calibrating empirical 99th percentile threshold on {val_path.name}...")
+                model.eval()
+                val_pf = pq.ParquetFile(val_path)
+                val_errs = []
+                with torch.inference_mode():
+                    for vbatch in val_pf.iter_batches(batch_size=16384, columns=cols):
+                        vx_np = np.column_stack([vbatch.column(c).to_numpy(zero_copy_only=False) for c in feature_names]).astype(np.float32)
+                        vy_np = vbatch.column('label').to_numpy(zero_copy_only=False).astype(np.int8)
+                        vben = (vy_np == 0)
+                        if not vben.any():
+                            continue
+                        vx_tensor = torch.nan_to_num(torch.from_numpy(vx_np[vben]), nan=0.0, posinf=10.0, neginf=-10.0).to(args.device)
+                        vx_tensor = torch.clamp(vx_tensor, -10.0, 10.0)
+                        with autocast_ctx:
+                            vrecon = model(vx_tensor)
+                            verr = (vrecon.float() - vx_tensor.float()).square().mean(dim=1).cpu().numpy().astype(np.float32)
+                        val_errs.append(verr)
+                if val_errs:
+                    all_val_err = np.concatenate(val_errs)
+                    novelty_threshold = float(np.percentile(all_val_err, 99.0))
+                    print(f"Calibrated 99th percentile novelty_threshold: {novelty_threshold:.6f}")
+
+            # Save novelty autoencoder
+            novelty_out = out_dir / 'novelty.pt'
+            torch.save(model.state_dict(), novelty_out)
+            artifacts_to_hash['novelty.pt'] = novelty_out
+
+            # Build dual-head bundle: pair with champion XGBoost supervised head
+            if champion_dir.exists():
+                for copy_name in ('classifier.ubj', 'preprocessor.joblib', 'preprocessor.json'):
+                    src = champion_dir / copy_name
+                    if src.exists():
+                        shutil.copy2(src, out_dir / copy_name)
+                        artifacts_to_hash[copy_name] = out_dir / copy_name
+
+            # Generate contract
+            contract_src = champion_dir / 'contract.json' if champion_dir.exists() else None
+            if contract_src and contract_src.exists():
+                contract = json.loads(contract_src.read_text(encoding='utf-8'))
+                contract['novelty_threshold'] = novelty_threshold
+            else:
+                contract = {
+                    'contract_version': 3,
+                    'alert_policy': 'classifier_only',
+                    'measurement_policy': 'explicit_profile_v1',
+                    'feature_profile': 'universal_true_missing',
+                    'classifier_backend': 'xgboost',
+                    'classifier_architecture': 'gbtree',
+                    'model_features': feature_names,
+                    'numeric_clip': None,
+                    'novelty_numeric_clip': 10.0,
+                    'allow_nan': True,
+                    'true_missing_to_nan': True,
+                    'allow_unreliable_byte_flows': True,
+                    'zero_byte_threshold': -0.9349414486730516,
+                    'threshold': 0.3836305588483811,
+                    'novelty_threshold': novelty_threshold,
+                    'behavioral_guardrail': {
+                        'enabled': True,
+                        'low_threshold': -2.0,
+                        'protocol_feature': 'protocol__protocol_tcp',
+                        'fwd_packet_fraction_max': -0.7,
+                        'duration_max': 0.0,
+                        'exclude_dst_ports': [445]
+                    },
+                }
+            contract['artifact_sha256'] = {
+                k: hashlib.sha256(v.read_bytes()).hexdigest()
+                for k, v in artifacts_to_hash.items()
+            }
+            with open(out_dir / 'contract.json', 'w') as f:
+                json.dump(contract, f, indent=2)
+
+        else:
+            clf_threshold = 0.0
+            if val_path.exists():
+                print(f"Calibrating empirical 1% FPR threshold on {val_path.name}...")
+                model.eval()
+                val_pf = pq.ParquetFile(val_path)
+                val_scores, val_labels = [], []
+                with torch.inference_mode():
+                    for vbatch in val_pf.iter_batches(batch_size=16384, columns=cols):
+                        vx_np = np.column_stack([vbatch.column(c).to_numpy(zero_copy_only=False) for c in feature_names]).astype(np.float32)
+                        vy_np = vbatch.column('label').to_numpy(zero_copy_only=False).astype(np.int8)
+                        vx_tensor = torch.nan_to_num(torch.from_numpy(vx_np), nan=0.0, posinf=10.0, neginf=-10.0).to(args.device)
+                        vx_tensor = torch.clamp(vx_tensor, -10.0, 10.0)
+                        with autocast_ctx:
+                            vlogits = model(vx_tensor).flatten()
+                        val_scores.append(vlogits.cpu().numpy().astype(np.float64))
+                        val_labels.append(vy_np)
+                if val_scores:
+                    s_all = np.concatenate(val_scores)
+                    y_all = np.concatenate(val_labels)
+                    ben_scores = np.sort(s_all[y_all == 0])
+                    if len(ben_scores) > 0:
+                        allowed_fp = int(np.floor(0.01 * len(ben_scores)))
+                        clf_threshold = float(ben_scores[-allowed_fp - 1]) if allowed_fp < len(ben_scores) else 0.0
+                        print(f"Calibrated 1% FPR classification threshold: {clf_threshold:.6f}")
+
+            # Save neural classifier
+            clf_out = out_dir / 'classifier.pt'
+            torch.save(model.state_dict(), clf_out)
+            artifacts_to_hash['classifier.pt'] = clf_out
+
+            # Pair with novelty autoencoder and preprocessors from champion
+            if champion_dir.exists():
+                for copy_name in ('novelty.pt', 'preprocessor.joblib', 'preprocessor.json'):
+                    src = champion_dir / copy_name
+                    if src.exists():
+                        shutil.copy2(src, out_dir / copy_name)
+                        artifacts_to_hash[copy_name] = out_dir / copy_name
+
+            contract = {
+                'contract_version': 3,
+                'alert_policy': 'classifier_only',
+                'measurement_policy': 'explicit_profile_v1',
+                'feature_profile': 'universal_true_missing',
+                'classifier_backend': 'mlp',
+                'classifier_architecture': args.architecture,
+                'model_features': feature_names,
+                'threshold': clf_threshold,
+                'novelty_threshold': 0.10803255438804626,
+                'numeric_clip': None,
+                'novelty_numeric_clip': 10.0,
+                'allow_nan': True,
+                'true_missing_to_nan': True,
+                'behavioral_guardrail': {
+                    'enabled': True,
+                    'low_threshold': -2.0,
+                    'protocol_feature': 'protocol__protocol_tcp',
+                    'fwd_packet_fraction_max': -0.7,
+                    'duration_max': 0.0,
+                    'exclude_dst_ports': [445]
+                },
+                'operating_points': {
+                    'default_p05': 0.0,
+                    'calibrated_1pct_fpr': clf_threshold,
+                },
+                'artifact_sha256': {
+                    k: hashlib.sha256(v.read_bytes()).hexdigest()
+                    for k, v in artifacts_to_hash.items()
+                }
+            }
+            with open(out_dir / 'contract.json', 'w') as f:
+                json.dump(contract, f, indent=2)
+
+        print(f"\nModel bundle exported successfully to: {out_dir}")
+        print(f"Contained Artifacts: {list(artifacts_to_hash.keys())}")
 
     print("Ready for cluster batch ingestion.")
     return model, optimizer, scheduler, scaler, loss_fn

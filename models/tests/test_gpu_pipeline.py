@@ -105,13 +105,11 @@ class GPUPipelineTests(unittest.TestCase):
 
     def test_dedicated_architecture_builders(self):
         from models.neural.architectures import (
-            build_mlp,
             build_residual_mlp,
             build_transformer,
             build_snn,
             build_autoencoder,
         )
-        self.assertIsNotNone(build_mlp(21))
         self.assertIsNotNone(build_residual_mlp(21))
         self.assertIsNotNone(build_transformer(21))
         self.assertIsNotNone(build_snn(21))

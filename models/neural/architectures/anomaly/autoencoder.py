@@ -32,7 +32,8 @@ class BenignAutoencoder(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = torch.nan_to_num(x, nan=0.0)
+        x = torch.nan_to_num(x, nan=0.0, posinf=10.0, neginf=-10.0)
+        x = torch.clamp(x, -10.0, 10.0)
         if x.ndim == 1:
             x = x.unsqueeze(0)
         encoded = self.encoder(x)
