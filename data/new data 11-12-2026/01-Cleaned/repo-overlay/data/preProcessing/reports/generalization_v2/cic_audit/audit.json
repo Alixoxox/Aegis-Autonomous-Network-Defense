@@ -1,0 +1,550 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-11-03T18:03:16.541756+00:00",
+  "input": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\data\\preProcessing\\outputs\\cleaning\\cleaned.parquet",
+  "input_bytes": 1111518374,
+  "input_mtime_ns": 1792581567032323800,
+  "rows_scanned": 23747441,
+  "parquet_rows": 23747441,
+  "columns_scanned": [
+    "source_dataset",
+    "label",
+    "attack_category",
+    "src_ip",
+    "dst_ip",
+    "protocol"
+  ],
+  "cic_rows": 18652776,
+  "label_policy": "original_unverified",
+  "labels_modified": 0,
+  "provenance_url": "https://intrusion-detection.distrinet-research.be/CNS2022/CSECICIDS2018.html",
+  "cic17_provenance_url": "https://intrusion-detection.distrinet-research.be/CNS2022/CICIDS2017.html",
+  "corrected_release_downloaded": false,
+  "packet_verification_performed": false,
+  "preprocessing_error_assumed": false,
+  "source_counts": [
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+      "rows": 225743,
+      "endpoint_pair_available_rows": 225743,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "friday-workinghours-afternoon-ddos.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+      "rows": 286466,
+      "endpoint_pair_available_rows": 286466,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "friday-workinghours-afternoon-portscan.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv",
+      "rows": 191031,
+      "endpoint_pair_available_rows": 191031,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "friday-workinghours-morning.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Monday-WorkingHours.pcap_ISCX.csv",
+      "rows": 529884,
+      "endpoint_pair_available_rows": 529884,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "monday-workinghours.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+      "rows": 288460,
+      "endpoint_pair_available_rows": 288460,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "thursday-workinghours-afternoon-infilteration.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+      "rows": 170365,
+      "endpoint_pair_available_rows": 170365,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "thursday-workinghours-morning-webattacks.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Tuesday-WorkingHours.pcap_ISCX.csv",
+      "rows": 445905,
+      "endpoint_pair_available_rows": 445905,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "tuesday-workinghours.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "rows": 692686,
+      "endpoint_pair_available_rows": 692686,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CIC-IDS2017",
+      "export_lineage": "original_generated_labelled_flows",
+      "capture": "wednesday-workinghours.pcap.csv"
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-02-03-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 1043116,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "02-03-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-16-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 900988,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "16-02-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 1045961,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "23-02-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 7948746,
+      "endpoint_pair_available_rows": 7948746,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "20-02-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 331027,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 93040,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "01-03-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 1046154,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "15-02-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 1045297,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "22-02-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 822947,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "14-02-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 1031018,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 0,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "21-02-2018"
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+      "rows": 606982,
+      "endpoint_pair_available_rows": 0,
+      "infiltration_endpoint_unavailable_rows": 68857,
+      "dataset": "CSE-CIC-IDS2018",
+      "export_lineage": "original_traffic_for_ml",
+      "capture": "28-02-2018"
+    }
+  ],
+  "source_label_category_counts": [
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 97716
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:ddos",
+      "rows": 128027
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 127536
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:portscan",
+      "rows": 158930
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 189065
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:bot",
+      "rows": 1966
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Monday-WorkingHours.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 529884
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 288424
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:infiltration",
+      "rows": 36
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 168185
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:web_attack_brute_force",
+      "rows": 1507
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:web_attack_sql_injection",
+      "rows": 21
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:web_attack_xss",
+      "rows": 652
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Tuesday-WorkingHours.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 432070
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Tuesday-WorkingHours.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:ftp_patator",
+      "rows": 7938
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Tuesday-WorkingHours.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:ssh_patator",
+      "rows": 5897
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 440015
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:dos_goldeneye",
+      "rows": 10293
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:dos_hulk",
+      "rows": 231072
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:dos_slowhttptest",
+      "rows": 5499
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:dos_slowloris",
+      "rows": 5796
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "label": "1",
+      "attack_category": "cic:heartbleed",
+      "rows": 11
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-02-03-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 760806
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-02-03-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:bot",
+      "rows": 282310
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-16-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 446653
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-16-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:dos_attacks_hulk",
+      "rows": 434873
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-16-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:dos_attacks_slowhttptest",
+      "rows": 19462
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 1045395
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:brute_force_web",
+      "rows": 362
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:brute_force_xss",
+      "rows": 151
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:sql_injection",
+      "rows": 53
+    },
+    {
+      "source_dataset": "cic-2018\\Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 7372555
+    },
+    {
+      "source_dataset": "cic-2018\\Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:ddos_attacks_loic_http",
+      "rows": 576191
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 237987
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:infiltration",
+      "rows": 93040
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 994414
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:dos_attacks_goldeneye",
+      "rows": 41455
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:dos_attacks_slowloris",
+      "rows": 10285
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 1044935
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:brute_force_web",
+      "rows": 249
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:brute_force_xss",
+      "rows": 79
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:sql_injection",
+      "rows": 34
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 666273
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:ftp_bruteforce",
+      "rows": 39352
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:ssh_bruteforce",
+      "rows": 117322
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 360827
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:ddos_attack_hoic",
+      "rows": 668461
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:ddos_attack_loic_udp",
+      "rows": 1730
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "0",
+      "attack_category": "benign",
+      "rows": 538125
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+      "label": "1",
+      "attack_category": "cic:infiltration",
+      "rows": 68857
+    }
+  ],
+  "protocol_counts": {
+    "tcp": 13219477,
+    "udp": 5193358,
+    "hopopt": 239941
+  },
+  "possible_export_overlaps": [],
+  "infiltration_protocol_counts": [
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+      "protocol": "tcp",
+      "rows": 36
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "protocol": "hopopt",
+      "rows": 1210
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "protocol": "tcp",
+      "rows": 65394
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "protocol": "udp",
+      "rows": 26436
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+      "protocol": "hopopt",
+      "rows": 1045
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+      "protocol": "tcp",
+      "rows": 42906
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+      "protocol": "udp",
+      "rows": 24906
+    }
+  ],
+  "suspicious_infiltration": {
+    "rows": 0,
+    "by_source": {},
+    "protocol_counts": {},
+    "examples": [],
+    "status": "documented_pattern_candidates_unverified_locally",
+    "action": "report_only_keep_capture_days_diagnostic_never_automatically_relabel"
+  },
+  "limitations": [
+    "Full corrected CIC release was not downloaded; relabeling is not proven for all rows.",
+    "Source filenames indicate original export lineage, not cryptographic release identity.",
+    "The documented IP pair is a suspicion rule; packet verification is required to confirm local ARP artifacts.",
+    "Zero pair matches cannot exonerate rows whose source export omits endpoint IPs.",
+    "No row-level duplicate comparison was performed across exports.",
+    "The new split keeps all CIC18 Feb28 and Mar1 rows diagnostic, outside boosted training."
+  ]
+}

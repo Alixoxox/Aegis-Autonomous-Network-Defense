@@ -1,0 +1,31 @@
+{
+  "signature": "e5ec66ce1d0f3f17679b018f1d0bb9fcb047bfcec7fedc6d5d4ebc52003b0608",
+  "sha256": "b6de29d1fba9fd04f7a741f31dbc9781aa9effb26c22b6fb894c9af386c9c991",
+  "provenance": {
+    "inputs": [
+      {
+        "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\data\\preProcessing\\outputs\\cleaning-new\\HIKARI-2021\\HIKARI-2021.parquet",
+        "sha256": "068fa17e1cb9542a63d1d9dae9a156f1c063ffcea77150851d28253c84ea0ba3"
+      },
+      {
+        "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\data\\preProcessing\\outputs\\generalization_v2\\intake\\hikari2022\\hikari2022.parquet",
+        "sha256": "749560464703990d38dec358b9061cc4c3e9a7455e66304fcf2d6c75cf9cba4a"
+      }
+    ],
+    "feature_set": "full",
+    "drop_ports": false,
+    "usage": "full_source_diagnostic",
+    "batch_size": 32768,
+    "code": {
+      "ambiguity.py": "bb22b5af64bd929d50cfd057a299ffa0deb86cf61bec742d4453078068bc7d9f",
+      "pipeline.py": "a116894052965290aa7df2763e3472fb949bd5ad8bd98d51e908d9229fea520a",
+      "splits.py": "e9fc65e95008bb9f73ba6e43f9a7165c22ab67282cb0111f3f0f12db00753738"
+    },
+    "version": 1
+  },
+  "hikari_rows": 783531,
+  "observation_groups": 692103,
+  "conflicting_groups": 36882,
+  "conflicting_rows": 78487,
+  "limitation": "Exact selected unscaled observed-feature conflicts before imputation; absence of flags does not prove separability. Labels and rows retained."
+}

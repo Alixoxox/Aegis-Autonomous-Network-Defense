@@ -1,0 +1,207 @@
+{
+  "aci_iot_2023": {
+    "rows": 1231411,
+    "benign_rows": 329295,
+    "attack_rows": 902116,
+    "protocols": {
+      "hopopt": 236809,
+      "tcp": 816872,
+      "udp": 177730
+    },
+    "categories": {
+      "aci:icmp_flood": 225234,
+      "aci:slowloris": 18643,
+      "benign": 329295,
+      "aci:port_scan": 441282,
+      "aci:dns_flood": 46935,
+      "aci:os_scan": 37524,
+      "aci:syn_flood": 13857,
+      "aci:dictionary_attack": 6380,
+      "aci:udp_flood": 791,
+      "aci:ping_sweep": 71928,
+      "aci:vulnerability_scan": 39537,
+      "aci:arp_spoofing": 5
+    },
+    "inf_cleaned": {
+      "flow_bytes_per_sec": 915,
+      "flow_packets_per_sec": 1924
+    },
+    "neg_cleaned": {
+      "flow_iat_min": 3
+    },
+    "iat_bug_masked": 0,
+    "null_rates": {
+      "src_port": 0.0,
+      "dst_port": 0.0,
+      "duration": 0.0,
+      "flow_iat_mean": 0.0,
+      "syn_flag": 0.0
+    },
+    "class_medians": {
+      "0": {
+        "duration": 0.614598,
+        "fwd_packets": 3.0,
+        "bwd_packets": 1.0,
+        "flow_packets_per_sec": 8.727794,
+        "syn_flag": 0.0
+      },
+      "1": {
+        "duration": 0.00684,
+        "fwd_packets": 1.0,
+        "bwd_packets": 1.0,
+        "flow_packets_per_sec": 407.83041,
+        "syn_flag": 1.0
+      }
+    }
+  },
+  "cloud_ddos_2024": {
+    "rows": 641668,
+    "benign_rows": 413199,
+    "attack_rows": 228469,
+    "protocols": {
+      "tcp": 641668
+    },
+    "categories": {
+      "benign": 413199,
+      "cloud_ddos:attack_tcp_bypass_v1": 138368,
+      "cloud_ddos:attack_tcp_valid_syn": 8043,
+      "cloud_ddos:attack_tcp_igmp": 7251,
+      "cloud_ddos:attack_tcp_syn": 6953,
+      "cloud_ddos:attack_killer_tcp": 6254,
+      "cloud_ddos:attack_killall_v2": 6033,
+      "cloud_ddos:attack_tcp_flag_ack": 10683,
+      "cloud_ddos:attack_tcp_flag_syn_ack": 8204,
+      "cloud_ddos:attack_tcp_flag_syn": 7845,
+      "cloud_ddos:attack_tcp_flag_ack_psh": 7482,
+      "cloud_ddos:attack_tcp_flag_mix": 7416,
+      "cloud_ddos:attack_tcp_control": 5744,
+      "cloud_ddos:attack_tcp_flag_syn_tfo": 3631,
+      "cloud_ddos:attack_tcp_flag_rst_ack": 1445,
+      "cloud_ddos:attack_tcp_flag_syn_time": 1360,
+      "cloud_ddos:attack_tcp_flag_osynp": 890,
+      "cloud_ddos:attack_tcp_flag_osyn": 867
+    },
+    "inf_cleaned": {},
+    "neg_cleaned": {
+      "flow_iat_min": 17
+    },
+    "iat_bug_masked": 320207,
+    "null_rates": {
+      "src_port": 0.0,
+      "dst_port": 0.0,
+      "duration": 0.0,
+      "flow_iat_mean": 0.499,
+      "syn_flag": 0.0
+    },
+    "class_medians": {
+      "0": {
+        "duration": 6.2e-05,
+        "fwd_packets": 1.0,
+        "bwd_packets": 1.0,
+        "flow_packets_per_sec": 249.211215,
+        "syn_flag": 1.0
+      },
+      "1": {
+        "duration": 1.683933,
+        "fwd_packets": 10.0,
+        "bwd_packets": 7.0,
+        "flow_packets_per_sec": 10.106343,
+        "syn_flag": 2.0
+      }
+    }
+  },
+  "usb_ids_1": {
+    "rows": 1142356,
+    "benign_rows": 304733,
+    "attack_rows": 837623,
+    "protocols": {
+      "tcp": 1134435,
+      "hopopt": 4271,
+      "udp": 3650
+    },
+    "categories": {
+      "benign": 304733,
+      "usb_ids:tcpflood_reqtimeout": 100000,
+      "usb_ids:tcpflood_security2": 100000,
+      "usb_ids:hulk_evasive": 100000,
+      "usb_ids:tcpflood_evasive": 100000,
+      "usb_ids:tcpflood_nodefense": 100000,
+      "usb_ids:hulk_reqtimeout": 100000,
+      "usb_ids:hulk_nodefense": 100000,
+      "usb_ids:hulk_security2": 100000,
+      "usb_ids:slowhttptest_nodefense": 6662,
+      "usb_ids:slowloris_reqtimeout": 6781,
+      "usb_ids:slowhttptest_evasive": 6670,
+      "usb_ids:slowhttptest_security2": 6666,
+      "usb_ids:slowhttptest_reqtimeout": 5500,
+      "usb_ids:slowloris_nodefense": 1782,
+      "usb_ids:slowloris_security2": 1781,
+      "usb_ids:slowloris_evasive": 1781
+    },
+    "inf_cleaned": {},
+    "neg_cleaned": {
+      "flow_iat_min": 29
+    },
+    "iat_bug_masked": 0,
+    "null_rates": {
+      "src_port": 1.0,
+      "dst_port": 1.0,
+      "duration": 0.0,
+      "flow_iat_mean": 0.0,
+      "syn_flag": 0.0
+    },
+    "class_medians": {
+      "0": {
+        "duration": 1.559908,
+        "fwd_packets": 30.0,
+        "bwd_packets": 26.0,
+        "flow_packets_per_sec": 111.602238,
+        "syn_flag": 2.0
+      },
+      "1": {
+        "duration": 0.089309,
+        "fwd_packets": 9.0,
+        "bwd_packets": 7.0,
+        "flow_packets_per_sec": 143.910515,
+        "syn_flag": 2.0
+      }
+    }
+  },
+  "insdn": {
+    "rows": 343889,
+    "benign_rows": 68424,
+    "attack_rows": 275465,
+    "protocols": {
+      "hopopt": 121856,
+      "tcp": 188024,
+      "udp": 34009
+    },
+    "categories": {
+      "insdn:ddos": 121942,
+      "insdn:probe": 98129,
+      "insdn:dos": 53616,
+      "insdn:bfa": 1405,
+      "insdn:u2r": 17,
+      "benign": 68424,
+      "insdn:web_attack": 192,
+      "insdn:botnet": 164
+    },
+    "inf_cleaned": {},
+    "neg_cleaned": {
+      "flow_iat_min": 7799,
+      "duration": 8,
+      "flow_bytes_per_sec": 2,
+      "flow_packets_per_sec": 8,
+      "flow_iat_mean": 8,
+      "flow_iat_max": 8
+    },
+    "iat_bug_masked": 0,
+    "null_rates": {
+      "src_port": 0.0,
+      "dst_port": 0.0,
+      "duration": 0.0,
+      "flow_iat_mean": 0.0,
+      "syn_flag": 0.0
+    }
+  }
+}

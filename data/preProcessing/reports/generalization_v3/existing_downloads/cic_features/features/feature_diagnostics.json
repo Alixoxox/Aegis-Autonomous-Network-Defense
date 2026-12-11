@@ -1,0 +1,255 @@
+{
+  "input": {
+    "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\data\\preProcessing\\outputs\\cleaning\\cleaned.parquet",
+    "size": 1111518374,
+    "mtime_ns": 1792581567032323800,
+    "rows": 23747441,
+    "row_groups": 23,
+    "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: dictionary<values=string, indices=int32, ordered=0>\nduration: double\nfwd_packets: uint32\nbwd_packets: uint32\nfwd_bytes: uint32\nbwd_bytes: uint32\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint32\nack_flag: uint32\nrst_flag: uint32\nfin_flag: uint32\npsh_flag: uint32\nlabel: uint8\nattack_category: dictionary<values=string, indices=int32, ordered=0>\nattack_technique: dictionary<values=string, indices=int32, ordered=0>\nsource_dataset: dictionary<values=string, indices=int32, ordered=0>",
+    "footer_sha256": "63ee6b38fcbad3953036508ee3dd80ce9cc9943e03f1890d948de7b261012fcc"
+  },
+  "code_sha256": "55cc03024b8cef58cc098d94d28ab23f64cc499719c36c0b830cdd1f3dd440f0",
+  "rows_scanned": 18652776,
+  "sample_rows": 100000,
+  "sample_cap": 100000,
+  "seed": 42,
+  "sources": [
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
+      "groups": 225582,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
+      "groups": 286097,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv",
+      "groups": 190072,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Monday-WorkingHours.pcap_ISCX.csv",
+      "groups": 527185,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
+      "groups": 287782,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv",
+      "groups": 169502,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Tuesday-WorkingHours.pcap_ISCX.csv",
+      "groups": 443625,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "groups": 677486,
+      "conflicting_groups": 2,
+      "conflicting_rows": 6
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-02-03-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 810544,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-16-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 591901,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 888925,
+      "conflicting_groups": 90,
+      "conflicting_rows": 14889
+    },
+    {
+      "source_dataset": "cic-2018\\Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 7678936,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-01-03-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 276427,
+      "conflicting_groups": 9053,
+      "conflicting_rows": 50300
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 856850,
+      "conflicting_groups": 0,
+      "conflicting_rows": 0
+    },
+    {
+      "source_dataset": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 885593,
+      "conflicting_groups": 74,
+      "conflicting_rows": 12636
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 660130,
+      "conflicting_groups": 4,
+      "conflicting_rows": 3680
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-21-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 561378,
+      "conflicting_groups": 3,
+      "conflicting_rows": 58
+    },
+    {
+      "source_dataset": "cic-2018\\Wednesday-28-02-2018_TrafficForML_CICFlowMeter.csv",
+      "groups": 495979,
+      "conflicting_groups": 9505,
+      "conflicting_rows": 57605
+    }
+  ],
+  "conflict_examples": [
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "observation_sha256": "6f4779780b40c497ec5c9bebba01ccb4a20b40e62d6d00292d643ba041810d86",
+      "benign_rows": 1,
+      "attack_rows": 2
+    },
+    {
+      "source_dataset": "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv",
+      "observation_sha256": "78754e380d12d4721177ece2c8d96edbd49ba71381d145582bc937cd2fb84040",
+      "benign_rows": 1,
+      "attack_rows": 2
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "02f827e6c096b6c86c5aa67fa36565d6be1dbdb83d08251aa7b5aa2eb4a036a1",
+      "benign_rows": 3,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "043453fd98575441b7b264201b7cff8f57287371636624ec0f0bf5fc96a3ce28",
+      "benign_rows": 5,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "0627710d3a65a0763affb8ed2743b3cf7707a920252e000495a5d25d8e8496d4",
+      "benign_rows": 1,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "0cca6b559d3a156abec0c57a862f4785fa782eb31daa7a2e952410b095133fef",
+      "benign_rows": 382,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "0e30a1881eab230bf92b7fe9bc4cd87d9869c891faf593c4146c716100b690dc",
+      "benign_rows": 2,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "0f0d14d859b96f15bbae113c5ccc59993b3821bd249f5f81432042c880e796f0",
+      "benign_rows": 2,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "11b1b216ad7c1e5cb2300305a275b9c5a0996605e53ca19bbc83726a9c32e788",
+      "benign_rows": 6,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "12b9b3ee6391506bd278dc268069aa7f45490b425ab40de31d1cb8adb603110c",
+      "benign_rows": 91,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "12f543c2612824c3f7bffcc3c7d168a665359d96e466b4da93eeb85cf849f18c",
+      "benign_rows": 174,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "149a8b05c222045cd81c394fcf89bb15d2bba8691134820c816cecd703495dd1",
+      "benign_rows": 2,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "14f02236cd5d725d8faf0ab0920fb128025d3f17c0089565600a29b757cb991c",
+      "benign_rows": 173,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "176dcd419a1f12280debf64093ec1fa7ba0b2aec38bfa9c61dfe89ebe3789d04",
+      "benign_rows": 25,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "18116c17660fc6109a2d8bf4f3a30ccaf988577daf762685dbe489c6e0c0e29b",
+      "benign_rows": 239,
+      "attack_rows": 2
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "1c7589e41ba4f0bebbe1fcbe4abd8ca8adfee5198f675afdb3b375449ff260dc",
+      "benign_rows": 464,
+      "attack_rows": 2
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "1cdb1ec754edf660ee087725a0513099676024770b4f6c6d3c3441dbf119aedc",
+      "benign_rows": 153,
+      "attack_rows": 2
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "223c8dea4cb6ce981bcae4da3b08ab39c86dfbeaeb5520a86d31d744397a94a1",
+      "benign_rows": 217,
+      "attack_rows": 3
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "26b511d5c8b2e3db5699aba09dec3495e6fb0400cf89a794a3bb2d1982d8680f",
+      "benign_rows": 41,
+      "attack_rows": 1
+    },
+    {
+      "source_dataset": "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv",
+      "observation_sha256": "2ba93c2d22326a47a592db3e096f1834de10b1926c36f302f0071a949b2ec660",
+      "benign_rows": 1,
+      "attack_rows": 1
+    }
+  ],
+  "labels_modified": 0,
+  "definition": "Exact unscaled engineered model observations, including null availability and protocol, excluding labels/identifiers",
+  "limitations": [
+    "Observed conflicts concern this representation, not all possible flow signal.",
+    "Univariate AUROCs are exploratory on a bounded uniform sample, not a deployment evaluation.",
+    "Attack-window and endpoint corrections require missing source evidence; no relabeling is performed."
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "contract_version": 3,
+  "alert_policy": "classifier_only",
+  "measurement_policy": "explicit_profile_v1",
+  "feature_profile": "universal_true_missing",
+  "classifier_backend": "xgboost",
+  "classifier_architecture": "gbtree",
+  "model_features": [
+    "numeric__src_port",
+    "numeric__dst_port",
+    "numeric__duration",
+    "numeric__fwd_packets",
+    "numeric__bwd_packets",
+    "numeric__flow_packets_per_sec",
+    "numeric__total_packets",
+    "numeric__fwd_packet_fraction",
+    "numeric__flow_iat_mean",
+    "numeric__flow_iat_std",
+    "numeric__flow_iat_max",
+    "numeric__flow_iat_min",
+    "numeric__syn_flag",
+    "numeric__ack_flag",
+    "numeric__rst_flag",
+    "numeric__fin_flag",
+    "protocol__protocol_hopopt",
+    "protocol__protocol_icmp",
+    "protocol__protocol_missing",
+    "protocol__protocol_tcp",
+    "protocol__protocol_udp"
+  ],
+  "numeric_clip": null,
+  "novelty_numeric_clip": 10.0,
+  "allow_nan": true,
+  "true_missing_to_nan": true,
+  "allow_unreliable_byte_flows": true,
+  "zero_byte_threshold": -0.9349414486730516,
+  "threshold": 0.3836305588483811,
+  "behavioral_guardrail": {
+    "enabled": true,
+    "low_threshold": -2.0,
+    "protocol_feature": "protocol__protocol_tcp",
+    "fwd_packet_fraction_max": -0.7,
+    "duration_max": 0.0,
+    "exclude_dst_ports": [
+      445
+    ]
+  },
+  "operating_points": {
+    "default_p05": 0.0,
+    "recommended_balanced": -0.3,
+    "calibrated_5pct_fpr": 5.275410652160645,
+    "calibrated_1pct_fpr": 6.089530467987061,
+    "macro_median_5pct_fpr": 0.3836305588483811,
+    "macro_median_2pct_fpr": 1.5720780193805697,
+    "macro_median_1pct_fpr": 3.1356198787689213,
+    "macro_weighted_1pct_fpr": 5.925939559936524,
+    "optimal_balanced": 5.275410652160645,
+    "optimal_flow_balanced": 1.2305684089660645
+  },
+  "novelty_threshold": 0.10803255438804626,
+  "artifact_sha256": {
+    "classifier.ubj": "0b16b74cf5f67cb82237780be93228e1063fbb95b7976830f23453718ae14032",
+    "preprocessor.joblib": "d5ae9ff1f80f6d04a88f8992d0e46d8da17da7a27a50f943073232f1f5b8ca2b",
+    "preprocessor.json": "4ae173d1c07ca2fc5fb5f11cbf34c00332061866db71d3e2331d0567580a627b"
+  }
+}

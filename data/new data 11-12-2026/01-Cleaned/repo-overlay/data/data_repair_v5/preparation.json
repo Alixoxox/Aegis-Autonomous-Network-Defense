@@ -1,0 +1,148 @@
+{
+  "rebuilt_from": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\data_repair_v3",
+  "extra_canonical": [
+    "C:\\Materials\\FYDP - Datasets\\canonical_extra\\cloud_ddos_2024.parquet",
+    "C:\\Materials\\FYDP - Datasets\\canonical_extra\\enterprise_malware_ransomware.parquet",
+    "C:\\Materials\\FYDP - Datasets\\canonical_extra\\splunk_botsv1.parquet",
+    "C:\\Materials\\FYDP - Datasets\\canonical_extra\\splunk_corporate_streams.parquet",
+    "C:\\Materials\\FYDP - Datasets\\canonical_extra\\splunk_enterprise_ad_firewall.parquet"
+  ],
+  "policy": "coverage_v8",
+  "ton_day_map": {
+    "2019-04-02": "train",
+    "2019-04-03": "train",
+    "2019-04-04": "train",
+    "2019-04-23": "train",
+    "2019-04-24": "train",
+    "2019-04-25": "validation",
+    "2019-04-27": "diagnostic",
+    "2019-04-28": "diagnostic",
+    "2019-04-29": "diagnostic"
+  },
+  "split_counts": {
+    "train": 25738740,
+    "calibration": 2853150,
+    "test": 2858816,
+    "selection": 3855369,
+    "quarantine": 900988,
+    "diagnostic": 3683624,
+    "external_test": 49515
+  },
+  "split_policy": {
+    "version": "coverage_v8",
+    "development_policy": "coverage_v8",
+    "seed": 42,
+    "ton_day_map": {
+      "2019-04-02": "train",
+      "2019-04-03": "train",
+      "2019-04-04": "train",
+      "2019-04-23": "train",
+      "2019-04-24": "train",
+      "2019-04-25": "validation",
+      "2019-04-27": "diagnostic",
+      "2019-04-28": "diagnostic",
+      "2019-04-29": "diagnostic"
+    },
+    "development_roles": {
+      "UWF-ZeekData24": "selection",
+      "UWF-ZeekDataFall24": "calibration",
+      "2019-04-25": "selection+calibration (observation hash 50:50)",
+      "2019-04-26": "quarantine",
+      "15-02-2018": "selection",
+      "16-02-2018": "quarantine",
+      "21-02-2018": "quarantine"
+    },
+    "ton_clock": "UTC calendar day",
+    "ton_embargo_seconds": 300,
+    "sequence_history": "reset at dataset/calendar-day/partition boundary",
+    "hikari_groups": "SHA256 ordered NUMERIC+protocol after default FlowFeatures, before imputation/scaling",
+    "hikari_allocation": "SHA256(seed:observation_group), approximate 70/15/15",
+    "hikari_limitation": "No capture-independence claim; source timestamps unavailable",
+    "diagnostic_limitation": "Previously exposed captures; no new-unseen claim",
+    "family_benign": "explicit separately reserved observation groups",
+    "weighting": "training-only and handled separately",
+    "quarantined_captures": [
+      "cic-2018/16-02-2018",
+      "cic-2018/21-02-2018",
+      "cic-2018/28-02-2018",
+      "cic-2018/01-03-2018",
+      "uwf-hostdata25",
+      "ton (2019-04-26)",
+      "dapt2020 (friday)"
+    ],
+    "test_sources": [
+      "cic-2017 (thursday-webattacks, friday-ddos, friday-portscan, friday-morning-bot)",
+      "cic-2018 (23-02-2018)",
+      "hikari-2021/2022",
+      "unsw-nb15 (15% observation holdout)",
+      "uwf-sum25-1/2",
+      "dapt2020 (pvt-thursday)",
+      "aci-iot-2023 (15% observation holdout)",
+      "bccc-cpacket-cloud-ddos-2024 (15% observation holdout)",
+      "usb-ids-1 (author TEST holdout)",
+      "insdn (15% observation holdout)",
+      "splunk_botsv1 (15% enterprise observation holdout)"
+    ],
+    "unseen_test_sources": [
+      "ton (>2019-04-26: password, xss, backdoor, ransomware, mitm)",
+      "cic-2017 (thursday-afternoon-infiltration)",
+      "pdmfc (external enterprise capture)"
+    ]
+  },
+  "features": {
+    "train.parquet": {
+      "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\data_repair_v5\\features\\train.parquet",
+      "size": 1159428240,
+      "mtime_ns": 1794580499770285500,
+      "rows": 25738740,
+      "row_groups": 786,
+      "schema": "numeric__src_port: double\nnumeric__dst_port: double\nnumeric__duration: double\nnumeric__fwd_packets: double\nnumeric__bwd_packets: double\nnumeric__fwd_bytes: double\nnumeric__bwd_bytes: double\nnumeric__flow_bytes_per_sec: double\nnumeric__flow_packets_per_sec: double\nnumeric__fwd_packet_len_mean: double\nnumeric__bwd_packet_len_mean: double\nnumeric__packet_len_min: double\nnumeric__packet_len_max: double\nnumeric__packet_len_mean: double\nnumeric__packet_len_std: double\nnumeric__flow_iat_mean: double\nnumeric__flow_iat_std: double\nnumeric__flow_iat_max: double\nnumeric__flow_iat_min: double\nnumeric__syn_flag: double\nnumeric__ack_flag: double\nnumeric__rst_flag: double\nnumeric__fin_flag: double\nnumeric__psh_flag: double\nnumeric__total_packets: double\nnumeric__total_bytes: double\nnumeric__bytes_per_packet: double\nnumeric__fwd_bwd_packet_ratio: double\nnumeric__fwd_bwd_byte_ratio: double\nnumeric__fwd_packet_fraction: double\nmissing__missingindicator_src_port: double\nmissing__missingindicator_dst_port: double\nmissing__missingindicator_duration: double\nmissing__missingindicator_fwd_packets: double\nmissing__missingindicator_bwd_packets: double\nmissing__missingindicator_fwd_bytes: double\nmissing__missingindicator_bwd_bytes: double\nmissing__missingindicator_flow_bytes_per_sec: double\nmissing__missingindicator_flow_packets_per_sec: double\nmissing__missingindicator_fwd_packet_len_mean: double\nmissing__missingindicator_bwd_packet_len_mean: double\nmissing__missingindicator_packet_len_min: double\nmissing__missingindicator_packet_len_max: double\nmissing__missingindicator_packet_len_mean: double\nmissing__missingindicator_packet_len_std: double\nmissing__missingindicator_flow_iat_mean: double\nmissing__missingindicator_flow_iat_std: double\nmissing__missingindicator_flow_iat_max: double\nmissing__missingindicator_flow_iat_min: double\nmissing__missingindicator_syn_flag: double\nmissing__missingindicator_ack_flag: double\nmissing__missingindicator_rst_flag: double\nmissing__missingindicator_fin_flag: double\nmissing__missingindicator_psh_flag: double\nmissing__missingindicator_total_packets: double\nmissing__missingindicator_total_bytes: double\nmissing__missingindicator_bytes_per_packet: double\nmissing__missingindicator_fwd_bwd_packet_ratio: double\nmissing__missingindicator_fwd_bwd_byte_ratio: double\nmissing__missingindicator_fwd_packet_fraction: double\nprotocol__protocol_hopopt: double\nprotocol__protocol_icmp: double\nprotocol__protocol_missing: double\nprotocol__protocol_other: double\nprotocol__protocol_tcp: double\nprotocol__protocol_udp: double\nlabel: uint8\nsource_dataset: string\nattack_family: string\nattack_category: string\ntimestamp: string",
+      "footer_sha256": "35b4fe87aa365225ac74d5a5689a59f86f52ad1c15b5cb7a56b8cdbc37c185bd"
+    },
+    "selection.parquet": {
+      "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\data_repair_v5\\features\\selection.parquet",
+      "size": 151501177,
+      "mtime_ns": 1794580533352697300,
+      "rows": 3855369,
+      "row_groups": 118,
+      "schema": "numeric__src_port: double\nnumeric__dst_port: double\nnumeric__duration: double\nnumeric__fwd_packets: double\nnumeric__bwd_packets: double\nnumeric__fwd_bytes: double\nnumeric__bwd_bytes: double\nnumeric__flow_bytes_per_sec: double\nnumeric__flow_packets_per_sec: double\nnumeric__fwd_packet_len_mean: double\nnumeric__bwd_packet_len_mean: double\nnumeric__packet_len_min: double\nnumeric__packet_len_max: double\nnumeric__packet_len_mean: double\nnumeric__packet_len_std: double\nnumeric__flow_iat_mean: double\nnumeric__flow_iat_std: double\nnumeric__flow_iat_max: double\nnumeric__flow_iat_min: double\nnumeric__syn_flag: double\nnumeric__ack_flag: double\nnumeric__rst_flag: double\nnumeric__fin_flag: double\nnumeric__psh_flag: double\nnumeric__total_packets: double\nnumeric__total_bytes: double\nnumeric__bytes_per_packet: double\nnumeric__fwd_bwd_packet_ratio: double\nnumeric__fwd_bwd_byte_ratio: double\nnumeric__fwd_packet_fraction: double\nmissing__missingindicator_src_port: double\nmissing__missingindicator_dst_port: double\nmissing__missingindicator_duration: double\nmissing__missingindicator_fwd_packets: double\nmissing__missingindicator_bwd_packets: double\nmissing__missingindicator_fwd_bytes: double\nmissing__missingindicator_bwd_bytes: double\nmissing__missingindicator_flow_bytes_per_sec: double\nmissing__missingindicator_flow_packets_per_sec: double\nmissing__missingindicator_fwd_packet_len_mean: double\nmissing__missingindicator_bwd_packet_len_mean: double\nmissing__missingindicator_packet_len_min: double\nmissing__missingindicator_packet_len_max: double\nmissing__missingindicator_packet_len_mean: double\nmissing__missingindicator_packet_len_std: double\nmissing__missingindicator_flow_iat_mean: double\nmissing__missingindicator_flow_iat_std: double\nmissing__missingindicator_flow_iat_max: double\nmissing__missingindicator_flow_iat_min: double\nmissing__missingindicator_syn_flag: double\nmissing__missingindicator_ack_flag: double\nmissing__missingindicator_rst_flag: double\nmissing__missingindicator_fin_flag: double\nmissing__missingindicator_psh_flag: double\nmissing__missingindicator_total_packets: double\nmissing__missingindicator_total_bytes: double\nmissing__missingindicator_bytes_per_packet: double\nmissing__missingindicator_fwd_bwd_packet_ratio: double\nmissing__missingindicator_fwd_bwd_byte_ratio: double\nmissing__missingindicator_fwd_packet_fraction: double\nprotocol__protocol_hopopt: double\nprotocol__protocol_icmp: double\nprotocol__protocol_missing: double\nprotocol__protocol_other: double\nprotocol__protocol_tcp: double\nprotocol__protocol_udp: double\nlabel: uint8\nsource_dataset: string\nattack_family: string\nattack_category: string\ntimestamp: string",
+      "footer_sha256": "81ba44f77ba3050443d989b35e16022ddb73fb9e8bf58ac95262225295b6976d"
+    },
+    "calibration.parquet": {
+      "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\data_repair_v5\\features\\calibration.parquet",
+      "size": 83840579,
+      "mtime_ns": 1794580564677079700,
+      "rows": 2853150,
+      "row_groups": 88,
+      "schema": "numeric__src_port: double\nnumeric__dst_port: double\nnumeric__duration: double\nnumeric__fwd_packets: double\nnumeric__bwd_packets: double\nnumeric__fwd_bytes: double\nnumeric__bwd_bytes: double\nnumeric__flow_bytes_per_sec: double\nnumeric__flow_packets_per_sec: double\nnumeric__fwd_packet_len_mean: double\nnumeric__bwd_packet_len_mean: double\nnumeric__packet_len_min: double\nnumeric__packet_len_max: double\nnumeric__packet_len_mean: double\nnumeric__packet_len_std: double\nnumeric__flow_iat_mean: double\nnumeric__flow_iat_std: double\nnumeric__flow_iat_max: double\nnumeric__flow_iat_min: double\nnumeric__syn_flag: double\nnumeric__ack_flag: double\nnumeric__rst_flag: double\nnumeric__fin_flag: double\nnumeric__psh_flag: double\nnumeric__total_packets: double\nnumeric__total_bytes: double\nnumeric__bytes_per_packet: double\nnumeric__fwd_bwd_packet_ratio: double\nnumeric__fwd_bwd_byte_ratio: double\nnumeric__fwd_packet_fraction: double\nmissing__missingindicator_src_port: double\nmissing__missingindicator_dst_port: double\nmissing__missingindicator_duration: double\nmissing__missingindicator_fwd_packets: double\nmissing__missingindicator_bwd_packets: double\nmissing__missingindicator_fwd_bytes: double\nmissing__missingindicator_bwd_bytes: double\nmissing__missingindicator_flow_bytes_per_sec: double\nmissing__missingindicator_flow_packets_per_sec: double\nmissing__missingindicator_fwd_packet_len_mean: double\nmissing__missingindicator_bwd_packet_len_mean: double\nmissing__missingindicator_packet_len_min: double\nmissing__missingindicator_packet_len_max: double\nmissing__missingindicator_packet_len_mean: double\nmissing__missingindicator_packet_len_std: double\nmissing__missingindicator_flow_iat_mean: double\nmissing__missingindicator_flow_iat_std: double\nmissing__missingindicator_flow_iat_max: double\nmissing__missingindicator_flow_iat_min: double\nmissing__missingindicator_syn_flag: double\nmissing__missingindicator_ack_flag: double\nmissing__missingindicator_rst_flag: double\nmissing__missingindicator_fin_flag: double\nmissing__missingindicator_psh_flag: double\nmissing__missingindicator_total_packets: double\nmissing__missingindicator_total_bytes: double\nmissing__missingindicator_bytes_per_packet: double\nmissing__missingindicator_fwd_bwd_packet_ratio: double\nmissing__missingindicator_fwd_bwd_byte_ratio: double\nmissing__missingindicator_fwd_packet_fraction: double\nprotocol__protocol_hopopt: double\nprotocol__protocol_icmp: double\nprotocol__protocol_missing: double\nprotocol__protocol_other: double\nprotocol__protocol_tcp: double\nprotocol__protocol_udp: double\nlabel: uint8\nsource_dataset: string\nattack_family: string\nattack_category: string\ntimestamp: string",
+      "footer_sha256": "56a27d96b59b4d86de286ee519ca62cf3789ccacd1564822cba75758f73f101c"
+    },
+    "test.parquet": {
+      "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\data_repair_v5\\features\\test.parquet",
+      "size": 172793601,
+      "mtime_ns": 1794580596888289400,
+      "rows": 2858816,
+      "row_groups": 88,
+      "schema": "numeric__src_port: double\nnumeric__dst_port: double\nnumeric__duration: double\nnumeric__fwd_packets: double\nnumeric__bwd_packets: double\nnumeric__fwd_bytes: double\nnumeric__bwd_bytes: double\nnumeric__flow_bytes_per_sec: double\nnumeric__flow_packets_per_sec: double\nnumeric__fwd_packet_len_mean: double\nnumeric__bwd_packet_len_mean: double\nnumeric__packet_len_min: double\nnumeric__packet_len_max: double\nnumeric__packet_len_mean: double\nnumeric__packet_len_std: double\nnumeric__flow_iat_mean: double\nnumeric__flow_iat_std: double\nnumeric__flow_iat_max: double\nnumeric__flow_iat_min: double\nnumeric__syn_flag: double\nnumeric__ack_flag: double\nnumeric__rst_flag: double\nnumeric__fin_flag: double\nnumeric__psh_flag: double\nnumeric__total_packets: double\nnumeric__total_bytes: double\nnumeric__bytes_per_packet: double\nnumeric__fwd_bwd_packet_ratio: double\nnumeric__fwd_bwd_byte_ratio: double\nnumeric__fwd_packet_fraction: double\nmissing__missingindicator_src_port: double\nmissing__missingindicator_dst_port: double\nmissing__missingindicator_duration: double\nmissing__missingindicator_fwd_packets: double\nmissing__missingindicator_bwd_packets: double\nmissing__missingindicator_fwd_bytes: double\nmissing__missingindicator_bwd_bytes: double\nmissing__missingindicator_flow_bytes_per_sec: double\nmissing__missingindicator_flow_packets_per_sec: double\nmissing__missingindicator_fwd_packet_len_mean: double\nmissing__missingindicator_bwd_packet_len_mean: double\nmissing__missingindicator_packet_len_min: double\nmissing__missingindicator_packet_len_max: double\nmissing__missingindicator_packet_len_mean: double\nmissing__missingindicator_packet_len_std: double\nmissing__missingindicator_flow_iat_mean: double\nmissing__missingindicator_flow_iat_std: double\nmissing__missingindicator_flow_iat_max: double\nmissing__missingindicator_flow_iat_min: double\nmissing__missingindicator_syn_flag: double\nmissing__missingindicator_ack_flag: double\nmissing__missingindicator_rst_flag: double\nmissing__missingindicator_fin_flag: double\nmissing__missingindicator_psh_flag: double\nmissing__missingindicator_total_packets: double\nmissing__missingindicator_total_bytes: double\nmissing__missingindicator_bytes_per_packet: double\nmissing__missingindicator_fwd_bwd_packet_ratio: double\nmissing__missingindicator_fwd_bwd_byte_ratio: double\nmissing__missingindicator_fwd_packet_fraction: double\nprotocol__protocol_hopopt: double\nprotocol__protocol_icmp: double\nprotocol__protocol_missing: double\nprotocol__protocol_other: double\nprotocol__protocol_tcp: double\nprotocol__protocol_udp: double\nlabel: uint8\nsource_dataset: string\nattack_family: string\nattack_category: string\ntimestamp: string",
+      "footer_sha256": "4aae05a108315829f956f06a63c283aed037d120284cead58ffe18f04cd3b6cc"
+    },
+    "diagnostic.parquet": {
+      "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\data_repair_v5\\features\\diagnostic.parquet",
+      "size": 137761997,
+      "mtime_ns": 1794580638392390400,
+      "rows": 3683624,
+      "row_groups": 113,
+      "schema": "numeric__src_port: double\nnumeric__dst_port: double\nnumeric__duration: double\nnumeric__fwd_packets: double\nnumeric__bwd_packets: double\nnumeric__fwd_bytes: double\nnumeric__bwd_bytes: double\nnumeric__flow_bytes_per_sec: double\nnumeric__flow_packets_per_sec: double\nnumeric__fwd_packet_len_mean: double\nnumeric__bwd_packet_len_mean: double\nnumeric__packet_len_min: double\nnumeric__packet_len_max: double\nnumeric__packet_len_mean: double\nnumeric__packet_len_std: double\nnumeric__flow_iat_mean: double\nnumeric__flow_iat_std: double\nnumeric__flow_iat_max: double\nnumeric__flow_iat_min: double\nnumeric__syn_flag: double\nnumeric__ack_flag: double\nnumeric__rst_flag: double\nnumeric__fin_flag: double\nnumeric__psh_flag: double\nnumeric__total_packets: double\nnumeric__total_bytes: double\nnumeric__bytes_per_packet: double\nnumeric__fwd_bwd_packet_ratio: double\nnumeric__fwd_bwd_byte_ratio: double\nnumeric__fwd_packet_fraction: double\nmissing__missingindicator_src_port: double\nmissing__missingindicator_dst_port: double\nmissing__missingindicator_duration: double\nmissing__missingindicator_fwd_packets: double\nmissing__missingindicator_bwd_packets: double\nmissing__missingindicator_fwd_bytes: double\nmissing__missingindicator_bwd_bytes: double\nmissing__missingindicator_flow_bytes_per_sec: double\nmissing__missingindicator_flow_packets_per_sec: double\nmissing__missingindicator_fwd_packet_len_mean: double\nmissing__missingindicator_bwd_packet_len_mean: double\nmissing__missingindicator_packet_len_min: double\nmissing__missingindicator_packet_len_max: double\nmissing__missingindicator_packet_len_mean: double\nmissing__missingindicator_packet_len_std: double\nmissing__missingindicator_flow_iat_mean: double\nmissing__missingindicator_flow_iat_std: double\nmissing__missingindicator_flow_iat_max: double\nmissing__missingindicator_flow_iat_min: double\nmissing__missingindicator_syn_flag: double\nmissing__missingindicator_ack_flag: double\nmissing__missingindicator_rst_flag: double\nmissing__missingindicator_fin_flag: double\nmissing__missingindicator_psh_flag: double\nmissing__missingindicator_total_packets: double\nmissing__missingindicator_total_bytes: double\nmissing__missingindicator_bytes_per_packet: double\nmissing__missingindicator_fwd_bwd_packet_ratio: double\nmissing__missingindicator_fwd_bwd_byte_ratio: double\nmissing__missingindicator_fwd_packet_fraction: double\nprotocol__protocol_hopopt: double\nprotocol__protocol_icmp: double\nprotocol__protocol_missing: double\nprotocol__protocol_other: double\nprotocol__protocol_tcp: double\nprotocol__protocol_udp: double\nlabel: uint8\nsource_dataset: string\nattack_family: string\nattack_category: string\ntimestamp: string",
+      "footer_sha256": "3befb2796767d04c9a7dedae5d0f3916e54146d0dbe1de546f20a8e040d630c4"
+    },
+    "external_test.parquet": {
+      "path": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\data_repair_v5\\features\\external_test.parquet",
+      "size": 3394379,
+      "mtime_ns": 1794580639156281800,
+      "rows": 49515,
+      "row_groups": 2,
+      "schema": "numeric__src_port: double\nnumeric__dst_port: double\nnumeric__duration: double\nnumeric__fwd_packets: double\nnumeric__bwd_packets: double\nnumeric__fwd_bytes: double\nnumeric__bwd_bytes: double\nnumeric__flow_bytes_per_sec: double\nnumeric__flow_packets_per_sec: double\nnumeric__fwd_packet_len_mean: double\nnumeric__bwd_packet_len_mean: double\nnumeric__packet_len_min: double\nnumeric__packet_len_max: double\nnumeric__packet_len_mean: double\nnumeric__packet_len_std: double\nnumeric__flow_iat_mean: double\nnumeric__flow_iat_std: double\nnumeric__flow_iat_max: double\nnumeric__flow_iat_min: double\nnumeric__syn_flag: double\nnumeric__ack_flag: double\nnumeric__rst_flag: double\nnumeric__fin_flag: double\nnumeric__psh_flag: double\nnumeric__total_packets: double\nnumeric__total_bytes: double\nnumeric__bytes_per_packet: double\nnumeric__fwd_bwd_packet_ratio: double\nnumeric__fwd_bwd_byte_ratio: double\nnumeric__fwd_packet_fraction: double\nmissing__missingindicator_src_port: double\nmissing__missingindicator_dst_port: double\nmissing__missingindicator_duration: double\nmissing__missingindicator_fwd_packets: double\nmissing__missingindicator_bwd_packets: double\nmissing__missingindicator_fwd_bytes: double\nmissing__missingindicator_bwd_bytes: double\nmissing__missingindicator_flow_bytes_per_sec: double\nmissing__missingindicator_flow_packets_per_sec: double\nmissing__missingindicator_fwd_packet_len_mean: double\nmissing__missingindicator_bwd_packet_len_mean: double\nmissing__missingindicator_packet_len_min: double\nmissing__missingindicator_packet_len_max: double\nmissing__missingindicator_packet_len_mean: double\nmissing__missingindicator_packet_len_std: double\nmissing__missingindicator_flow_iat_mean: double\nmissing__missingindicator_flow_iat_std: double\nmissing__missingindicator_flow_iat_max: double\nmissing__missingindicator_flow_iat_min: double\nmissing__missingindicator_syn_flag: double\nmissing__missingindicator_ack_flag: double\nmissing__missingindicator_rst_flag: double\nmissing__missingindicator_fin_flag: double\nmissing__missingindicator_psh_flag: double\nmissing__missingindicator_total_packets: double\nmissing__missingindicator_total_bytes: double\nmissing__missingindicator_bytes_per_packet: double\nmissing__missingindicator_fwd_bwd_packet_ratio: double\nmissing__missingindicator_fwd_bwd_byte_ratio: double\nmissing__missingindicator_fwd_packet_fraction: double\nprotocol__protocol_hopopt: double\nprotocol__protocol_icmp: double\nprotocol__protocol_missing: double\nprotocol__protocol_other: double\nprotocol__protocol_tcp: double\nprotocol__protocol_udp: double\nlabel: uint8\nsource_dataset: string\nattack_family: string\nattack_category: string\ntimestamp: string",
+      "footer_sha256": "d400ee9572fcae4e9e6c8898949d8b03b106ebf0f38454ad51550851e0aafb8e"
+    }
+  }
+}

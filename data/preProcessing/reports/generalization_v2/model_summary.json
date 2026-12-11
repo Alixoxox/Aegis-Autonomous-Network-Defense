@@ -1,0 +1,18 @@
+{
+  "root": "C:\\Users\\Sufyan_Ali\\OneDrive\\Desktop\\code\\fydp\\model\\neural\\output\\generalization_v2",
+  "expected_experiment": "raw+scapy+aug",
+  "expected_seeds": [
+    42,
+    43,
+    44
+  ],
+  "missing_seeds": [
+    42,
+    43,
+    44
+  ],
+  "incomplete_seeds": [],
+  "runs": [],
+  "seed_summary": [],
+  "interpretation": "Wilson intervals are descriptive per-flow binomial intervals; correlated flows can make them optimistic. Seeds share evaluation data and are not pooled. Previously exposed unseen captures are diagnostics. Per-group PR-AUC is unavailable without score-based computation."
+}
