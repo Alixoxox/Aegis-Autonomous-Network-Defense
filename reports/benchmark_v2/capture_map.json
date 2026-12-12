@@ -1,0 +1,2791 @@
+{
+  "benchmark_version": "benchmark_v2",
+  "experiment_dir": "data\\data_repair_v5",
+  "grouping": {
+    "default": "source_dataset",
+    "observation_grouped_sources": [
+      "ALLFLOWMETER_HIKARI2021.csv",
+      "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv",
+      "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv",
+      "enterprise_malware_capture",
+      "fortinet_fortigate",
+      "splunk_botsv1",
+      "splunk_corporate_tcp",
+      "splunk_enterprise_ad_firewall",
+      "splunk_enterprise_smb",
+      "splunk_enterprise_tcp",
+      "splunk_http",
+      "splunk_ldap",
+      "splunk_smb",
+      "splunk_suricata_ids",
+      "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv"
+    ],
+    "day_grouped_sources": "ToN Network_dataset_* rows are separated by UTC day",
+    "note": "source_dataset is a capture proxy for file/day sources. Observation-grouped and ToN day-grouped sources are not capture-disjoint."
+  },
+  "splits": {
+    "train": {
+      "ALLFLOWMETER_HIKARI2021.csv": {
+        "rows": 339537,
+        "benign": 337166,
+        "attack": 2371,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 2175,
+          "hikari2021_bruteforce": 196
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv": {
+        "rows": 158145,
+        "benign": 150792,
+        "attack": 7353,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 3295,
+          "hikari2021_bruteforce_xml": 2589,
+          "hikari2021_bruteforce": 1469
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_1.csv": {
+        "rows": 993575,
+        "benign": 202254,
+        "attack": 791321,
+        "attack_families": {
+          "ton_iot_scanning": 791321
+        },
+        "timestamp_min": "2019-04-02 09:45:58.000000Z",
+        "timestamp_max": "2019-04-23 13:23:00.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_10.csv": {
+        "rows": 330818,
+        "benign": 17437,
+        "attack": 313381,
+        "attack_families": {
+          "ton_iot_dos": 313381
+        },
+        "timestamp_min": "2019-04-24 22:31:44.000000Z",
+        "timestamp_max": "2019-04-24 23:54:59.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_2.csv": {
+        "rows": 999999,
+        "benign": 5717,
+        "attack": 994282,
+        "attack_families": {
+          "ton_iot_scanning": 994282
+        },
+        "timestamp_min": "2019-04-23 13:23:00.000000Z",
+        "timestamp_max": "2019-04-23 13:50:14.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_3.csv": {
+        "rows": 1000000,
+        "benign": 2820,
+        "attack": 997180,
+        "attack_families": {
+          "ton_iot_scanning": 997180
+        },
+        "timestamp_min": "2019-04-23 13:50:14.000000Z",
+        "timestamp_max": "2019-04-23 14:00:36.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_4.csv": {
+        "rows": 999998,
+        "benign": 6256,
+        "attack": 993742,
+        "attack_families": {
+          "ton_iot_scanning": 993742
+        },
+        "timestamp_min": "2019-04-23 14:00:36.000000Z",
+        "timestamp_max": "2019-04-24 03:20:51.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_5.csv": {
+        "rows": 1000000,
+        "benign": 3657,
+        "attack": 996343,
+        "attack_families": {
+          "ton_iot_scanning": 996343
+        },
+        "timestamp_min": "2019-04-24 03:20:51.000000Z",
+        "timestamp_max": "2019-04-24 03:31:36.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_6.csv": {
+        "rows": 1000000,
+        "benign": 13473,
+        "attack": 986527,
+        "attack_families": {
+          "ton_iot_scanning": 986527
+        },
+        "timestamp_min": "2019-04-24 03:31:36.000000Z",
+        "timestamp_max": "2019-04-24 04:16:00.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_7.csv": {
+        "rows": 999999,
+        "benign": 7498,
+        "attack": 992501,
+        "attack_families": {
+          "ton_iot_scanning": 992501
+        },
+        "timestamp_min": "2019-04-24 04:16:00.000000Z",
+        "timestamp_max": "2019-04-24 06:12:48.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_8.csv": {
+        "rows": 721043,
+        "benign": 21306,
+        "attack": 699737,
+        "attack_families": {
+          "ton_iot_scanning": 388262,
+          "ton_iot_dos": 311475
+        },
+        "timestamp_min": "2019-04-24 06:12:48.000000Z",
+        "timestamp_max": "2019-04-24 20:13:13.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_9.csv": {
+        "rows": 546198,
+        "benign": 24738,
+        "attack": 521460,
+        "attack_families": {
+          "ton_iot_dos": 521460
+        },
+        "timestamp_min": "2019-04-24 20:13:13.000000Z",
+        "timestamp_max": "2019-04-24 22:31:44.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "UWF-ZeekData\\UWF-ZeekData22": {
+        "rows": 1100574,
+        "benign": 1096517,
+        "attack": 4057,
+        "attack_families": {
+          "mitre_discovery": 2086,
+          "mitre_reconnaissance": 1971
+        },
+        "timestamp_min": "2022-01-09 06:00:04.765465Z",
+        "timestamp_max": "2022-02-11 09:55:18.313254Z",
+        "grouping": "capture_file_or_day"
+      },
+      "UWF-ZeekData\\UWF-ZeekDataFall22": {
+        "rows": 34621,
+        "benign": 17508,
+        "attack": 17113,
+        "attack_families": {
+          "mitre_resource_development": 13614,
+          "mitre_reconnaissance": 2438,
+          "mitre_discovery": 859,
+          "mitre_multi": 139,
+          "mitre_execution": 27,
+          "mitre_initial_access": 17,
+          "mitre_command_and_control": 8,
+          "mitre_lateral_movement": 6,
+          "mitre_persistence": 5
+        },
+        "timestamp_min": "2021-12-17 13:01:17.881877Z",
+        "timestamp_max": "2022-10-23 22:07:45.793263Z",
+        "grouping": "capture_file_or_day"
+      },
+      "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv": {
+        "rows": 320115,
+        "benign": 159904,
+        "attack": 160211,
+        "attack_families": {
+          "attack_tcp_bypass_v1": 97178,
+          "attack_tcp_flag_ack": 7529,
+          "attack_tcp_flag_syn_ack": 5731,
+          "attack_tcp_valid_syn": 5617,
+          "attack_tcp_flag_syn": 5557,
+          "attack_tcp_flag_mix": 5185,
+          "attack_tcp_flag_ack_psh": 5161,
+          "attack_tcp_igmp": 5038,
+          "attack_tcp_syn": 4863,
+          "attack_killer_tcp": 4380,
+          "attack_killall_v2": 4197,
+          "attack_tcp_control": 4034,
+          "attack_tcp_flag_syn_tfo": 2566,
+          "attack_tcp_flag_rst_ack": 1017,
+          "attack_tcp_flag_syn_time": 940,
+          "attack_tcp_flag_osynp": 622,
+          "attack_tcp_flag_osyn": 596
+        },
+        "timestamp_min": "2023-12-14 09:01:00.856447",
+        "timestamp_max": "2023-12-19 17:00:03.446487",
+        "grouping": "observation_grouped"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Monday-WorkingHours.pcap_ISCX.csv": {
+        "rows": 529884,
+        "benign": 529884,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2017-07-03T01:00:01",
+        "timestamp_max": "2017-07-03T12:59:58",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Tuesday-WorkingHours.pcap_ISCX.csv": {
+        "rows": 445905,
+        "benign": 432070,
+        "attack": 13835,
+        "attack_families": {
+          "bruteforce": 13835
+        },
+        "timestamp_min": "2017-07-04T01:00:00",
+        "timestamp_max": "2017-07-04T12:59:00",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv": {
+        "rows": 692686,
+        "benign": 440015,
+        "attack": 252671,
+        "attack_families": {
+          "dos": 252660,
+          "exploit": 11
+        },
+        "timestamp_min": "2017-07-05T01:00:00",
+        "timestamp_max": "2017-07-05T12:59:00",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2018\\Friday-02-03-2018_TrafficForML_CICFlowMeter.csv": {
+        "rows": 1043116,
+        "benign": 760806,
+        "attack": 282310,
+        "attack_families": {
+          "bot": 282310
+        },
+        "timestamp_min": "2018-03-02T01:00:00",
+        "timestamp_max": "2018-03-02T12:59:59",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2018\\Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv": {
+        "rows": 7662641,
+        "benign": 7372555,
+        "attack": 290086,
+        "attack_families": {
+          "ddos": 290086
+        },
+        "timestamp_min": "2018-02-20T01:00:00",
+        "timestamp_max": "2018-02-20T12:59:59",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv": {
+        "rows": 1045297,
+        "benign": 1044935,
+        "attack": 362,
+        "attack_families": {
+          "web_attack": 362
+        },
+        "timestamp_min": "1970-01-10T03:04:26",
+        "timestamp_max": "2018-02-22T12:59:59",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2018\\Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv": {
+        "rows": 822947,
+        "benign": 666273,
+        "attack": 156674,
+        "attack_families": {
+          "bruteforce": 156674
+        },
+        "timestamp_min": "1970-01-05T03:01:17",
+        "timestamp_max": "2018-02-14T12:59:59",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-monday-pvt.pcap_Flow.csv": {
+        "rows": 3404,
+        "benign": 3404,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2019-07-15T13:55:20",
+        "timestamp_max": "2019-07-15T21:09:02",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-monday.pcap_Flow.csv": {
+        "rows": 8728,
+        "benign": 8728,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2019-07-15T13:45:37",
+        "timestamp_max": "2019-07-15T21:30:10",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-public-thursday.pcap_Flow.csv": {
+        "rows": 9685,
+        "benign": 9548,
+        "attack": 137,
+        "attack_families": {
+          "dapt2020_lateral_movement": 137
+        },
+        "timestamp_min": "2019-07-18T11:32:57",
+        "timestamp_max": "2019-07-18T21:31:28",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-public-tuesday.pcap_Flow.csv": {
+        "rows": 29242,
+        "benign": 17377,
+        "attack": 11865,
+        "attack_families": {
+          "dapt2020_reconnaissance": 11865
+        },
+        "timestamp_min": "2019-07-16T11:50:58",
+        "timestamp_max": "2019-07-16T21:16:32",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-public-wednesday.pcap_Flow.csv": {
+        "rows": 17487,
+        "benign": 8855,
+        "attack": 8632,
+        "attack_families": {
+          "dapt2020_establish_foothold": 8588,
+          "dapt2020_reconnaissance": 44
+        },
+        "timestamp_min": "2019-07-17T14:33:01",
+        "timestamp_max": "2019-07-17T22:45:22",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-pvt-tuesday.pcap_Flow.csv": {
+        "rows": 2615,
+        "benign": 2615,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2019-07-16T11:50:51",
+        "timestamp_max": "2019-07-16T21:17:45",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-pvt-wednesday.pcap_Flow.csv": {
+        "rows": 1437,
+        "benign": 1433,
+        "attack": 4,
+        "attack_families": {
+          "dapt2020_establish_foothold": 4
+        },
+        "timestamp_min": "2019-07-17T14:34:55",
+        "timestamp_max": "2019-07-17T22:46:39",
+        "grouping": "capture_file_or_day"
+      },
+      "enterprise_malware_capture": {
+        "rows": 98026,
+        "benign": 0,
+        "attack": 98026,
+        "attack_families": {
+          "wannacry_ransomware": 37301,
+          "cobalt_strike_c2": 24475,
+          "trickbot_lateral": 22188,
+          "emotet_trojan": 13980,
+          "notpetya_wiper": 68,
+          "qakbot_loader": 14
+        },
+        "timestamp_min": "10.114192",
+        "timestamp_max": "99996.402025",
+        "grouping": "observation_grouped"
+      },
+      "fortinet_fortigate": {
+        "rows": 31365,
+        "benign": 11501,
+        "attack": 19864,
+        "attack_families": {
+          "fgt_perimeter_probe": 19864
+        },
+        "timestamp_min": "2016-08-01 00:02:45",
+        "timestamp_max": "2016-08-28 23:59:00",
+        "grouping": "observation_grouped"
+      },
+      "splunk_botsv1": {
+        "rows": 45049,
+        "benign": 22528,
+        "attack": 22521,
+        "attack_families": {
+          "splunk_botsv1_insider": 18966,
+          "splunk_botsv1_external": 2295,
+          "splunk_botsv1_dns": 1260
+        },
+        "timestamp_min": "2016-08-01T00:00:28.761748Z",
+        "timestamp_max": "2016-08-28T23:58:19.876920Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_corporate_tcp": {
+        "rows": 87342,
+        "benign": 87342,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T23:26:01.022649Z",
+        "timestamp_max": "2016-08-28T23:59:00.596347Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_smb": {
+        "rows": 40336,
+        "benign": 40336,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-24T17:09:32.401211Z",
+        "timestamp_max": "2016-08-28T23:58:44.349449Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_tcp": {
+        "rows": 45298,
+        "benign": 45298,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-27T22:56:03.757623Z",
+        "timestamp_max": "2016-08-28T23:59:00.596347Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_http": {
+        "rows": 2866,
+        "benign": 2866,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-10T21:42:30.012144Z",
+        "timestamp_max": "2016-08-28T22:35:37.821956Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_ldap": {
+        "rows": 2731,
+        "benign": 2731,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-21T18:28:19.510575Z",
+        "timestamp_max": "2016-08-28T23:51:21.029315Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_smb": {
+        "rows": 3147,
+        "benign": 3147,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T04:38:37.074271Z",
+        "timestamp_max": "2016-08-28T23:58:18.806722Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_suricata_ids": {
+        "rows": 87158,
+        "benign": 0,
+        "attack": 87158,
+        "attack_families": {
+          "wayne_suricata_ids": 87158
+        },
+        "timestamp_min": "2016-08-28T07:01:57.000073-0600",
+        "timestamp_max": "2016-08-28T23:58:59.452613-0600",
+        "grouping": "observation_grouped"
+      },
+      "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv": {
+        "rows": 2435726,
+        "benign": 2373204,
+        "attack": 62522,
+        "attack_families": {
+          "exploit": 21650,
+          "fuzzers": 20607,
+          "recon": 11746,
+          "generic": 3220,
+          "dos": 3085,
+          "shellcode": 1461,
+          "backdoor": 314,
+          "analysis": 276,
+          "worms": 163
+        },
+        "timestamp_min": "2015-01-22T07:49:41",
+        "timestamp_max": "2015-02-18T08:29:24",
+        "grouping": "observation_grouped"
+      }
+    },
+    "selection": {
+      "ALLFLOWMETER_HIKARI2021.csv": {
+        "rows": 35415,
+        "benign": 35144,
+        "attack": 271,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 243,
+          "hikari2021_bruteforce": 28
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv": {
+        "rows": 16568,
+        "benign": 15804,
+        "attack": 764,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 340,
+          "hikari2021_bruteforce_xml": 267,
+          "hikari2021_bruteforce": 157
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_10.csv": {
+        "rows": 90922,
+        "benign": 5203,
+        "attack": 85719,
+        "attack_families": {
+          "ton_iot_dos": 85719
+        },
+        "timestamp_min": "2019-04-25 00:05:00.000000Z",
+        "timestamp_max": "2019-04-25 00:50:26.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_11.csv": {
+        "rows": 310644,
+        "benign": 17535,
+        "attack": 293109,
+        "attack_families": {
+          "ton_iot_dos": 230342,
+          "ton_iot_injection": 62767
+        },
+        "timestamp_min": "2019-04-25 00:50:26.000000Z",
+        "timestamp_max": "2019-04-25 07:05:29.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_12.csv": {
+        "rows": 500394,
+        "benign": 16435,
+        "attack": 483959,
+        "attack_families": {
+          "ton_iot_ddos": 320064,
+          "ton_iot_injection": 163895
+        },
+        "timestamp_min": "2019-04-25 07:05:29.000000Z",
+        "timestamp_max": "2019-04-25 17:01:59.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_13.csv": {
+        "rows": 499847,
+        "benign": 441,
+        "attack": 499406,
+        "attack_families": {
+          "ton_iot_ddos": 499406
+        },
+        "timestamp_min": "2019-04-25 17:01:59.000000Z",
+        "timestamp_max": "2019-04-25 19:59:08.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_14.csv": {
+        "rows": 499624,
+        "benign": 316,
+        "attack": 499308,
+        "attack_families": {
+          "ton_iot_ddos": 499308
+        },
+        "timestamp_min": "2019-04-25 19:59:08.000000Z",
+        "timestamp_max": "2019-04-25 22:06:21.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_15.csv": {
+        "rows": 413562,
+        "benign": 376,
+        "attack": 413186,
+        "attack_families": {
+          "ton_iot_ddos": 413186
+        },
+        "timestamp_min": "2019-04-25 22:06:21.000000Z",
+        "timestamp_max": "2019-04-25 23:54:59.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "UWF-ZeekData\\UWF-ZeekData24": {
+        "rows": 94900,
+        "benign": 47906,
+        "attack": 46994,
+        "attack_families": {
+          "mitre_credential_access": 43494,
+          "mitre_reconnaissance": 2909,
+          "mitre_multi": 328,
+          "mitre_initial_access": 243,
+          "mitre_exfiltration": 20
+        },
+        "timestamp_min": "2024-02-28 04:00:37.805662Z",
+        "timestamp_max": "2024-11-05 23:59:46.417448Z",
+        "grouping": "capture_file_or_day"
+      },
+      "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv": {
+        "rows": 34044,
+        "benign": 17103,
+        "attack": 16941,
+        "attack_families": {
+          "attack_tcp_bypass_v1": 10195,
+          "attack_tcp_flag_ack": 792,
+          "attack_tcp_flag_syn_ack": 644,
+          "attack_tcp_valid_syn": 587,
+          "attack_tcp_flag_syn": 565,
+          "attack_tcp_syn": 555,
+          "attack_tcp_flag_mix": 553,
+          "attack_tcp_igmp": 551,
+          "attack_tcp_flag_ack_psh": 540,
+          "attack_killer_tcp": 485,
+          "attack_killall_v2": 481,
+          "attack_tcp_control": 411,
+          "attack_tcp_flag_syn_tfo": 257,
+          "attack_tcp_flag_rst_ack": 110,
+          "attack_tcp_flag_syn_time": 94,
+          "attack_tcp_flag_osyn": 63,
+          "attack_tcp_flag_osynp": 58
+        },
+        "timestamp_min": "2023-12-14 09:01:28.657613",
+        "timestamp_max": "2023-12-19 16:59:48.807054",
+        "grouping": "observation_grouped"
+      },
+      "cic-2018\\Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv": {
+        "rows": 1046154,
+        "benign": 994414,
+        "attack": 51740,
+        "attack_families": {
+          "dos": 51740
+        },
+        "timestamp_min": "2018-02-15T01:00:00",
+        "timestamp_max": "2018-02-15T12:59:59",
+        "grouping": "capture_file_or_day"
+      },
+      "enterprise_malware_capture": {
+        "rows": 7497,
+        "benign": 0,
+        "attack": 7497,
+        "attack_families": {
+          "wannacry_ransomware": 4156,
+          "trickbot_lateral": 1709,
+          "emotet_trojan": 1509,
+          "cobalt_strike_c2": 114,
+          "notpetya_wiper": 9
+        },
+        "timestamp_min": "1000288.264036",
+        "timestamp_max": "99862.748197",
+        "grouping": "observation_grouped"
+      },
+      "fortinet_fortigate": {
+        "rows": 3234,
+        "benign": 1175,
+        "attack": 2059,
+        "attack_families": {
+          "fgt_perimeter_probe": 2059
+        },
+        "timestamp_min": "2016-08-01 00:01:20",
+        "timestamp_max": "2016-08-28 23:58:59",
+        "grouping": "observation_grouped"
+      },
+      "splunk_botsv1": {
+        "rows": 4937,
+        "benign": 2458,
+        "attack": 2479,
+        "attack_families": {
+          "splunk_botsv1_insider": 2107,
+          "splunk_botsv1_external": 255,
+          "splunk_botsv1_dns": 117
+        },
+        "timestamp_min": "2016-08-01T00:09:18.123821Z",
+        "timestamp_max": "2016-08-28T23:58:03.676856Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_corporate_tcp": {
+        "rows": 9285,
+        "benign": 9285,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T23:26:44.529620Z",
+        "timestamp_max": "2016-08-28T23:58:49.708225Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_smb": {
+        "rows": 12293,
+        "benign": 12293,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-24T17:09:32.471904Z",
+        "timestamp_max": "2016-08-28T23:58:32.819838Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_tcp": {
+        "rows": 4806,
+        "benign": 4806,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-27T22:56:50.264807Z",
+        "timestamp_max": "2016-08-28T23:58:49.708225Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_http": {
+        "rows": 302,
+        "benign": 302,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-10T21:42:32.020978Z",
+        "timestamp_max": "2016-08-28T14:18:52.223030Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_ldap": {
+        "rows": 289,
+        "benign": 289,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-21T18:43:12.127114Z",
+        "timestamp_max": "2016-08-28T23:48:15.192870Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_smb": {
+        "rows": 260,
+        "benign": 260,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T04:52:19.315033Z",
+        "timestamp_max": "2016-08-28T23:43:04.270785Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_suricata_ids": {
+        "rows": 9337,
+        "benign": 0,
+        "attack": 9337,
+        "attack_families": {
+          "wayne_suricata_ids": 9337
+        },
+        "timestamp_min": "2016-08-28T07:01:57.000076-0600",
+        "timestamp_max": "2016-08-28T23:58:57.000082-0600",
+        "grouping": "observation_grouped"
+      },
+      "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv": {
+        "rows": 261055,
+        "benign": 254280,
+        "attack": 6775,
+        "attack_families": {
+          "exploit": 2329,
+          "fuzzers": 2208,
+          "recon": 1279,
+          "generic": 372,
+          "dos": 339,
+          "shellcode": 156,
+          "backdoor": 37,
+          "analysis": 31,
+          "worms": 24
+        },
+        "timestamp_min": "2015-01-22T07:50:14",
+        "timestamp_max": "2015-02-18T08:29:24",
+        "grouping": "observation_grouped"
+      }
+    },
+    "calibration": {
+      "ALLFLOWMETER_HIKARI2021.csv": {
+        "rows": 35178,
+        "benign": 34934,
+        "attack": 244,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 217,
+          "hikari2021_bruteforce": 27
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv": {
+        "rows": 16756,
+        "benign": 16017,
+        "attack": 739,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 339,
+          "hikari2021_bruteforce_xml": 241,
+          "hikari2021_bruteforce": 159
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_10.csv": {
+        "rows": 91776,
+        "benign": 5111,
+        "attack": 86665,
+        "attack_families": {
+          "ton_iot_dos": 86665
+        },
+        "timestamp_min": "2019-04-25 00:05:00.000000Z",
+        "timestamp_max": "2019-04-25 00:50:26.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_11.csv": {
+        "rows": 309488,
+        "benign": 17633,
+        "attack": 291855,
+        "attack_families": {
+          "ton_iot_dos": 229427,
+          "ton_iot_injection": 62428
+        },
+        "timestamp_min": "2019-04-25 00:50:26.000000Z",
+        "timestamp_max": "2019-04-25 07:05:29.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_12.csv": {
+        "rows": 499606,
+        "benign": 16371,
+        "attack": 483235,
+        "attack_families": {
+          "ton_iot_ddos": 319666,
+          "ton_iot_injection": 163569
+        },
+        "timestamp_min": "2019-04-25 07:05:29.000000Z",
+        "timestamp_max": "2019-04-25 17:01:59.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_13.csv": {
+        "rows": 500151,
+        "benign": 476,
+        "attack": 499675,
+        "attack_families": {
+          "ton_iot_ddos": 499675
+        },
+        "timestamp_min": "2019-04-25 17:01:59.000000Z",
+        "timestamp_max": "2019-04-25 19:59:08.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_14.csv": {
+        "rows": 500376,
+        "benign": 267,
+        "attack": 500109,
+        "attack_families": {
+          "ton_iot_ddos": 500109
+        },
+        "timestamp_min": "2019-04-25 19:59:08.000000Z",
+        "timestamp_max": "2019-04-25 22:06:21.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_15.csv": {
+        "rows": 413998,
+        "benign": 382,
+        "attack": 413616,
+        "attack_families": {
+          "ton_iot_ddos": 413616
+        },
+        "timestamp_min": "2019-04-25 22:06:21.000000Z",
+        "timestamp_max": "2019-04-25 23:54:59.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "UWF-ZeekData\\UWF-ZeekDataFall24-2": {
+        "rows": 145251,
+        "benign": 72753,
+        "attack": 72498,
+        "attack_families": {
+          "mitre_discovery": 66724,
+          "mitre_reconnaissance": 5289,
+          "mitre_multi": 414,
+          "mitre_initial_access": 37,
+          "mitre_lateral_movement": 29,
+          "mitre_command_and_control": 3,
+          "mitre_execution": 2
+        },
+        "timestamp_min": "2024-09-21 21:06:52.228259Z",
+        "timestamp_max": "2024-12-09 23:59:33.961872Z",
+        "grouping": "capture_file_or_day"
+      },
+      "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv": {
+        "rows": 34282,
+        "benign": 17145,
+        "attack": 17137,
+        "attack_families": {
+          "attack_tcp_bypass_v1": 10321,
+          "attack_tcp_flag_ack": 821,
+          "attack_tcp_valid_syn": 688,
+          "attack_tcp_flag_syn_ack": 615,
+          "attack_tcp_flag_ack_psh": 605,
+          "attack_tcp_flag_syn": 573,
+          "attack_tcp_igmp": 537,
+          "attack_tcp_flag_mix": 530,
+          "attack_tcp_syn": 511,
+          "attack_killer_tcp": 455,
+          "attack_killall_v2": 446,
+          "attack_tcp_control": 431,
+          "attack_tcp_flag_syn_tfo": 255,
+          "attack_tcp_flag_rst_ack": 115,
+          "attack_tcp_flag_syn_time": 105,
+          "attack_tcp_flag_osyn": 66,
+          "attack_tcp_flag_osynp": 63
+        },
+        "timestamp_min": "2023-12-14 09:01:10.811176",
+        "timestamp_max": "2023-12-19 16:59:44.331477",
+        "grouping": "observation_grouped"
+      },
+      "enterprise_malware_capture": {
+        "rows": 8327,
+        "benign": 0,
+        "attack": 8327,
+        "attack_families": {
+          "wannacry_ransomware": 4372,
+          "trickbot_lateral": 2323,
+          "emotet_trojan": 1447,
+          "cobalt_strike_c2": 168,
+          "notpetya_wiper": 16,
+          "qakbot_loader": 1
+        },
+        "timestamp_min": "10.113995",
+        "timestamp_max": "999.999934",
+        "grouping": "observation_grouped"
+      },
+      "fortinet_fortigate": {
+        "rows": 3248,
+        "benign": 1232,
+        "attack": 2016,
+        "attack_families": {
+          "fgt_perimeter_probe": 2016
+        },
+        "timestamp_min": "2016-08-01 00:11:20",
+        "timestamp_max": "2016-08-28 23:58:56",
+        "grouping": "observation_grouped"
+      },
+      "splunk_botsv1": {
+        "rows": 4856,
+        "benign": 2361,
+        "attack": 2495,
+        "attack_families": {
+          "splunk_botsv1_insider": 2118,
+          "splunk_botsv1_external": 227,
+          "splunk_botsv1_dns": 150
+        },
+        "timestamp_min": "2016-08-01T00:00:39.754474Z",
+        "timestamp_max": "2016-08-28T23:48:03.303136Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_corporate_tcp": {
+        "rows": 9438,
+        "benign": 9438,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T23:26:20.749862Z",
+        "timestamp_max": "2016-08-28T23:58:01.324057Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_smb": {
+        "rows": 3796,
+        "benign": 3796,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-24T17:09:32.417948Z",
+        "timestamp_max": "2016-08-28T23:58:04.298354Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_tcp": {
+        "rows": 4799,
+        "benign": 4799,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-27T22:56:04.856633Z",
+        "timestamp_max": "2016-08-28T23:58:01.324057Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_http": {
+        "rows": 294,
+        "benign": 294,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-10T21:42:48.691973Z",
+        "timestamp_max": "2016-08-28T21:12:09.036950Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_ldap": {
+        "rows": 313,
+        "benign": 313,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-21T18:45:49.726711Z",
+        "timestamp_max": "2016-08-28T23:18:22.594470Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_smb": {
+        "rows": 236,
+        "benign": 236,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T04:55:47.631617Z",
+        "timestamp_max": "2016-08-28T23:45:43.631617Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_suricata_ids": {
+        "rows": 9840,
+        "benign": 0,
+        "attack": 9840,
+        "attack_families": {
+          "wayne_suricata_ids": 9840
+        },
+        "timestamp_min": "2016-08-28T07:02:06.000176-0600",
+        "timestamp_max": "2016-08-28T23:58:55.000070-0600",
+        "grouping": "observation_grouped"
+      },
+      "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv": {
+        "rows": 261141,
+        "benign": 254530,
+        "attack": 6611,
+        "attack_families": {
+          "exploit": 2275,
+          "fuzzers": 2197,
+          "recon": 1201,
+          "dos": 358,
+          "generic": 336,
+          "shellcode": 158,
+          "analysis": 34,
+          "backdoor": 29,
+          "worms": 23
+        },
+        "timestamp_min": "2015-01-22T07:50:14",
+        "timestamp_max": "2015-02-18T08:29:24",
+        "grouping": "observation_grouped"
+      }
+    },
+    "test": {
+      "ALLFLOWMETER_HIKARI2021.csv": {
+        "rows": 70471,
+        "benign": 70002,
+        "attack": 469,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 440,
+          "hikari2021_bruteforce": 29
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv": {
+        "rows": 33253,
+        "benign": 31749,
+        "attack": 1504,
+        "attack_families": {
+          "hikari2021_xmrigcc_cryptominer": 632,
+          "hikari2021_bruteforce_xml": 553,
+          "hikari2021_bruteforce": 319
+        },
+        "timestamp_min": null,
+        "timestamp_max": null,
+        "grouping": "observation_grouped"
+      },
+      "UWF-ZeekData\\UWF-ZeekDataSum25-1": {
+        "rows": 57958,
+        "benign": 28964,
+        "attack": 28994,
+        "attack_families": {
+          "mitre_reconnaissance": 28744,
+          "mitre_multi": 173,
+          "mitre_discovery": 56,
+          "mitre_lateral_movement": 20,
+          "mitre_initial_access": 1
+        },
+        "timestamp_min": "2025-05-23 00:00:57.280136Z",
+        "timestamp_max": "2025-07-31 14:56:10.002448Z",
+        "grouping": "capture_file_or_day"
+      },
+      "UWF-ZeekData\\UWF-ZeekDataSum25-2": {
+        "rows": 93251,
+        "benign": 46671,
+        "attack": 46580,
+        "attack_families": {
+          "mitre_discovery": 23720,
+          "mitre_reconnaissance": 22860
+        },
+        "timestamp_min": "2025-05-23 04:37:31.538097Z",
+        "timestamp_max": "2025-06-03 16:54:15.773338Z",
+        "grouping": "capture_file_or_day"
+      },
+      "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv": {
+        "rows": 68497,
+        "benign": 34317,
+        "attack": 34180,
+        "attack_families": {
+          "attack_tcp_bypass_v1": 20674,
+          "attack_tcp_flag_ack": 1541,
+          "attack_tcp_flag_syn_ack": 1214,
+          "attack_tcp_flag_ack_psh": 1176,
+          "attack_tcp_valid_syn": 1151,
+          "attack_tcp_flag_syn": 1150,
+          "attack_tcp_flag_mix": 1148,
+          "attack_tcp_igmp": 1125,
+          "attack_tcp_syn": 1024,
+          "attack_killer_tcp": 934,
+          "attack_killall_v2": 909,
+          "attack_tcp_control": 868,
+          "attack_tcp_flag_syn_tfo": 553,
+          "attack_tcp_flag_syn_time": 221,
+          "attack_tcp_flag_rst_ack": 203,
+          "attack_tcp_flag_osynp": 147,
+          "attack_tcp_flag_osyn": 142
+        },
+        "timestamp_min": "2023-12-14 09:01:03.508431",
+        "timestamp_max": "2023-12-19 17:00:01.184440",
+        "grouping": "observation_grouped"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+        "rows": 225743,
+        "benign": 97716,
+        "attack": 128027,
+        "attack_families": {
+          "ddos": 128027
+        },
+        "timestamp_min": "2017-07-07T03:30:00",
+        "timestamp_max": "2017-07-07T05:02:00",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+        "rows": 286466,
+        "benign": 127536,
+        "attack": 158930,
+        "attack_families": {
+          "recon": 158930
+        },
+        "timestamp_min": "2017-07-07T01:00:00",
+        "timestamp_max": "2017-07-07T03:29:00",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv": {
+        "rows": 191031,
+        "benign": 189065,
+        "attack": 1966,
+        "attack_families": {
+          "bot": 1966
+        },
+        "timestamp_min": "2017-07-07T08:59:00",
+        "timestamp_max": "2017-07-07T12:59:00",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": {
+        "rows": 170365,
+        "benign": 168185,
+        "attack": 2180,
+        "attack_families": {
+          "web_attack": 2180
+        },
+        "timestamp_min": "2017-07-06T08:59:00",
+        "timestamp_max": "2017-07-06T12:59:00",
+        "grouping": "capture_file_or_day"
+      },
+      "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv": {
+        "rows": 1045961,
+        "benign": 1045395,
+        "attack": 566,
+        "attack_families": {
+          "web_attack": 566
+        },
+        "timestamp_min": "2018-02-23T01:00:00",
+        "timestamp_max": "2018-02-23T12:59:59",
+        "grouping": "capture_file_or_day"
+      },
+      "dapt2020-main-csv\\csv\\enp0s3-pvt-thursday.pcap_Flow.csv": {
+        "rows": 4114,
+        "benign": 1800,
+        "attack": 2314,
+        "attack_families": {
+          "dapt2020_lateral_movement": 2314
+        },
+        "timestamp_min": "2019-07-18T11:31:21",
+        "timestamp_max": "2019-07-18T21:32:30",
+        "grouping": "capture_file_or_day"
+      },
+      "enterprise_malware_capture": {
+        "rows": 15164,
+        "benign": 0,
+        "attack": 15164,
+        "attack_families": {
+          "wannacry_ransomware": 8053,
+          "trickbot_lateral": 3780,
+          "emotet_trojan": 3064,
+          "cobalt_strike_c2": 243,
+          "notpetya_wiper": 22,
+          "qakbot_loader": 2
+        },
+        "timestamp_min": "1000.500231",
+        "timestamp_max": "999955.099547",
+        "grouping": "observation_grouped"
+      },
+      "fortinet_fortigate": {
+        "rows": 7009,
+        "benign": 2455,
+        "attack": 4554,
+        "attack_families": {
+          "fgt_perimeter_probe": 4554
+        },
+        "timestamp_min": "2016-08-01 00:30:41",
+        "timestamp_max": "2016-08-28 23:58:52",
+        "grouping": "observation_grouped"
+      },
+      "splunk_botsv1": {
+        "rows": 10142,
+        "benign": 5145,
+        "attack": 4997,
+        "attack_families": {
+          "splunk_botsv1_insider": 4266,
+          "splunk_botsv1_external": 495,
+          "splunk_botsv1_dns": 236
+        },
+        "timestamp_min": "2016-08-01T00:23:19.167439Z",
+        "timestamp_max": "2016-08-28T23:41:05.170731Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_corporate_tcp": {
+        "rows": 18935,
+        "benign": 18935,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T23:26:02.236057Z",
+        "timestamp_max": "2016-08-28T23:58:49.091685Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_smb": {
+        "rows": 8082,
+        "benign": 8082,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-24T17:09:32.418713Z",
+        "timestamp_max": "2016-08-28T23:58:52.840382Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_enterprise_tcp": {
+        "rows": 9604,
+        "benign": 9604,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-27T22:56:04.776913Z",
+        "timestamp_max": "2016-08-28T23:58:49.091685Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_http": {
+        "rows": 608,
+        "benign": 608,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-10T21:42:34.543239Z",
+        "timestamp_max": "2016-08-28T19:04:30.033126Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_ldap": {
+        "rows": 599,
+        "benign": 599,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-21T18:32:36.039060Z",
+        "timestamp_max": "2016-08-28T23:22:47.630245Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_smb": {
+        "rows": 485,
+        "benign": 485,
+        "attack": 0,
+        "attack_families": {},
+        "timestamp_min": "2016-08-26T04:55:39.867966Z",
+        "timestamp_max": "2016-08-28T23:58:52.840382Z",
+        "grouping": "observation_grouped"
+      },
+      "splunk_suricata_ids": {
+        "rows": 18665,
+        "benign": 0,
+        "attack": 18665,
+        "attack_families": {
+          "wayne_suricata_ids": 18665
+        },
+        "timestamp_min": "2016-08-28T07:01:59.000068-0600",
+        "timestamp_max": "2016-08-28T23:58:59.931869-0600",
+        "grouping": "observation_grouped"
+      },
+      "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv": {
+        "rows": 522413,
+        "benign": 508738,
+        "attack": 13675,
+        "attack_families": {
+          "exploit": 4697,
+          "fuzzers": 4601,
+          "recon": 2509,
+          "generic": 704,
+          "dos": 685,
+          "shellcode": 327,
+          "backdoor": 72,
+          "analysis": 44,
+          "worms": 36
+        },
+        "timestamp_min": "2015-01-22T07:50:14",
+        "timestamp_max": "2015-02-18T08:29:24",
+        "grouping": "observation_grouped"
+      }
+    },
+    "diagnostic": {
+      "Processed_Network_dataset\\Network_dataset_19.csv": {
+        "rows": 200149,
+        "benign": 6276,
+        "attack": 193873,
+        "attack_families": {
+          "ton_iot_password": 193873
+        },
+        "timestamp_min": "2019-04-27 00:05:00.000000Z",
+        "timestamp_max": "2019-04-27 01:25:17.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_20.csv": {
+        "rows": 1000000,
+        "benign": 21082,
+        "attack": 978918,
+        "attack_families": {
+          "ton_iot_xss": 634766,
+          "ton_iot_password": 344152
+        },
+        "timestamp_min": "2019-04-27 01:25:17.000000Z",
+        "timestamp_max": "2019-04-27 07:57:43.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_21.csv": {
+        "rows": 1000000,
+        "benign": 14407,
+        "attack": 985593,
+        "attack_families": {
+          "ton_iot_xss": 985593
+        },
+        "timestamp_min": "2019-04-27 07:57:43.000000Z",
+        "timestamp_max": "2019-04-27 11:06:41.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_22.csv": {
+        "rows": 858711,
+        "benign": 135334,
+        "attack": 723377,
+        "attack_families": {
+          "ton_iot_xss": 488585,
+          "ton_iot_backdoor": 202578,
+          "ton_iot_ransomware": 32214
+        },
+        "timestamp_min": "2019-04-27 11:06:41.000000Z",
+        "timestamp_max": "2019-04-28 21:05:32.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "Processed_Network_dataset\\Network_dataset_23.csv": {
+        "rows": 336304,
+        "benign": 32454,
+        "attack": 303850,
+        "attack_families": {
+          "ton_iot_backdoor": 302807,
+          "ton_iot_mitm": 1043
+        },
+        "timestamp_min": "2019-04-28 21:05:32.000000Z",
+        "timestamp_max": "2019-04-29 14:45:56.000000Z",
+        "grouping": "calendar_day_grouped"
+      },
+      "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": {
+        "rows": 288460,
+        "benign": 288424,
+        "attack": 36,
+        "attack_families": {
+          "infiltration": 36
+        },
+        "timestamp_min": "2017-07-06T01:00:00",
+        "timestamp_max": "2017-07-06T05:04:00",
+        "grouping": "capture_file_or_day"
+      }
+    },
+    "external_test": {
+      "PDMFC/labeled_cicflow_genelen.csv": {
+        "rows": 49515,
+        "benign": 12287,
+        "attack": 37228,
+        "attack_families": {
+          "web_attack": 35890,
+          "recon": 1133,
+          "bruteforce": 205
+        },
+        "timestamp_min": "2025-05-14T13:04:00.971935",
+        "timestamp_max": "2025-05-14T13:17:10.940912",
+        "grouping": "capture_file_or_day"
+      }
+    }
+  },
+  "sources": {
+    "ALLFLOWMETER_HIKARI2021.csv": {
+      "splits": {
+        "train": {
+          "rows": 339537,
+          "benign": 337166,
+          "attack": 2371,
+          "timestamp_min": null,
+          "timestamp_max": null
+        },
+        "selection": {
+          "rows": 35415,
+          "benign": 35144,
+          "attack": 271,
+          "timestamp_min": null,
+          "timestamp_max": null
+        },
+        "calibration": {
+          "rows": 35178,
+          "benign": 34934,
+          "attack": 244,
+          "timestamp_min": null,
+          "timestamp_max": null
+        },
+        "test": {
+          "rows": 70471,
+          "benign": 70002,
+          "attack": 469,
+          "timestamp_min": null,
+          "timestamp_max": null
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv": {
+      "splits": {
+        "train": {
+          "rows": 158145,
+          "benign": 150792,
+          "attack": 7353,
+          "timestamp_min": null,
+          "timestamp_max": null
+        },
+        "selection": {
+          "rows": 16568,
+          "benign": 15804,
+          "attack": 764,
+          "timestamp_min": null,
+          "timestamp_max": null
+        },
+        "calibration": {
+          "rows": 16756,
+          "benign": 16017,
+          "attack": 739,
+          "timestamp_min": null,
+          "timestamp_max": null
+        },
+        "test": {
+          "rows": 33253,
+          "benign": 31749,
+          "attack": 1504,
+          "timestamp_min": null,
+          "timestamp_max": null
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "PDMFC/labeled_cicflow_genelen.csv": {
+      "splits": {
+        "external_test": {
+          "rows": 49515,
+          "benign": 12287,
+          "attack": 37228,
+          "timestamp_min": "2025-05-14T13:04:00.971935",
+          "timestamp_max": "2025-05-14T13:17:10.940912"
+        }
+      },
+      "appears_in_splits": [
+        "external_test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "Processed_Network_dataset\\Network_dataset_1.csv": {
+      "splits": {
+        "train": {
+          "rows": 993575,
+          "benign": 202254,
+          "attack": 791321,
+          "timestamp_min": "2019-04-02 09:45:58.000000Z",
+          "timestamp_max": "2019-04-23 13:23:00.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_10.csv": {
+      "splits": {
+        "train": {
+          "rows": 330818,
+          "benign": 17437,
+          "attack": 313381,
+          "timestamp_min": "2019-04-24 22:31:44.000000Z",
+          "timestamp_max": "2019-04-24 23:54:59.000000Z"
+        },
+        "selection": {
+          "rows": 90922,
+          "benign": 5203,
+          "attack": 85719,
+          "timestamp_min": "2019-04-25 00:05:00.000000Z",
+          "timestamp_max": "2019-04-25 00:50:26.000000Z"
+        },
+        "calibration": {
+          "rows": 91776,
+          "benign": 5111,
+          "attack": 86665,
+          "timestamp_min": "2019-04-25 00:05:00.000000Z",
+          "timestamp_max": "2019-04-25 00:50:26.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_11.csv": {
+      "splits": {
+        "selection": {
+          "rows": 310644,
+          "benign": 17535,
+          "attack": 293109,
+          "timestamp_min": "2019-04-25 00:50:26.000000Z",
+          "timestamp_max": "2019-04-25 07:05:29.000000Z"
+        },
+        "calibration": {
+          "rows": 309488,
+          "benign": 17633,
+          "attack": 291855,
+          "timestamp_min": "2019-04-25 00:50:26.000000Z",
+          "timestamp_max": "2019-04-25 07:05:29.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection"
+      ],
+      "cross_split_source": true,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_12.csv": {
+      "splits": {
+        "selection": {
+          "rows": 500394,
+          "benign": 16435,
+          "attack": 483959,
+          "timestamp_min": "2019-04-25 07:05:29.000000Z",
+          "timestamp_max": "2019-04-25 17:01:59.000000Z"
+        },
+        "calibration": {
+          "rows": 499606,
+          "benign": 16371,
+          "attack": 483235,
+          "timestamp_min": "2019-04-25 07:05:29.000000Z",
+          "timestamp_max": "2019-04-25 17:01:59.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection"
+      ],
+      "cross_split_source": true,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_13.csv": {
+      "splits": {
+        "selection": {
+          "rows": 499847,
+          "benign": 441,
+          "attack": 499406,
+          "timestamp_min": "2019-04-25 17:01:59.000000Z",
+          "timestamp_max": "2019-04-25 19:59:08.000000Z"
+        },
+        "calibration": {
+          "rows": 500151,
+          "benign": 476,
+          "attack": 499675,
+          "timestamp_min": "2019-04-25 17:01:59.000000Z",
+          "timestamp_max": "2019-04-25 19:59:08.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection"
+      ],
+      "cross_split_source": true,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_14.csv": {
+      "splits": {
+        "selection": {
+          "rows": 499624,
+          "benign": 316,
+          "attack": 499308,
+          "timestamp_min": "2019-04-25 19:59:08.000000Z",
+          "timestamp_max": "2019-04-25 22:06:21.000000Z"
+        },
+        "calibration": {
+          "rows": 500376,
+          "benign": 267,
+          "attack": 500109,
+          "timestamp_min": "2019-04-25 19:59:08.000000Z",
+          "timestamp_max": "2019-04-25 22:06:21.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection"
+      ],
+      "cross_split_source": true,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_15.csv": {
+      "splits": {
+        "selection": {
+          "rows": 413562,
+          "benign": 376,
+          "attack": 413186,
+          "timestamp_min": "2019-04-25 22:06:21.000000Z",
+          "timestamp_max": "2019-04-25 23:54:59.000000Z"
+        },
+        "calibration": {
+          "rows": 413998,
+          "benign": 382,
+          "attack": 413616,
+          "timestamp_min": "2019-04-25 22:06:21.000000Z",
+          "timestamp_max": "2019-04-25 23:54:59.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection"
+      ],
+      "cross_split_source": true,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_19.csv": {
+      "splits": {
+        "diagnostic": {
+          "rows": 200149,
+          "benign": 6276,
+          "attack": 193873,
+          "timestamp_min": "2019-04-27 00:05:00.000000Z",
+          "timestamp_max": "2019-04-27 01:25:17.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "diagnostic"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_2.csv": {
+      "splits": {
+        "train": {
+          "rows": 999999,
+          "benign": 5717,
+          "attack": 994282,
+          "timestamp_min": "2019-04-23 13:23:00.000000Z",
+          "timestamp_max": "2019-04-23 13:50:14.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_20.csv": {
+      "splits": {
+        "diagnostic": {
+          "rows": 1000000,
+          "benign": 21082,
+          "attack": 978918,
+          "timestamp_min": "2019-04-27 01:25:17.000000Z",
+          "timestamp_max": "2019-04-27 07:57:43.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "diagnostic"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_21.csv": {
+      "splits": {
+        "diagnostic": {
+          "rows": 1000000,
+          "benign": 14407,
+          "attack": 985593,
+          "timestamp_min": "2019-04-27 07:57:43.000000Z",
+          "timestamp_max": "2019-04-27 11:06:41.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "diagnostic"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_22.csv": {
+      "splits": {
+        "diagnostic": {
+          "rows": 858711,
+          "benign": 135334,
+          "attack": 723377,
+          "timestamp_min": "2019-04-27 11:06:41.000000Z",
+          "timestamp_max": "2019-04-28 21:05:32.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "diagnostic"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_23.csv": {
+      "splits": {
+        "diagnostic": {
+          "rows": 336304,
+          "benign": 32454,
+          "attack": 303850,
+          "timestamp_min": "2019-04-28 21:05:32.000000Z",
+          "timestamp_max": "2019-04-29 14:45:56.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "diagnostic"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_3.csv": {
+      "splits": {
+        "train": {
+          "rows": 1000000,
+          "benign": 2820,
+          "attack": 997180,
+          "timestamp_min": "2019-04-23 13:50:14.000000Z",
+          "timestamp_max": "2019-04-23 14:00:36.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_4.csv": {
+      "splits": {
+        "train": {
+          "rows": 999998,
+          "benign": 6256,
+          "attack": 993742,
+          "timestamp_min": "2019-04-23 14:00:36.000000Z",
+          "timestamp_max": "2019-04-24 03:20:51.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_5.csv": {
+      "splits": {
+        "train": {
+          "rows": 1000000,
+          "benign": 3657,
+          "attack": 996343,
+          "timestamp_min": "2019-04-24 03:20:51.000000Z",
+          "timestamp_max": "2019-04-24 03:31:36.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_6.csv": {
+      "splits": {
+        "train": {
+          "rows": 1000000,
+          "benign": 13473,
+          "attack": 986527,
+          "timestamp_min": "2019-04-24 03:31:36.000000Z",
+          "timestamp_max": "2019-04-24 04:16:00.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_7.csv": {
+      "splits": {
+        "train": {
+          "rows": 999999,
+          "benign": 7498,
+          "attack": 992501,
+          "timestamp_min": "2019-04-24 04:16:00.000000Z",
+          "timestamp_max": "2019-04-24 06:12:48.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_8.csv": {
+      "splits": {
+        "train": {
+          "rows": 721043,
+          "benign": 21306,
+          "attack": 699737,
+          "timestamp_min": "2019-04-24 06:12:48.000000Z",
+          "timestamp_max": "2019-04-24 20:13:13.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "Processed_Network_dataset\\Network_dataset_9.csv": {
+      "splits": {
+        "train": {
+          "rows": 546198,
+          "benign": 24738,
+          "attack": 521460,
+          "timestamp_min": "2019-04-24 20:13:13.000000Z",
+          "timestamp_max": "2019-04-24 22:31:44.000000Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "calendar_day_grouped"
+    },
+    "UWF-ZeekData\\UWF-ZeekData22": {
+      "splits": {
+        "train": {
+          "rows": 1100574,
+          "benign": 1096517,
+          "attack": 4057,
+          "timestamp_min": "2022-01-09 06:00:04.765465Z",
+          "timestamp_max": "2022-02-11 09:55:18.313254Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "UWF-ZeekData\\UWF-ZeekData24": {
+      "splits": {
+        "selection": {
+          "rows": 94900,
+          "benign": 47906,
+          "attack": 46994,
+          "timestamp_min": "2024-02-28 04:00:37.805662Z",
+          "timestamp_max": "2024-11-05 23:59:46.417448Z"
+        }
+      },
+      "appears_in_splits": [
+        "selection"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "UWF-ZeekData\\UWF-ZeekDataFall22": {
+      "splits": {
+        "train": {
+          "rows": 34621,
+          "benign": 17508,
+          "attack": 17113,
+          "timestamp_min": "2021-12-17 13:01:17.881877Z",
+          "timestamp_max": "2022-10-23 22:07:45.793263Z"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "UWF-ZeekData\\UWF-ZeekDataFall24-2": {
+      "splits": {
+        "calibration": {
+          "rows": 145251,
+          "benign": 72753,
+          "attack": 72498,
+          "timestamp_min": "2024-09-21 21:06:52.228259Z",
+          "timestamp_max": "2024-12-09 23:59:33.961872Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "UWF-ZeekData\\UWF-ZeekDataSum25-1": {
+      "splits": {
+        "test": {
+          "rows": 57958,
+          "benign": 28964,
+          "attack": 28994,
+          "timestamp_min": "2025-05-23 00:00:57.280136Z",
+          "timestamp_max": "2025-07-31 14:56:10.002448Z"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "UWF-ZeekData\\UWF-ZeekDataSum25-2": {
+      "splits": {
+        "test": {
+          "rows": 93251,
+          "benign": 46671,
+          "attack": 46580,
+          "timestamp_min": "2025-05-23 04:37:31.538097Z",
+          "timestamp_max": "2025-06-03 16:54:15.773338Z"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv": {
+      "splits": {
+        "train": {
+          "rows": 320115,
+          "benign": 159904,
+          "attack": 160211,
+          "timestamp_min": "2023-12-14 09:01:00.856447",
+          "timestamp_max": "2023-12-19 17:00:03.446487"
+        },
+        "selection": {
+          "rows": 34044,
+          "benign": 17103,
+          "attack": 16941,
+          "timestamp_min": "2023-12-14 09:01:28.657613",
+          "timestamp_max": "2023-12-19 16:59:48.807054"
+        },
+        "calibration": {
+          "rows": 34282,
+          "benign": 17145,
+          "attack": 17137,
+          "timestamp_min": "2023-12-14 09:01:10.811176",
+          "timestamp_max": "2023-12-19 16:59:44.331477"
+        },
+        "test": {
+          "rows": 68497,
+          "benign": 34317,
+          "attack": 34180,
+          "timestamp_min": "2023-12-14 09:01:03.508431",
+          "timestamp_max": "2023-12-19 17:00:01.184440"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+      "splits": {
+        "test": {
+          "rows": 225743,
+          "benign": 97716,
+          "attack": 128027,
+          "timestamp_min": "2017-07-07T03:30:00",
+          "timestamp_max": "2017-07-07T05:02:00"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+      "splits": {
+        "test": {
+          "rows": 286466,
+          "benign": 127536,
+          "attack": 158930,
+          "timestamp_min": "2017-07-07T01:00:00",
+          "timestamp_max": "2017-07-07T03:29:00"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv": {
+      "splits": {
+        "test": {
+          "rows": 191031,
+          "benign": 189065,
+          "attack": 1966,
+          "timestamp_min": "2017-07-07T08:59:00",
+          "timestamp_max": "2017-07-07T12:59:00"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Monday-WorkingHours.pcap_ISCX.csv": {
+      "splits": {
+        "train": {
+          "rows": 529884,
+          "benign": 529884,
+          "attack": 0,
+          "timestamp_min": "2017-07-03T01:00:01",
+          "timestamp_max": "2017-07-03T12:59:58"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": {
+      "splits": {
+        "diagnostic": {
+          "rows": 288460,
+          "benign": 288424,
+          "attack": 36,
+          "timestamp_min": "2017-07-06T01:00:00",
+          "timestamp_max": "2017-07-06T05:04:00"
+        }
+      },
+      "appears_in_splits": [
+        "diagnostic"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": {
+      "splits": {
+        "test": {
+          "rows": 170365,
+          "benign": 168185,
+          "attack": 2180,
+          "timestamp_min": "2017-07-06T08:59:00",
+          "timestamp_max": "2017-07-06T12:59:00"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Tuesday-WorkingHours.pcap_ISCX.csv": {
+      "splits": {
+        "train": {
+          "rows": 445905,
+          "benign": 432070,
+          "attack": 13835,
+          "timestamp_min": "2017-07-04T01:00:00",
+          "timestamp_max": "2017-07-04T12:59:00"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Wednesday-workingHours.pcap_ISCX.csv": {
+      "splits": {
+        "train": {
+          "rows": 692686,
+          "benign": 440015,
+          "attack": 252671,
+          "timestamp_min": "2017-07-05T01:00:00",
+          "timestamp_max": "2017-07-05T12:59:00"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2018\\Friday-02-03-2018_TrafficForML_CICFlowMeter.csv": {
+      "splits": {
+        "train": {
+          "rows": 1043116,
+          "benign": 760806,
+          "attack": 282310,
+          "timestamp_min": "2018-03-02T01:00:00",
+          "timestamp_max": "2018-03-02T12:59:59"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "splits": {
+        "test": {
+          "rows": 1045961,
+          "benign": 1045395,
+          "attack": 566,
+          "timestamp_min": "2018-02-23T01:00:00",
+          "timestamp_max": "2018-02-23T12:59:59"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2018\\Thuesday-20-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "splits": {
+        "train": {
+          "rows": 7662641,
+          "benign": 7372555,
+          "attack": 290086,
+          "timestamp_min": "2018-02-20T01:00:00",
+          "timestamp_max": "2018-02-20T12:59:59"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2018\\Thursday-15-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "splits": {
+        "selection": {
+          "rows": 1046154,
+          "benign": 994414,
+          "attack": 51740,
+          "timestamp_min": "2018-02-15T01:00:00",
+          "timestamp_max": "2018-02-15T12:59:59"
+        }
+      },
+      "appears_in_splits": [
+        "selection"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "splits": {
+        "train": {
+          "rows": 1045297,
+          "benign": 1044935,
+          "attack": 362,
+          "timestamp_min": "1970-01-10T03:04:26",
+          "timestamp_max": "2018-02-22T12:59:59"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "cic-2018\\Wednesday-14-02-2018_TrafficForML_CICFlowMeter.csv": {
+      "splits": {
+        "train": {
+          "rows": 822947,
+          "benign": 666273,
+          "attack": 156674,
+          "timestamp_min": "1970-01-05T03:01:17",
+          "timestamp_max": "2018-02-14T12:59:59"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-monday-pvt.pcap_Flow.csv": {
+      "splits": {
+        "train": {
+          "rows": 3404,
+          "benign": 3404,
+          "attack": 0,
+          "timestamp_min": "2019-07-15T13:55:20",
+          "timestamp_max": "2019-07-15T21:09:02"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-monday.pcap_Flow.csv": {
+      "splits": {
+        "train": {
+          "rows": 8728,
+          "benign": 8728,
+          "attack": 0,
+          "timestamp_min": "2019-07-15T13:45:37",
+          "timestamp_max": "2019-07-15T21:30:10"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-public-thursday.pcap_Flow.csv": {
+      "splits": {
+        "train": {
+          "rows": 9685,
+          "benign": 9548,
+          "attack": 137,
+          "timestamp_min": "2019-07-18T11:32:57",
+          "timestamp_max": "2019-07-18T21:31:28"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-public-tuesday.pcap_Flow.csv": {
+      "splits": {
+        "train": {
+          "rows": 29242,
+          "benign": 17377,
+          "attack": 11865,
+          "timestamp_min": "2019-07-16T11:50:58",
+          "timestamp_max": "2019-07-16T21:16:32"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-public-wednesday.pcap_Flow.csv": {
+      "splits": {
+        "train": {
+          "rows": 17487,
+          "benign": 8855,
+          "attack": 8632,
+          "timestamp_min": "2019-07-17T14:33:01",
+          "timestamp_max": "2019-07-17T22:45:22"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-pvt-thursday.pcap_Flow.csv": {
+      "splits": {
+        "test": {
+          "rows": 4114,
+          "benign": 1800,
+          "attack": 2314,
+          "timestamp_min": "2019-07-18T11:31:21",
+          "timestamp_max": "2019-07-18T21:32:30"
+        }
+      },
+      "appears_in_splits": [
+        "test"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-pvt-tuesday.pcap_Flow.csv": {
+      "splits": {
+        "train": {
+          "rows": 2615,
+          "benign": 2615,
+          "attack": 0,
+          "timestamp_min": "2019-07-16T11:50:51",
+          "timestamp_max": "2019-07-16T21:17:45"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "dapt2020-main-csv\\csv\\enp0s3-pvt-wednesday.pcap_Flow.csv": {
+      "splits": {
+        "train": {
+          "rows": 1437,
+          "benign": 1433,
+          "attack": 4,
+          "timestamp_min": "2019-07-17T14:34:55",
+          "timestamp_max": "2019-07-17T22:46:39"
+        }
+      },
+      "appears_in_splits": [
+        "train"
+      ],
+      "cross_split_source": false,
+      "grouping": "capture_file_or_day"
+    },
+    "enterprise_malware_capture": {
+      "splits": {
+        "train": {
+          "rows": 98026,
+          "benign": 0,
+          "attack": 98026,
+          "timestamp_min": "10.114192",
+          "timestamp_max": "99996.402025"
+        },
+        "selection": {
+          "rows": 7497,
+          "benign": 0,
+          "attack": 7497,
+          "timestamp_min": "1000288.264036",
+          "timestamp_max": "99862.748197"
+        },
+        "calibration": {
+          "rows": 8327,
+          "benign": 0,
+          "attack": 8327,
+          "timestamp_min": "10.113995",
+          "timestamp_max": "999.999934"
+        },
+        "test": {
+          "rows": 15164,
+          "benign": 0,
+          "attack": 15164,
+          "timestamp_min": "1000.500231",
+          "timestamp_max": "999955.099547"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "fortinet_fortigate": {
+      "splits": {
+        "train": {
+          "rows": 31365,
+          "benign": 11501,
+          "attack": 19864,
+          "timestamp_min": "2016-08-01 00:02:45",
+          "timestamp_max": "2016-08-28 23:59:00"
+        },
+        "selection": {
+          "rows": 3234,
+          "benign": 1175,
+          "attack": 2059,
+          "timestamp_min": "2016-08-01 00:01:20",
+          "timestamp_max": "2016-08-28 23:58:59"
+        },
+        "calibration": {
+          "rows": 3248,
+          "benign": 1232,
+          "attack": 2016,
+          "timestamp_min": "2016-08-01 00:11:20",
+          "timestamp_max": "2016-08-28 23:58:56"
+        },
+        "test": {
+          "rows": 7009,
+          "benign": 2455,
+          "attack": 4554,
+          "timestamp_min": "2016-08-01 00:30:41",
+          "timestamp_max": "2016-08-28 23:58:52"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_botsv1": {
+      "splits": {
+        "train": {
+          "rows": 45049,
+          "benign": 22528,
+          "attack": 22521,
+          "timestamp_min": "2016-08-01T00:00:28.761748Z",
+          "timestamp_max": "2016-08-28T23:58:19.876920Z"
+        },
+        "selection": {
+          "rows": 4937,
+          "benign": 2458,
+          "attack": 2479,
+          "timestamp_min": "2016-08-01T00:09:18.123821Z",
+          "timestamp_max": "2016-08-28T23:58:03.676856Z"
+        },
+        "calibration": {
+          "rows": 4856,
+          "benign": 2361,
+          "attack": 2495,
+          "timestamp_min": "2016-08-01T00:00:39.754474Z",
+          "timestamp_max": "2016-08-28T23:48:03.303136Z"
+        },
+        "test": {
+          "rows": 10142,
+          "benign": 5145,
+          "attack": 4997,
+          "timestamp_min": "2016-08-01T00:23:19.167439Z",
+          "timestamp_max": "2016-08-28T23:41:05.170731Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_corporate_tcp": {
+      "splits": {
+        "train": {
+          "rows": 87342,
+          "benign": 87342,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T23:26:01.022649Z",
+          "timestamp_max": "2016-08-28T23:59:00.596347Z"
+        },
+        "selection": {
+          "rows": 9285,
+          "benign": 9285,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T23:26:44.529620Z",
+          "timestamp_max": "2016-08-28T23:58:49.708225Z"
+        },
+        "calibration": {
+          "rows": 9438,
+          "benign": 9438,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T23:26:20.749862Z",
+          "timestamp_max": "2016-08-28T23:58:01.324057Z"
+        },
+        "test": {
+          "rows": 18935,
+          "benign": 18935,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T23:26:02.236057Z",
+          "timestamp_max": "2016-08-28T23:58:49.091685Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_enterprise_smb": {
+      "splits": {
+        "train": {
+          "rows": 40336,
+          "benign": 40336,
+          "attack": 0,
+          "timestamp_min": "2016-08-24T17:09:32.401211Z",
+          "timestamp_max": "2016-08-28T23:58:44.349449Z"
+        },
+        "selection": {
+          "rows": 12293,
+          "benign": 12293,
+          "attack": 0,
+          "timestamp_min": "2016-08-24T17:09:32.471904Z",
+          "timestamp_max": "2016-08-28T23:58:32.819838Z"
+        },
+        "calibration": {
+          "rows": 3796,
+          "benign": 3796,
+          "attack": 0,
+          "timestamp_min": "2016-08-24T17:09:32.417948Z",
+          "timestamp_max": "2016-08-28T23:58:04.298354Z"
+        },
+        "test": {
+          "rows": 8082,
+          "benign": 8082,
+          "attack": 0,
+          "timestamp_min": "2016-08-24T17:09:32.418713Z",
+          "timestamp_max": "2016-08-28T23:58:52.840382Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_enterprise_tcp": {
+      "splits": {
+        "train": {
+          "rows": 45298,
+          "benign": 45298,
+          "attack": 0,
+          "timestamp_min": "2016-08-27T22:56:03.757623Z",
+          "timestamp_max": "2016-08-28T23:59:00.596347Z"
+        },
+        "selection": {
+          "rows": 4806,
+          "benign": 4806,
+          "attack": 0,
+          "timestamp_min": "2016-08-27T22:56:50.264807Z",
+          "timestamp_max": "2016-08-28T23:58:49.708225Z"
+        },
+        "calibration": {
+          "rows": 4799,
+          "benign": 4799,
+          "attack": 0,
+          "timestamp_min": "2016-08-27T22:56:04.856633Z",
+          "timestamp_max": "2016-08-28T23:58:01.324057Z"
+        },
+        "test": {
+          "rows": 9604,
+          "benign": 9604,
+          "attack": 0,
+          "timestamp_min": "2016-08-27T22:56:04.776913Z",
+          "timestamp_max": "2016-08-28T23:58:49.091685Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_http": {
+      "splits": {
+        "train": {
+          "rows": 2866,
+          "benign": 2866,
+          "attack": 0,
+          "timestamp_min": "2016-08-10T21:42:30.012144Z",
+          "timestamp_max": "2016-08-28T22:35:37.821956Z"
+        },
+        "selection": {
+          "rows": 302,
+          "benign": 302,
+          "attack": 0,
+          "timestamp_min": "2016-08-10T21:42:32.020978Z",
+          "timestamp_max": "2016-08-28T14:18:52.223030Z"
+        },
+        "calibration": {
+          "rows": 294,
+          "benign": 294,
+          "attack": 0,
+          "timestamp_min": "2016-08-10T21:42:48.691973Z",
+          "timestamp_max": "2016-08-28T21:12:09.036950Z"
+        },
+        "test": {
+          "rows": 608,
+          "benign": 608,
+          "attack": 0,
+          "timestamp_min": "2016-08-10T21:42:34.543239Z",
+          "timestamp_max": "2016-08-28T19:04:30.033126Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_ldap": {
+      "splits": {
+        "train": {
+          "rows": 2731,
+          "benign": 2731,
+          "attack": 0,
+          "timestamp_min": "2016-08-21T18:28:19.510575Z",
+          "timestamp_max": "2016-08-28T23:51:21.029315Z"
+        },
+        "selection": {
+          "rows": 289,
+          "benign": 289,
+          "attack": 0,
+          "timestamp_min": "2016-08-21T18:43:12.127114Z",
+          "timestamp_max": "2016-08-28T23:48:15.192870Z"
+        },
+        "calibration": {
+          "rows": 313,
+          "benign": 313,
+          "attack": 0,
+          "timestamp_min": "2016-08-21T18:45:49.726711Z",
+          "timestamp_max": "2016-08-28T23:18:22.594470Z"
+        },
+        "test": {
+          "rows": 599,
+          "benign": 599,
+          "attack": 0,
+          "timestamp_min": "2016-08-21T18:32:36.039060Z",
+          "timestamp_max": "2016-08-28T23:22:47.630245Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_smb": {
+      "splits": {
+        "train": {
+          "rows": 3147,
+          "benign": 3147,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T04:38:37.074271Z",
+          "timestamp_max": "2016-08-28T23:58:18.806722Z"
+        },
+        "selection": {
+          "rows": 260,
+          "benign": 260,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T04:52:19.315033Z",
+          "timestamp_max": "2016-08-28T23:43:04.270785Z"
+        },
+        "calibration": {
+          "rows": 236,
+          "benign": 236,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T04:55:47.631617Z",
+          "timestamp_max": "2016-08-28T23:45:43.631617Z"
+        },
+        "test": {
+          "rows": 485,
+          "benign": 485,
+          "attack": 0,
+          "timestamp_min": "2016-08-26T04:55:39.867966Z",
+          "timestamp_max": "2016-08-28T23:58:52.840382Z"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "splunk_suricata_ids": {
+      "splits": {
+        "train": {
+          "rows": 87158,
+          "benign": 0,
+          "attack": 87158,
+          "timestamp_min": "2016-08-28T07:01:57.000073-0600",
+          "timestamp_max": "2016-08-28T23:58:59.452613-0600"
+        },
+        "selection": {
+          "rows": 9337,
+          "benign": 0,
+          "attack": 9337,
+          "timestamp_min": "2016-08-28T07:01:57.000076-0600",
+          "timestamp_max": "2016-08-28T23:58:57.000082-0600"
+        },
+        "calibration": {
+          "rows": 9840,
+          "benign": 0,
+          "attack": 9840,
+          "timestamp_min": "2016-08-28T07:02:06.000176-0600",
+          "timestamp_max": "2016-08-28T23:58:55.000070-0600"
+        },
+        "test": {
+          "rows": 18665,
+          "benign": 0,
+          "attack": 18665,
+          "timestamp_min": "2016-08-28T07:01:59.000068-0600",
+          "timestamp_max": "2016-08-28T23:58:59.931869-0600"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    },
+    "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv": {
+      "splits": {
+        "train": {
+          "rows": 2435726,
+          "benign": 2373204,
+          "attack": 62522,
+          "timestamp_min": "2015-01-22T07:49:41",
+          "timestamp_max": "2015-02-18T08:29:24"
+        },
+        "selection": {
+          "rows": 261055,
+          "benign": 254280,
+          "attack": 6775,
+          "timestamp_min": "2015-01-22T07:50:14",
+          "timestamp_max": "2015-02-18T08:29:24"
+        },
+        "calibration": {
+          "rows": 261141,
+          "benign": 254530,
+          "attack": 6611,
+          "timestamp_min": "2015-01-22T07:50:14",
+          "timestamp_max": "2015-02-18T08:29:24"
+        },
+        "test": {
+          "rows": 522413,
+          "benign": 508738,
+          "attack": 13675,
+          "timestamp_min": "2015-01-22T07:50:14",
+          "timestamp_max": "2015-02-18T08:29:24"
+        }
+      },
+      "appears_in_splits": [
+        "calibration",
+        "selection",
+        "test",
+        "train"
+      ],
+      "cross_split_source": true,
+      "grouping": "observation_grouped"
+    }
+  },
+  "warnings": []
+}

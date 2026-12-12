@@ -34,6 +34,7 @@ neural = [
 [project.scripts]
 aegis-verify = "models.champion.verify_champion:main"
 aegis-stress = "models.champion.stress_test_champion:main"
+aegis-benchmark = "models.evaluation.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -49,6 +50,7 @@ namespaces = true
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = [
+    "models/evaluation/tests",
     "models/tests",
     "data/preProcessing/tests",
     "data/preProcessing/feature_engineering/tests",

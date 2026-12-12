@@ -1,0 +1,1311 @@
+{
+  "benchmark_version": "benchmark_v1",
+  "experiment_dir": "data\\data_repair_v5",
+  "adapter": {
+    "name": "xgboost_champion",
+    "bundle_dir": "models\\champion",
+    "classifier_backend": "xgboost",
+    "classifier_architecture": "gbtree",
+    "feature_profile": "universal_true_missing",
+    "model_features": [
+      "numeric__src_port",
+      "numeric__dst_port",
+      "numeric__duration",
+      "numeric__fwd_packets",
+      "numeric__bwd_packets",
+      "numeric__flow_packets_per_sec",
+      "numeric__total_packets",
+      "numeric__fwd_packet_fraction",
+      "numeric__flow_iat_mean",
+      "numeric__flow_iat_std",
+      "numeric__flow_iat_max",
+      "numeric__flow_iat_min",
+      "numeric__syn_flag",
+      "numeric__ack_flag",
+      "numeric__rst_flag",
+      "numeric__fin_flag",
+      "protocol__protocol_hopopt",
+      "protocol__protocol_icmp",
+      "protocol__protocol_missing",
+      "protocol__protocol_tcp",
+      "protocol__protocol_udp"
+    ],
+    "threshold": 0.3836305588483811,
+    "behavioral_guardrail": {
+      "enabled": true,
+      "low_threshold": -2.0,
+      "protocol_feature": "protocol__protocol_tcp",
+      "fwd_packet_fraction_max": -0.7,
+      "duration_max": 0.0,
+      "exclude_dst_ports": [
+        445
+      ]
+    },
+    "artifact_sha256": {
+      "classifier.ubj": "0b16b74cf5f67cb82237780be93228e1063fbb95b7976830f23453718ae14032",
+      "preprocessor.joblib": "d5ae9ff1f80f6d04a88f8992d0e46d8da17da7a27a50f943073232f1f5b8ca2b",
+      "preprocessor.json": "4ae173d1c07ca2fc5fb5f11cbf34c00332061866db71d3e2331d0567580a627b"
+    }
+  },
+  "threshold_policy": "external_frozen",
+  "resolved_threshold": 0.3836305588483811,
+  "decision_mode": "adapter_alert_frozen",
+  "splits": {
+    "test": {
+      "threshold": null,
+      "decision": "adapter_alert",
+      "overall": {
+        "rows": 2858816,
+        "benign": 2396051,
+        "attack": 462765,
+        "tp": 391063,
+        "fp": 61808,
+        "tn": 2334243,
+        "fn": 71702,
+        "precision": 0.8635196336263528,
+        "recall": 0.8450574265555951,
+        "f1": 0.8541887824419311,
+        "fpr": 0.025795778136608945,
+        "auroc": 0.9747232889400869,
+        "auprc": 0.8547080362356814,
+        "threshold": null
+      },
+      "grouped": {
+        "per_group": {
+          "ALLFLOWMETER_HIKARI2021.csv": {
+            "rows": 70471,
+            "benign": 70002,
+            "attack": 469,
+            "tp": 469,
+            "fp": 3571,
+            "tn": 66431,
+            "fn": 0,
+            "precision": 0.1160891089108911,
+            "recall": 1.0,
+            "f1": 0.20802838766910625,
+            "fpr": 0.051012828204908434,
+            "auroc": 0.9744935858975458,
+            "auprc": 0.1160891089108911,
+            "threshold": 0.5
+          },
+          "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv": {
+            "rows": 33253,
+            "benign": 31749,
+            "attack": 1504,
+            "tp": 1479,
+            "fp": 476,
+            "tn": 31273,
+            "fn": 25,
+            "precision": 0.7565217391304347,
+            "recall": 0.9833776595744681,
+            "f1": 0.8551604509973982,
+            "fpr": 0.014992598192069042,
+            "auroc": 0.9841925306911996,
+            "auprc": 0.7446983891098917,
+            "threshold": 0.5
+          },
+          "UWF-ZeekData\\UWF-ZeekDataSum25-1": {
+            "rows": 57958,
+            "benign": 28964,
+            "attack": 28994,
+            "tp": 22935,
+            "fp": 692,
+            "tn": 28272,
+            "fn": 6059,
+            "precision": 0.9707114741609176,
+            "recall": 0.7910257294612678,
+            "f1": 0.8717052127477624,
+            "fpr": 0.023891727661925148,
+            "auroc": 0.8835670008996713,
+            "auprc": 0.8723989714483411,
+            "threshold": 0.5
+          },
+          "UWF-ZeekData\\UWF-ZeekDataSum25-2": {
+            "rows": 93251,
+            "benign": 46671,
+            "attack": 46580,
+            "tp": 17379,
+            "fp": 3357,
+            "tn": 43314,
+            "fn": 29201,
+            "precision": 0.8381076388888888,
+            "recall": 0.37310004293688276,
+            "f1": 0.5163408402162932,
+            "fpr": 0.07192903516102077,
+            "auroc": 0.6505855038879309,
+            "auprc": 0.6258420910246648,
+            "threshold": 0.5
+          },
+          "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv": {
+            "rows": 68497,
+            "benign": 34317,
+            "attack": 34180,
+            "tp": 33265,
+            "fp": 5436,
+            "tn": 28881,
+            "fn": 915,
+            "precision": 0.8595385132167127,
+            "recall": 0.9732299590403745,
+            "f1": 0.9128579465155527,
+            "fpr": 0.15840545502229217,
+            "auroc": 0.9074122520090412,
+            "auprc": 0.849886881277917,
+            "threshold": 0.5
+          },
+          "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+            "rows": 225743,
+            "benign": 97716,
+            "attack": 128027,
+            "tp": 103703,
+            "fp": 4457,
+            "tn": 93259,
+            "fn": 24324,
+            "precision": 0.9587925295857989,
+            "recall": 0.8100088262632101,
+            "f1": 0.8781431662199868,
+            "fpr": 0.04561177289287322,
+            "auroc": 0.8821985266851685,
+            "auprc": 0.8843812609369848,
+            "threshold": 0.5
+          },
+          "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+            "rows": 286466,
+            "benign": 127536,
+            "attack": 158930,
+            "tp": 152475,
+            "fp": 5360,
+            "tn": 122176,
+            "fn": 6455,
+            "precision": 0.9660404853169449,
+            "recall": 0.9593846347448562,
+            "f1": 0.9627010559878775,
+            "fpr": 0.0420273491406348,
+            "auroc": 0.9586786428021108,
+            "auprc": 0.9493376132655836,
+            "threshold": 0.5
+          },
+          "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv": {
+            "rows": 191031,
+            "benign": 189065,
+            "attack": 1966,
+            "tp": 1327,
+            "fp": 5267,
+            "tn": 183798,
+            "fn": 639,
+            "precision": 0.20124355474673947,
+            "recall": 0.6749745676500508,
+            "f1": 0.3100467289719626,
+            "fpr": 0.027858144024541825,
+            "auroc": 0.8235582118127545,
+            "auprc": 0.13917928818889178,
+            "threshold": 0.5
+          },
+          "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": {
+            "rows": 170365,
+            "benign": 168185,
+            "attack": 2180,
+            "tp": 319,
+            "fp": 4832,
+            "tn": 163353,
+            "fn": 1861,
+            "precision": 0.06192972238400311,
+            "recall": 0.1463302752293578,
+            "f1": 0.08702769062883646,
+            "fpr": 0.0287302672652139,
+            "auroc": 0.558800003982072,
+            "auprc": 0.01998579852192761,
+            "threshold": 0.5
+          },
+          "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv": {
+            "rows": 1045961,
+            "benign": 1045395,
+            "attack": 566,
+            "tp": 376,
+            "fp": 15379,
+            "tn": 1030016,
+            "fn": 190,
+            "precision": 0.023865439543002222,
+            "recall": 0.6643109540636042,
+            "f1": 0.04607560811224802,
+            "fpr": 0.014711185724056457,
+            "auroc": 0.8247998841697738,
+            "auprc": 0.016035724044267063,
+            "threshold": 0.5
+          },
+          "dapt2020-main-csv\\csv\\enp0s3-pvt-thursday.pcap_Flow.csv": {
+            "rows": 4114,
+            "benign": 1800,
+            "attack": 2314,
+            "tp": 604,
+            "fp": 19,
+            "tn": 1781,
+            "fn": 1710,
+            "precision": 0.9695024077046549,
+            "recall": 0.2610198789974071,
+            "f1": 0.41130405175348994,
+            "fpr": 0.010555555555555556,
+            "auroc": 0.6252321617209257,
+            "auprc": 0.6687132659984897,
+            "threshold": 0.5
+          },
+          "enterprise_malware_capture": {
+            "rows": 15164,
+            "benign": 0,
+            "attack": 15164,
+            "tp": 14997,
+            "fp": 0,
+            "tn": 0,
+            "fn": 167,
+            "precision": 1.0,
+            "recall": 0.988987074650488,
+            "f1": 0.9944630483074169,
+            "fpr": 0.0,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "fortinet_fortigate": {
+            "rows": 7009,
+            "benign": 2455,
+            "attack": 4554,
+            "tp": 4554,
+            "fp": 2,
+            "tn": 2453,
+            "fn": 0,
+            "precision": 0.9995610184372257,
+            "recall": 1.0,
+            "f1": 0.9997804610318332,
+            "fpr": 0.000814663951120163,
+            "auroc": 0.9995926680244399,
+            "auprc": 0.9995610184372257,
+            "threshold": 0.5
+          },
+          "splunk_botsv1": {
+            "rows": 10142,
+            "benign": 5145,
+            "attack": 4997,
+            "tp": 4923,
+            "fp": 305,
+            "tn": 4840,
+            "fn": 74,
+            "precision": 0.9416602907421576,
+            "recall": 0.9851911146688013,
+            "f1": 0.9629339853300733,
+            "fpr": 0.05928085519922255,
+            "auroc": 0.9629551297347894,
+            "auprc": 0.9350117427199442,
+            "threshold": 0.5
+          },
+          "splunk_corporate_tcp": {
+            "rows": 18935,
+            "benign": 18935,
+            "attack": 0,
+            "tp": 0,
+            "fp": 355,
+            "tn": 18580,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "fpr": 0.01874834961711117,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "splunk_enterprise_smb": {
+            "rows": 8082,
+            "benign": 8082,
+            "attack": 0,
+            "tp": 0,
+            "fp": 1396,
+            "tn": 6686,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "fpr": 0.17272952239544667,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "splunk_enterprise_tcp": {
+            "rows": 9604,
+            "benign": 9604,
+            "attack": 0,
+            "tp": 0,
+            "fp": 177,
+            "tn": 9427,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "fpr": 0.01842982090795502,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "splunk_http": {
+            "rows": 608,
+            "benign": 608,
+            "attack": 0,
+            "tp": 0,
+            "fp": 38,
+            "tn": 570,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "fpr": 0.0625,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "splunk_ldap": {
+            "rows": 599,
+            "benign": 599,
+            "attack": 0,
+            "tp": 0,
+            "fp": 0,
+            "tn": 599,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "fpr": 0.0,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "splunk_smb": {
+            "rows": 485,
+            "benign": 485,
+            "attack": 0,
+            "tp": 0,
+            "fp": 124,
+            "tn": 361,
+            "fn": 0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "fpr": 0.2556701030927835,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "splunk_suricata_ids": {
+            "rows": 18665,
+            "benign": 0,
+            "attack": 18665,
+            "tp": 18611,
+            "fp": 0,
+            "tn": 0,
+            "fn": 54,
+            "precision": 1.0,
+            "recall": 0.9971068845432628,
+            "f1": 0.9985513467110205,
+            "fpr": 0.0,
+            "auroc": null,
+            "auprc": null,
+            "threshold": 0.5
+          },
+          "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv": {
+            "rows": 522413,
+            "benign": 508738,
+            "attack": 13675,
+            "tp": 13647,
+            "fp": 10565,
+            "tn": 498173,
+            "fn": 28,
+            "precision": 0.5636461258879895,
+            "recall": 0.9979524680073126,
+            "f1": 0.7204054161057882,
+            "fpr": 0.020767074604216708,
+            "auroc": 0.988592696701548,
+            "auprc": 0.5625456398537845,
+            "threshold": 0.5
+          }
+        },
+        "macro": {
+          "recall": 0.787875004364459,
+          "precision": 0.7017006280410225,
+          "f1": 0.6709703373316653,
+          "fpr": 0.04993937766422487,
+          "auroc": 0.8589041999299265,
+          "auprc": 0.5988333424099146
+        },
+        "median": {
+          "recall": 0.9663072968926154,
+          "f1": 0.8634328318725804,
+          "fpr": 0.025874935843233485,
+          "auroc": 0.8954896264543563
+        }
+      },
+      "bootstrap_ci_95": {
+        "recall": {
+          "low": 0.6508532640886283,
+          "high": 0.9025981125752603
+        },
+        "f1": {
+          "low": 0.5159387160179122,
+          "high": 0.8269909008022339
+        },
+        "fpr": {
+          "low": 0.02788331950518777,
+          "high": 0.07671488177092185
+        },
+        "auroc": {
+          "low": 0.8452588812395996,
+          "high": 0.9784171220049388
+        }
+      },
+      "deduped": {
+        "threshold": null,
+        "decision": "adapter_alert",
+        "overall": {
+          "rows": 2842100,
+          "benign": 2379372,
+          "attack": 462728,
+          "tp": 391028,
+          "fp": 59452,
+          "tn": 2319920,
+          "fn": 71700,
+          "precision": 0.868025217545729,
+          "recall": 0.8450493594509085,
+          "f1": 0.8563832117108041,
+          "fpr": 0.024986424989450997,
+          "auroc": 0.9752396360430602,
+          "auprc": 0.8579531260219004,
+          "threshold": null
+        },
+        "grouped": {
+          "per_group": {
+            "ALLFLOWMETER_HIKARI2021.csv": {
+              "rows": 66858,
+              "benign": 66401,
+              "attack": 457,
+              "tp": 457,
+              "fp": 1929,
+              "tn": 64472,
+              "fn": 0,
+              "precision": 0.19153394803017604,
+              "recall": 1.0,
+              "f1": 0.32149138234259583,
+              "fpr": 0.02905076730772127,
+              "auroc": 0.9854746163461394,
+              "auprc": 0.19153394803017604,
+              "threshold": 0.5
+            },
+            "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv": {
+              "rows": 31056,
+              "benign": 29576,
+              "attack": 1480,
+              "tp": 1456,
+              "fp": 108,
+              "tn": 29468,
+              "fn": 24,
+              "precision": 0.9309462915601023,
+              "recall": 0.9837837837837838,
+              "f1": 0.9566360052562417,
+              "fpr": 0.003651609413037598,
+              "auroc": 0.9900660871853733,
+              "auprc": 0.916622662737527,
+              "threshold": 0.5
+            },
+            "UWF-ZeekData\\UWF-ZeekDataSum25-1": {
+              "rows": 57958,
+              "benign": 28964,
+              "attack": 28994,
+              "tp": 22935,
+              "fp": 692,
+              "tn": 28272,
+              "fn": 6059,
+              "precision": 0.9707114741609176,
+              "recall": 0.7910257294612678,
+              "f1": 0.8717052127477624,
+              "fpr": 0.023891727661925148,
+              "auroc": 0.8835670008996713,
+              "auprc": 0.8723989714483411,
+              "threshold": 0.5
+            },
+            "UWF-ZeekData\\UWF-ZeekDataSum25-2": {
+              "rows": 93251,
+              "benign": 46671,
+              "attack": 46580,
+              "tp": 17379,
+              "fp": 3357,
+              "tn": 43314,
+              "fn": 29201,
+              "precision": 0.8381076388888888,
+              "recall": 0.37310004293688276,
+              "f1": 0.5163408402162932,
+              "fpr": 0.07192903516102077,
+              "auroc": 0.6505855038879309,
+              "auprc": 0.6258420910246648,
+              "threshold": 0.5
+            },
+            "bccc-cpacket-cloud-ddos-2024/merged_CSVs.csv": {
+              "rows": 68491,
+              "benign": 34312,
+              "attack": 34179,
+              "tp": 33265,
+              "fp": 5436,
+              "tn": 28876,
+              "fn": 914,
+              "precision": 0.8595385132167127,
+              "recall": 0.9732584335410632,
+              "f1": 0.9128704720087816,
+              "fpr": 0.15842853812077407,
+              "auroc": 0.9074149477101446,
+              "auprc": 0.8498979259688297,
+              "threshold": 0.5
+            },
+            "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv": {
+              "rows": 225732,
+              "benign": 97705,
+              "attack": 128027,
+              "tp": 103703,
+              "fp": 4457,
+              "tn": 93248,
+              "fn": 24324,
+              "precision": 0.9587925295857989,
+              "recall": 0.8100088262632101,
+              "f1": 0.8781431662199868,
+              "fpr": 0.04561690803950668,
+              "auroc": 0.8821959591118517,
+              "auprc": 0.8843865116738923,
+              "threshold": 0.5
+            },
+            "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv": {
+              "rows": 286435,
+              "benign": 127505,
+              "attack": 158930,
+              "tp": 152475,
+              "fp": 5360,
+              "tn": 122145,
+              "fn": 6455,
+              "precision": 0.9660404853169449,
+              "recall": 0.9593846347448562,
+              "f1": 0.9627010559878775,
+              "fpr": 0.042037567154229245,
+              "auroc": 0.9586735337953135,
+              "auprc": 0.9493400519677969,
+              "threshold": 0.5
+            },
+            "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Friday-WorkingHours-Morning.pcap_ISCX.csv": {
+              "rows": 191001,
+              "benign": 189035,
+              "attack": 1966,
+              "tp": 1327,
+              "fp": 5267,
+              "tn": 183768,
+              "fn": 639,
+              "precision": 0.20124355474673947,
+              "recall": 0.6749745676500508,
+              "f1": 0.3100467289719626,
+              "fpr": 0.027862565133440896,
+              "auroc": 0.823556001258305,
+              "auprc": 0.13917981357988418,
+              "threshold": 0.5
+            },
+            "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv": {
+              "rows": 170335,
+              "benign": 168155,
+              "attack": 2180,
+              "tp": 319,
+              "fp": 4832,
+              "tn": 163323,
+              "fn": 1861,
+              "precision": 0.06192972238400311,
+              "recall": 0.1463302752293578,
+              "f1": 0.08702769062883646,
+              "fpr": 0.028735392941036542,
+              "auroc": 0.5587974411441606,
+              "auprc": 0.01998772242574079,
+              "threshold": 0.5
+            },
+            "cic-2018\\Friday-23-02-2018_TrafficForML_CICFlowMeter.csv": {
+              "rows": 1045402,
+              "benign": 1044836,
+              "attack": 566,
+              "tp": 376,
+              "fp": 15345,
+              "tn": 1029491,
+              "fn": 190,
+              "precision": 0.023917053622543094,
+              "recall": 0.6643109540636042,
+              "f1": 0.046171793454902674,
+              "fpr": 0.014686515395717605,
+              "auroc": 0.8248122193339432,
+              "auprc": 0.01607010897564262,
+              "threshold": 0.5
+            },
+            "dapt2020-main-csv\\csv\\enp0s3-pvt-thursday.pcap_Flow.csv": {
+              "rows": 4114,
+              "benign": 1800,
+              "attack": 2314,
+              "tp": 604,
+              "fp": 19,
+              "tn": 1781,
+              "fn": 1710,
+              "precision": 0.9695024077046549,
+              "recall": 0.2610198789974071,
+              "f1": 0.41130405175348994,
+              "fpr": 0.010555555555555556,
+              "auroc": 0.6252321617209257,
+              "auprc": 0.6687132659984897,
+              "threshold": 0.5
+            },
+            "enterprise_malware_capture": {
+              "rows": 15164,
+              "benign": 0,
+              "attack": 15164,
+              "tp": 14997,
+              "fp": 0,
+              "tn": 0,
+              "fn": 167,
+              "precision": 1.0,
+              "recall": 0.988987074650488,
+              "f1": 0.9944630483074169,
+              "fpr": 0.0,
+              "auroc": null,
+              "auprc": null,
+              "threshold": 0.5
+            },
+            "fortinet_fortigate": {
+              "rows": 7009,
+              "benign": 2455,
+              "attack": 4554,
+              "tp": 4554,
+              "fp": 2,
+              "tn": 2453,
+              "fn": 0,
+              "precision": 0.9995610184372257,
+              "recall": 1.0,
+              "f1": 0.9997804610318332,
+              "fpr": 0.000814663951120163,
+              "auroc": 0.9995926680244399,
+              "auprc": 0.9995610184372257,
+              "threshold": 0.5
+            },
+            "splunk_botsv1": {
+              "rows": 10066,
+              "benign": 5069,
+              "attack": 4997,
+              "tp": 4923,
+              "fp": 304,
+              "tn": 4765,
+              "fn": 74,
+              "precision": 0.9418404438492443,
+              "recall": 0.9851911146688013,
+              "f1": 0.9630281690140845,
+              "fpr": 0.059972381140264354,
+              "auroc": 0.9626093667642684,
+              "auprc": 0.9352443169464744,
+              "threshold": 0.5
+            },
+            "splunk_corporate_tcp": {
+              "rows": 9273,
+              "benign": 9273,
+              "attack": 0,
+              "tp": 0,
+              "fp": 178,
+              "tn": 9095,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "fpr": 0.019195513857435564,
+              "auroc": null,
+              "auprc": null,
+              "threshold": 0.5
+            },
+            "splunk_enterprise_smb": {
+              "rows": 8066,
+              "benign": 8066,
+              "attack": 0,
+              "tp": 0,
+              "fp": 1386,
+              "tn": 6680,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "fpr": 0.17183238284155716,
+              "auroc": null,
+              "auprc": null,
+              "threshold": 0.5
+            },
+            "splunk_enterprise_tcp": {
+              "rows": 9604,
+              "benign": 9604,
+              "attack": 0,
+              "tp": 0,
+              "fp": 177,
+              "tn": 9427,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "fpr": 0.01842982090795502,
+              "auroc": null,
+              "auprc": null,
+              "threshold": 0.5
+            },
+            "splunk_http": {
+              "rows": 608,
+              "benign": 608,
+              "attack": 0,
+              "tp": 0,
+              "fp": 38,
+              "tn": 570,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "fpr": 0.0625,
+              "auroc": null,
+              "auprc": null,
+              "threshold": 0.5
+            },
+            "splunk_ldap": {
+              "rows": 599,
+              "benign": 599,
+              "attack": 0,
+              "tp": 0,
+              "fp": 0,
+              "tn": 599,
+              "fn": 0,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "fpr": 0.0,
+              "auroc": null,
+              "auprc": null,
+              "threshold": 0.5
+            },
+            "splunk_suricata_ids": {
+              "rows": 18665,
+              "benign": 0,
+              "attack": 18665,
+              "tp": 18611,
+              "fp": 0,
+              "tn": 0,
+              "fn": 54,
+              "precision": 1.0,
+              "recall": 0.9971068845432628,
+              "f1": 0.9985513467110205,
+              "fpr": 0.0,
+              "auroc": null,
+              "auprc": null,
+              "threshold": 0.5
+            },
+            "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv": {
+              "rows": 522413,
+              "benign": 508738,
+              "attack": 13675,
+              "tp": 13647,
+              "fp": 10565,
+              "tn": 498173,
+              "fn": 28,
+              "precision": 0.5636461258879895,
+              "recall": 0.9979524680073126,
+              "f1": 0.7204054161057882,
+              "fpr": 0.020767074604216708,
+              "auroc": 0.988592696701548,
+              "auprc": 0.5625456398537845,
+              "threshold": 0.5
+            }
+          },
+          "macro": {
+            "recall": 0.7879021667838343,
+            "precision": 0.7173319504619963,
+            "f1": 0.6844166775474296,
+            "fpr": 0.03856942948507211,
+            "auroc": 0.8600835859917153,
+            "auprc": 0.6165231463620335
+          },
+          "median": {
+            "recall": 0.9663215341429597,
+            "f1": 0.8749241894838746,
+            "fpr": 0.023891727661925148,
+            "auroc": 0.895490974304908
+          }
+        },
+        "bootstrap_ci_95": {
+          "recall": {
+            "low": 0.6508545332267824,
+            "high": 0.9026493441281565
+          },
+          "f1": {
+            "low": 0.5292526873973514,
+            "high": 0.8488290995153431
+          },
+          "fpr": {
+            "low": 0.021012477727971806,
+            "high": 0.05843868398478718
+          },
+          "auroc": {
+            "low": 0.8453034596680813,
+            "high": 0.9784827939315871
+          }
+        },
+        "rows_removed": 16716
+      }
+    },
+    "diagnostic": {
+      "threshold": null,
+      "decision": "adapter_alert",
+      "overall": {
+        "rows": 3683624,
+        "benign": 497977,
+        "attack": 3185647,
+        "tp": 2948211,
+        "fp": 53745,
+        "tn": 444232,
+        "fn": 237436,
+        "precision": 0.9820966729692241,
+        "recall": 0.9254669459610559,
+        "f1": 0.952941227806632,
+        "fpr": 0.10792667131212888,
+        "auroc": 0.9540198274077256,
+        "auprc": 0.991592103024389,
+        "threshold": null
+      },
+      "grouped": {
+        "per_group": {
+          "Processed_Network_dataset\\Network_dataset_19.csv": {
+            "rows": 200149,
+            "benign": 6276,
+            "attack": 193873,
+            "tp": 185180,
+            "fp": 168,
+            "tn": 6108,
+            "fn": 8693,
+            "precision": 0.9990935969095971,
+            "recall": 0.9551613685247559,
+            "f1": 0.9766336779872421,
+            "fpr": 0.02676864244741874,
+            "auroc": 0.9641963630386686,
+            "auprc": 0.997728249989694,
+            "threshold": 0.5
+          },
+          "Processed_Network_dataset\\Network_dataset_20.csv": {
+            "rows": 1000000,
+            "benign": 21082,
+            "attack": 978918,
+            "tp": 920277,
+            "fp": 658,
+            "tn": 20424,
+            "fn": 58641,
+            "precision": 0.9992855087492603,
+            "recall": 0.9400961061089897,
+            "f1": 0.9687875851447454,
+            "fpr": 0.031211460013281473,
+            "auroc": 0.9544423230478541,
+            "auprc": 0.9980654156663203,
+            "threshold": 0.5
+          },
+          "Processed_Network_dataset\\Network_dataset_21.csv": {
+            "rows": 1000000,
+            "benign": 14407,
+            "attack": 985593,
+            "tp": 948964,
+            "fp": 416,
+            "tn": 13991,
+            "fn": 36629,
+            "precision": 0.9995618192925909,
+            "recall": 0.9628355720870583,
+            "f1": 0.9808550300185066,
+            "fpr": 0.028874852502255847,
+            "auroc": 0.9669803597924012,
+            "auprc": 0.9990426761149626,
+            "threshold": 0.5
+          },
+          "Processed_Network_dataset\\Network_dataset_22.csv": {
+            "rows": 858711,
+            "benign": 135334,
+            "attack": 723377,
+            "tp": 668832,
+            "fp": 6571,
+            "tn": 128763,
+            "fn": 54545,
+            "precision": 0.9902709937622427,
+            "recall": 0.9245967178939889,
+            "f1": 0.9563076395144341,
+            "fpr": 0.04855394801010832,
+            "auroc": 0.9380213849419403,
+            "auprc": 0.9791209348390828,
+            "threshold": 0.5
+          },
+          "Processed_Network_dataset\\Network_dataset_23.csv": {
+            "rows": 336304,
+            "benign": 32454,
+            "attack": 303850,
+            "tp": 224958,
+            "fp": 1956,
+            "tn": 30498,
+            "fn": 78892,
+            "precision": 0.9913799941828182,
+            "recall": 0.7403587296363338,
+            "f1": 0.8476761799971363,
+            "fpr": 0.060269920502865594,
+            "auroc": 0.8400444045667339,
+            "auprc": 0.9685622082168481,
+            "threshold": 0.5
+          },
+          "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": {
+            "rows": 288460,
+            "benign": 288424,
+            "attack": 36,
+            "tp": 0,
+            "fp": 43976,
+            "tn": 244448,
+            "fn": 36,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "fpr": 0.152469974759382,
+            "auroc": 0.42376501262030897,
+            "auprc": 0.0001248006656035499,
+            "threshold": 0.5
+          }
+        },
+        "macro": {
+          "recall": 0.753841415708521,
+          "precision": 0.8299319854827515,
+          "f1": 0.7883766854436773,
+          "fpr": 0.05802479970588533,
+          "auroc": 0.8479083080013178,
+          "auprc": 0.8237740475820853
+        },
+        "median": {
+          "recall": 0.9323464120014893,
+          "f1": 0.9625476123295897,
+          "fpr": 0.0398827040116949,
+          "auroc": 0.9462318539948973
+        }
+      },
+      "bootstrap_ci_95": {
+        "recall": {
+          "low": 0.44171747252090854,
+          "high": 0.9462533653445042
+        },
+        "f1": {
+          "low": 0.46207656766925964,
+          "high": 0.9713517882662829
+        },
+        "fpr": {
+          "low": 0.03008155583380008,
+          "high": 0.09727215281026108
+        },
+        "auroc": {
+          "low": 0.7933806331517477,
+          "high": 0.9748502468922466
+        }
+      },
+      "deduped": {
+        "threshold": null,
+        "decision": "adapter_alert",
+        "overall": {
+          "rows": 3567087,
+          "benign": 443227,
+          "attack": 3123860,
+          "tp": 2910965,
+          "fp": 53229,
+          "tn": 389998,
+          "fn": 212895,
+          "precision": 0.9820426733203023,
+          "recall": 0.9318487384197756,
+          "f1": 0.9562875099333876,
+          "fpr": 0.12009421808689452,
+          "auroc": 0.9533324359334882,
+          "auprc": 0.9920992005467743,
+          "threshold": null
+        },
+        "grouped": {
+          "per_group": {
+            "Processed_Network_dataset\\Network_dataset_19.csv": {
+              "rows": 200142,
+              "benign": 6276,
+              "attack": 193866,
+              "tp": 185173,
+              "fp": 168,
+              "tn": 6108,
+              "fn": 8693,
+              "precision": 0.9990935626763641,
+              "recall": 0.9551597495177081,
+              "f1": 0.9766328153225019,
+              "fpr": 0.02676864244741874,
+              "auroc": 0.9641955535351446,
+              "auprc": 0.9977281188158714,
+              "threshold": 0.5
+            },
+            "Processed_Network_dataset\\Network_dataset_20.csv": {
+              "rows": 986643,
+              "benign": 21081,
+              "attack": 965562,
+              "tp": 907536,
+              "fp": 658,
+              "tn": 20423,
+              "fn": 58026,
+              "precision": 0.9992754851936921,
+              "recall": 0.9399044287161259,
+              "f1": 0.9686810876122611,
+              "fpr": 0.03121294056259191,
+              "auroc": 0.9543457440767671,
+              "auprc": 0.9980349998584909,
+              "threshold": 0.5
+            },
+            "Processed_Network_dataset\\Network_dataset_21.csv": {
+              "rows": 985216,
+              "benign": 14407,
+              "attack": 970809,
+              "tp": 934557,
+              "fp": 416,
+              "tn": 13991,
+              "fn": 36252,
+              "precision": 0.9995550673655816,
+              "recall": 0.962657948164881,
+              "f1": 0.9807596041939739,
+              "fpr": 0.028874852502255847,
+              "auroc": 0.9668915478313126,
+              "auprc": 0.9990256221728738,
+              "threshold": 0.5
+            },
+            "Processed_Network_dataset\\Network_dataset_22.csv": {
+              "rows": 770405,
+              "benign": 80635,
+              "attack": 689770,
+              "tp": 658773,
+              "fp": 6058,
+              "tn": 74577,
+              "fn": 30997,
+              "precision": 0.9908879098597989,
+              "recall": 0.9550618322049379,
+              "f1": 0.9726450814667935,
+              "fpr": 0.07512866621194271,
+              "auroc": 0.9399665829964976,
+              "auprc": 0.9865939044587169,
+              "threshold": 0.5
+            },
+            "Processed_Network_dataset\\Network_dataset_23.csv": {
+              "rows": 336254,
+              "benign": 32437,
+              "attack": 303817,
+              "tp": 224926,
+              "fp": 1955,
+              "tn": 30482,
+              "fn": 78891,
+              "precision": 0.9913831479938823,
+              "recall": 0.7403338193715295,
+              "f1": 0.8476610049406631,
+              "fpr": 0.06027067854610476,
+              "auroc": 0.8400315704127124,
+              "auprc": 0.9685717557780531,
+              "threshold": 0.5
+            },
+            "cic-2017\\GeneratedLabelledFlows\\TrafficLabelling\\Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv": {
+              "rows": 288427,
+              "benign": 288391,
+              "attack": 36,
+              "tp": 0,
+              "fp": 43974,
+              "tn": 244417,
+              "fn": 36,
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "fpr": 0.1524804865616472,
+              "auroc": 0.42375975671917643,
+              "auprc": 0.00012481494450935593,
+              "threshold": 0.5
+            }
+          },
+          "macro": {
+            "recall": 0.7588529629958637,
+            "precision": 0.8300325288482199,
+            "f1": 0.7910632655893656,
+            "fpr": 0.06245604447199352,
+            "auroc": 0.8481984592619352,
+            "auprc": 0.8250132026714193
+          },
+          "median": {
+            "recall": 0.9474831304605319,
+            "f1": 0.9706630845395273,
+            "fpr": 0.04574180955434833,
+            "auroc": 0.9471561635366323
+          }
+        },
+        "bootstrap_ci_95": {
+          "recall": {
+            "low": 0.4417751450790211,
+            "high": 0.9550843644843819
+          },
+          "f1": {
+            "low": 0.46547534467131446,
+            "high": 0.9753312826026546
+          },
+          "fpr": {
+            "low": 0.030082542866673705,
+            "high": 0.10080068574599013
+          },
+          "auroc": {
+            "low": 0.7932817543209463,
+            "high": 0.9726404890888275
+          }
+        },
+        "rows_removed": 116537
+      }
+    },
+    "external_test": {
+      "threshold": null,
+      "decision": "adapter_alert",
+      "overall": {
+        "rows": 49515,
+        "benign": 12287,
+        "attack": 37228,
+        "tp": 3724,
+        "fp": 7652,
+        "tn": 4635,
+        "fn": 33504,
+        "precision": 0.32735583684950775,
+        "recall": 0.10003223380251423,
+        "f1": 0.15323841659122706,
+        "fpr": 0.6227720354846585,
+        "auroc": 0.17302681356370356,
+        "auprc": 0.5791241119522328,
+        "threshold": null
+      },
+      "grouped": {
+        "per_group": {
+          "PDMFC/labeled_cicflow_genelen.csv": {
+            "rows": 49515,
+            "benign": 12287,
+            "attack": 37228,
+            "tp": 3724,
+            "fp": 7652,
+            "tn": 4635,
+            "fn": 33504,
+            "precision": 0.32735583684950775,
+            "recall": 0.10003223380251423,
+            "f1": 0.15323841659122706,
+            "fpr": 0.6227720354846585,
+            "auroc": 0.23863009915892786,
+            "auprc": 0.7093895769897473,
+            "threshold": 0.5
+          }
+        },
+        "macro": {
+          "recall": 0.10003223380251423,
+          "precision": 0.32735583684950775,
+          "f1": 0.15323841659122706,
+          "fpr": 0.6227720354846585,
+          "auroc": 0.23863009915892786,
+          "auprc": 0.7093895769897473
+        },
+        "median": {
+          "recall": 0.10003223380251423,
+          "f1": 0.15323841659122706,
+          "fpr": 0.6227720354846585,
+          "auroc": 0.23863009915892786
+        }
+      },
+      "bootstrap_ci_95": {
+        "recall": {
+          "low": null,
+          "high": null
+        },
+        "f1": {
+          "low": null,
+          "high": null
+        },
+        "fpr": {
+          "low": null,
+          "high": null
+        },
+        "auroc": {
+          "low": null,
+          "high": null
+        }
+      },
+      "deduped": {
+        "threshold": null,
+        "decision": "adapter_alert",
+        "overall": {
+          "rows": 49515,
+          "benign": 12287,
+          "attack": 37228,
+          "tp": 3724,
+          "fp": 7652,
+          "tn": 4635,
+          "fn": 33504,
+          "precision": 0.32735583684950775,
+          "recall": 0.10003223380251423,
+          "f1": 0.15323841659122706,
+          "fpr": 0.6227720354846585,
+          "auroc": 0.17302681356370356,
+          "auprc": 0.5791241119522328,
+          "threshold": null
+        },
+        "grouped": {
+          "per_group": {
+            "PDMFC/labeled_cicflow_genelen.csv": {
+              "rows": 49515,
+              "benign": 12287,
+              "attack": 37228,
+              "tp": 3724,
+              "fp": 7652,
+              "tn": 4635,
+              "fn": 33504,
+              "precision": 0.32735583684950775,
+              "recall": 0.10003223380251423,
+              "f1": 0.15323841659122706,
+              "fpr": 0.6227720354846585,
+              "auroc": 0.23863009915892786,
+              "auprc": 0.7093895769897473,
+              "threshold": 0.5
+            }
+          },
+          "macro": {
+            "recall": 0.10003223380251423,
+            "precision": 0.32735583684950775,
+            "f1": 0.15323841659122706,
+            "fpr": 0.6227720354846585,
+            "auroc": 0.23863009915892786,
+            "auprc": 0.7093895769897473
+          },
+          "median": {
+            "recall": 0.10003223380251423,
+            "f1": 0.15323841659122706,
+            "fpr": 0.6227720354846585,
+            "auroc": 0.23863009915892786
+          }
+        },
+        "bootstrap_ci_95": {
+          "recall": {
+            "low": null,
+            "high": null
+          },
+          "f1": {
+            "low": null,
+            "high": null
+          },
+          "fpr": {
+            "low": null,
+            "high": null
+          },
+          "auroc": {
+            "low": null,
+            "high": null
+          }
+        },
+        "rows_removed": 0
+      }
+    }
+  },
+  "notes": [
+    "test is read once and never used for threshold or checkpoint selection",
+    "diagnostic is development-exposed and is not a fresh zero-day holdout",
+    "external_test contains known author-label inversion for PDMFC attacker IPs"
+  ]
+}

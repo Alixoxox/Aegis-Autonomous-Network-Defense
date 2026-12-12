@@ -1,0 +1,52 @@
+[
+  {
+    "timestamp_utc": "2026-12-12T12:27:16.756553+00:00",
+    "benchmark_version": "benchmark_v2",
+    "benchmark_content_hash": "c20948bee8e6e2be7a1a0098904a9c445115fb94edb10427d8f41041166fa6d9",
+    "adapter": "xgboost_champion",
+    "splits": [
+      "test"
+    ],
+    "allow_reread": true,
+    "read": true
+  },
+  {
+    "timestamp_utc": "2026-12-12T12:48:16.203538+00:00",
+    "benchmark_version": "benchmark_v2",
+    "benchmark_content_hash": "b91b9b9898d3da7818b583dd36f213de541816085fe7ef4de7b853d1caf2901d",
+    "adapter": "xgboost_champion",
+    "splits": [
+      "test",
+      "diagnostic",
+      "external_test"
+    ],
+    "allow_reread": true,
+    "read": true
+  },
+  {
+    "timestamp_utc": "2026-12-12T12:52:56.843198+00:00",
+    "benchmark_version": "benchmark_v2",
+    "benchmark_content_hash": "b91b9b9898d3da7818b583dd36f213de541816085fe7ef4de7b853d1caf2901d",
+    "adapter": "xgboost_champion",
+    "splits": [
+      "test",
+      "diagnostic",
+      "external_test"
+    ],
+    "allow_reread": true,
+    "read": true
+  },
+  {
+    "timestamp_utc": "2026-12-12T13:24:48.596556+00:00",
+    "benchmark_version": "benchmark_v2",
+    "benchmark_content_hash": "b91b9b9898d3da7818b583dd36f213de541816085fe7ef4de7b853d1caf2901d",
+    "adapter": "xgboost_champion",
+    "splits": [
+      "test",
+      "diagnostic",
+      "external_test"
+    ],
+    "allow_reread": true,
+    "read": true
+  }
+]
