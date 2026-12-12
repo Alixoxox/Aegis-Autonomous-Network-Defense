@@ -12,7 +12,7 @@ Tests: `pytest models/evaluation/tests` gave 14 passed and 1 failed. The failure
 - The report discloses its own weaknesses (near-duplicates, label conflicts, observation-grouped sources, guardrail informed by test misses).
 - Within-split label-conflict check hashes the exact feature vector without rounding.
 - `metrics.py` uses standard `roc_auc_score`.
-- Independent check on HIKARI-2021: our raw CSV check found 34,341 of 37,696 attack rows with an exact benign twin. `capture_map.json` lists 3,355 HIKARI2021 attack rows in total (2,371 + 271 + 244 + 469), and 37,696 - 34,341 = 3,355, so the conflicting attack rows were already removed.
+- Independent check on HIKARI-2021: our raw CSV check found 34,341 of 37,696 attack rows with an exact benign twin. `capture_map.json` lists 3,355 HIKARI2021 attack rows in total (2,371 + 271 + 244 + 469), and 37,696 - 34,341 = 3,355, so the conflicting attack rows appear to have been removed already (counts match exactly; confirm with the author, it is not documented).
 
 ## 2. Discrepancies
 
