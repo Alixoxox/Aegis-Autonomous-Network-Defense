@@ -1,0 +1,58 @@
+# Verification Report (branch fix/eval, Part 02)
+
+Reviewer: Sania. Scope: commits 9dfa8ba and 9f96fda on `fix/eval`, `docs/evaluation-benchmark-protocol.md`, `reports/benchmark_v1` and `v2`, `models/evaluation/` (thresholds, overlap, metrics, test-access ledger), `data/preProcessing/utils/splits.py`, `PROGRESS.md`.
+
+Not reviewed yet: `models/xgboost_final/train.py`, `models/neural/` training code, `models/hybrid/engine.py`, augmentation and Scapy generation code.
+
+Tests: `pytest models/evaluation/tests` gave 14 passed and 1 failed. The failure (`test_guardrail_alerts_below_threshold_and_excludes_port_445`) is an environment error: `decisions.py` imports `models.xgboost_final.features`, whose package `__init__` imports `inference.py`, which imports `torch`; torch is not installed on the reviewer machine. It is not evidence of a logic bug. Re-run in the GPU environment.
+
+## 1. What is sound
+
+- Protocol design: separate train, selection, calibration, test, diagnostic and external splits; threshold chosen on calibration only; exact full-row overlap gate (0 for all 15 split pairs); mandatory per-source reporting.
+- The report discloses its own weaknesses (near-duplicates, label conflicts, observation-grouped sources, guardrail informed by test misses).
+- Within-split label-conflict check hashes the exact feature vector without rounding.
+- `metrics.py` uses standard `roc_auc_score`.
+- Independent check on HIKARI-2021: our raw CSV check found 34,341 of 37,696 attack rows with an exact benign twin. `capture_map.json` lists 3,355 HIKARI2021 attack rows in total (2,371 + 271 + 244 + 469), and 37,696 - 34,341 = 3,355, so the conflicting attack rows were already removed.
+
+## 2. Discrepancies
+
+| # | Issue | Evidence | Severity |
+|---|---|---|---|
+| 1 | Test is documented as read once, but was read repeatedly | `test_access.json` has 4 entries, all `allow_reread: true`; the documented CLI command itself passes `--allow-reread`, which bypasses the check at `evaluate.py` line 298 | High |
+| 2 | Benchmark content hash changed after the first test read | first entry hash `c209...`, later entries `b91b...` | High |
+| 3 | Threshold and guardrail are not calibration-derived | policy `external_frozen` 0.3836; report states guardrail cutoffs were informed by earlier test miss autopsies | High |
+| 4 | Test is not a fresh holdout | `PROGRESS.md`: "Test and unseen have already been scored once"; report: "a fresh capture-disjoint holdout is still required" | High |
+| 5 | Headline recall gain is a policy change, not retraining | report: 39.2% to 84.5% recall came from threshold policy plus guardrail; AUROC unchanged at 0.9747 | High |
+| 6 | Per-source AUROC differs between benchmark v1 and v2 while pooled AUROC and per-source recall/FPR are identical | e.g. CIC17 DDoS 0.882 to 0.982, UWF Sum25-2 0.651 to 0.420, DAPT 0.625 to 0.887; `metrics.py` is standard, so scores or grouping changed; unexplained | Medium |
+| 7 | Pooled F1 hides weak sources | pooled F1 85.4%, macro F1 67.1%, CIC18 Fri-23 F1 4.6%; CIC17 PortScan+DDoS is 62.0% of test attacks | Medium |
+| 8 | Test is not capture-disjoint for observation-grouped sources | 14 shared sources (HIKARI, UNSW, BCCC, enterprise), 783,927 test rows; 12.66% test rows have a 21-feature match in train | Medium |
+| 9 | Split policy changed many times | `_VALID_POLICIES`: legacy, coverage_v4 to v8 | Medium |
+| 10 | CIC-2018 Wed-21, Fri-16 and Thu-01-03 are quarantined; our raw check found 0% exact conflict in Wed-21 and Thu-01-03 | `splits.py` `_source_split`; `conflict_check.py`; reason not documented | Question |
+| 11 | External labels manually corrected | attacker IP 192.168.61.51 inverted; the older 97.95% precision result is not reproduced by the corrected view | Low |
+| 12 | `PROGRESS.md` status is stale | dated 2026-11-05, says comparison with teammate data pending | Info |
+| 13 | `decisions.py` imports the whole `xgboost_final` package (and torch) only for `apply_true_missingness` | traceback of failed test | Low |
+| 14 | `col05` chosen among 8 settings on 6 LODO folds | `PROGRESS.md`; margin small, author notes it is not definitive | Info |
+
+## 3. Independent checks by the reviewer
+
+- CIC-2018 Wed-28 (raw CSV, exact match including Timestamp): 13,204 conflicting rows, 6,602 attack rows (9.6% of attacks). Relaxed match without Timestamp: 22.5%. `PROGRESS.md` reports 24.66% of attack rows with exact 65-feature vectors under both labels (no timestamp), which is consistent with our relaxed figure.
+- Parquet hash without rounding reproduces the raw result (13,251 rows, 6,612 attacks). A hash with `.round(6)` on scaled features over-counted (118,988 rows), so rounding must not be used in conflict checks.
+- A LightGBM model trained on our split scores Wed-28 at AUC 0.526 (0.493 after removing exact twins) and Wed-28 causes about 87 to 88% of unseen false alarms. The author's own audit states that 85 to 90% recall at 1% FPR is impossible on this capture.
+- Our models (LightGBM, XGBoost, Random Forest) all reach unseen F1 about 0.61; threshold tuning and per-dataset normalization did not help. This agrees with the author's leave-one-dataset-out result (mean F1 0.25, mean recall 20%, mean AUROC 0.73).
+
+## 4. Claim versus evidence
+
+The pipeline diagram claims that an autoencoder guard detects zero-day attacks. The author's own study (`PROGRESS.md`, Step 6) rejected the XGBoost-or-autoencoder rule: AE mean AUROC 0.635 versus XGBoost 0.726, DAPT2020 AE AUROC 0.3555 (below chance), HIKARI-2021 FPR 100%, and the combined rule raised mean FPR to 25 to 27%. The zero-day claim is therefore not supported by current results and should be presented as a design goal, not a result.
+
+## 5. Questions for the author
+
+1. Why was the test split read repeatedly and why did the manifest hash change after the first read?
+2. On which data was the threshold 0.3836 chosen, and can it be re-derived from the calibration split?
+3. Why do per-source AUROC values differ between benchmark v1 and v2?
+4. Why are CIC-2018 Wed-21, Fri-16 and Thu-01-03 quarantined?
+5. Which dataset will be the fresh zero-day holdout (it needs a large number of both benign and attack rows; PDMFC has only 49,515)?
+6. Does the LSTM use sequences, and how are they built given missing IPs and unreliable timestamps?
+
+## 6. Next review steps
+
+`xgboost_final/train.py`, `models/neural/pipeline/core/training.py` and `data.py` (scaler fit on train only, augmentation only on train, checkpoint selection on the selection split), and the Scapy generation code.
