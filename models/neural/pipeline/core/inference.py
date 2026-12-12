@@ -325,7 +325,7 @@ def predict_features(frame, detector, host_tracker=None, raw_context=None):
     )
     if host_tracker is not None:
         result['scan_risk_boost'] = boosts
-    if contract.get('contract_version', 1) >= 3 or 'alert_policy' in contract:
+    if contract.get('contract_version', 1) >= 3:
         result['alert'] = alert
         result['alert_level'] = alert_level
     return result
