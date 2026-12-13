@@ -120,10 +120,17 @@ Open:
 - `quality_manifest.json` is not in the repository, and no doc (`docs/`, `PROGRESS.md`, `CONTEXT.md`, `AGENTS.md`) mentions the flag or the command used to build `data_repair_v5`.
 - The existing `data_repair_v5` data is consistent with the quarantine having been applied (3,355 HIKARI attack rows, matching our raw check), so current results are not affected.
 - Anyone rebuilding the data without the flag would silently get about 34,341 conflicting HIKARI attack rows back. Severity: medium (reproducibility, not leakage).
-- Requested: commit or link the final manifest, document the exact build command, and warn or fail when the flag is missing.
+- Requested: commit or link the final manifest, document the exact build command, and warn or fail when the flag is missing.\n\n## 12. LSTM (branch `ammar`), first pass (notebook cells exported, pattern search only)
 
-## 12. Pending: LSTM (branch `ammar`)
+Findings:
+- The model is a `TabularBiLSTMClassifier` over the 21 canonical features of a single flow (feature tokens, BiLSTM, head). It is not a temporal model. The notebook explicitly rejects cross-flow sliding windows (they leak across capture boundaries, fail when `src_ip` or `timestamp` are null, e.g. CIC-2018 Wed, and break the stateless `(B, 21) -> (B, 1)` inference contract). Window-overlap and history-reset concerns therefore do not apply, but it should be described as a feature-token BiLSTM, not as sequence modelling.
+- The notebook contains 10 architecture and runtime self-tests (gradients, save/reload, `freeze_backbone`); they are stated to pass and were not re-run.
+- It supports the Stage B layout (`data_repair_v5/features`) and the Stage A/V2 layout. Docs state test and diagnostic are never used for early stopping or threshold selection; not yet confirmed in code.
 
-- The LSTM is a single notebook (`models/neural/architectures/recurrent/lstm.ipynb`, 3,632 lines including outputs), unlike the other architectures, which are `.py` modules wired into the training pipeline.
-- The `ammar` branch adds 60 files and about 53,900 lines relative to `feature/sub-exp`, mostly training outputs and reports (`runs/`, `reports/split_plan`, `reports/validation`, `model_diagnostics`). These should not be committed with the LSTM change.
-- To check: sequence construction given missing IPs and unreliable timestamps, history reset at (dataset, calendar day, partition) boundaries, window overlap between train and evaluation splits, label definition per sequence, scaler fit scope, and the split used for checkpoint selection.
+Open:
+1. Stage A/V2 layout reuses `validation` for both checkpoint selection and calibration.
+2. Fallback derives validation and calibration from `train.parquet` row groups, or by row-index hashing when fewer than 5 row groups exist; row groups do not align with sources and row hashing splits adjacent flows. Verify which path runs.
+3. In Stage A, `unseen_test` is given the `diagnostic` role.
+4. Hard-coded Drive/Colab paths reduce reproducibility.
+5. Packaging: other architectures are `.py` modules in the pipeline, this one is a notebook; the branch adds 60 files and about 53,900 lines (training outputs and reports) unrelated to the LSTM.
+6. Not yet reviewed: training loop, checkpoint selection rule, threshold calibration, class-weight source, shuffle buffer.
