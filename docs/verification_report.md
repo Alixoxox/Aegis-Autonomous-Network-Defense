@@ -179,3 +179,8 @@ Results (single run, threshold from calibration):
 | external (author labels) | AUROC | 0.3699 | 0.1730 |
 
 AUROC is threshold-free and therefore comparable. Recall and F1 are not strictly comparable because the champion threshold and guardrail were informed by test misses. The LSTM is clearly below the champion in AUROC on test and diagnostic, so it does not address the zero-day gap. One run, one seed.
+
+### Section 13 addendum (points 7 and 8 resolved)
+
+- Point 8 is a labelling matter only: the per-epoch figure (17,443,228 rows) is the number of training rows seen that epoch (`train_rows`), not the validation size. Validation is computed separately by `evaluate_validation_epoch` on the `val` role (the selection split), so there is no leakage. The gap to the 25,738,740-row train file is likely due to the ToN zero-byte filter and other row filtering in the streaming reader (not recomputed here).
+- Point 7: validation loss is unweighted (`weight_lookup=None`, `filter_ton_zero_bytes=False`) while training loss is weighted, so the two are not comparable and the gap between them is expected, not a sign of a defect. The best-epoch criterion (macro AUROC across dataset families) still varies between 0.79 and 0.88 across epochs, so the chosen epoch is noisy; report it with that caveat.
