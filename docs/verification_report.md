@@ -121,3 +121,9 @@ Open:
 - The existing `data_repair_v5` data is consistent with the quarantine having been applied (3,355 HIKARI attack rows, matching our raw check), so current results are not affected.
 - Anyone rebuilding the data without the flag would silently get about 34,341 conflicting HIKARI attack rows back. Severity: medium (reproducibility, not leakage).
 - Requested: commit or link the final manifest, document the exact build command, and warn or fail when the flag is missing.
+
+## 12. Pending: LSTM (branch `ammar`)
+
+- The LSTM is a single notebook (`models/neural/architectures/recurrent/lstm.ipynb`, 3,632 lines including outputs), unlike the other architectures, which are `.py` modules wired into the training pipeline.
+- The `ammar` branch adds 60 files and about 53,900 lines relative to `feature/sub-exp`, mostly training outputs and reports (`runs/`, `reports/split_plan`, `reports/validation`, `model_diagnostics`). These should not be committed with the LSTM change.
+- To check: sequence construction given missing IPs and unreliable timestamps, history reset at (dataset, calendar day, partition) boundaries, window overlap between train and evaluation splits, label definition per sequence, scaler fit scope, and the split used for checkpoint selection.
