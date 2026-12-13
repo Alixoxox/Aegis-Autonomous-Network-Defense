@@ -73,3 +73,18 @@ Open points:
 4. Scaler/imputer fitting and augmentation are not in these files; not yet verified.
 
 These checks do not remove findings 1 to 5 of section 2: the test split was read repeatedly and threshold/guardrail choices were informed by test misses.
+
+## 8. Round 2b: scaling and augmentation (grep-level)
+
+Closed:
+- `numeric_clip` defaults to `None` in `train.py` (lines 77, 176, 351), consistent with the claim that clipping was removed.
+- Imputer/scaler fitting is streamed over real training rows only (`pipeline.py` line 156, `data.py` lines 391 and 397, `preprocessor.json` policy).
+- Training files (R, A = `train_augmented.parquet`, S = Scapy) are separate from evaluation files, which exclude `train` (`data.py` line 457); training weights use real counts only (line 87).
+- The experiment grid in `data.py` (raw, raw+scapy, raw+aug, raw+scapy+aug) matches the planned runs.
+
+Still open:
+1. `data/preProcessing/8-augment-train.py` was rewritten (224 lines, previously 65). Confirm synthetic rows are generated only from real training rows.
+2. Confirm `splits.py` (line 356, `is_synthetic`) keeps synthetic rows out of selection, calibration and test.
+3. `raw+aug+scapy` and `raw+scapy+aug` are duplicate keys for the same experiment.
+4. Neural `learning_rate` is 0.0003 (line 492); relevant when resuming checkpoints.
+5. `pipeline.py` has both a mean/std scaler and a median/IQR variant; confirm which is the default.
