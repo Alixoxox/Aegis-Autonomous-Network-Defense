@@ -120,7 +120,9 @@ Open:
 - `quality_manifest.json` is not in the repository, and no doc (`docs/`, `PROGRESS.md`, `CONTEXT.md`, `AGENTS.md`) mentions the flag or the command used to build `data_repair_v5`.
 - The existing `data_repair_v5` data is consistent with the quarantine having been applied (3,355 HIKARI attack rows, matching our raw check), so current results are not affected.
 - Anyone rebuilding the data without the flag would silently get about 34,341 conflicting HIKARI attack rows back. Severity: medium (reproducibility, not leakage).
-- Requested: commit or link the final manifest, document the exact build command, and warn or fail when the flag is missing.\n\n## 12. LSTM (branch `ammar`), first pass (notebook cells exported, pattern search only)
+- Requested: commit or link the final manifest, document the exact build command, and warn or fail when the flag is missing.
+
+## 12. LSTM (branch `ammar`), first pass (notebook cells exported, pattern search only)
 
 Findings:
 - The model is a `TabularBiLSTMClassifier` over the 21 canonical features of a single flow (feature tokens, BiLSTM, head). It is not a temporal model. The notebook explicitly rejects cross-flow sliding windows (they leak across capture boundaries, fail when `src_ip` or `timestamp` are null, e.g. CIC-2018 Wed, and break the stateless `(B, 21) -> (B, 1)` inference contract). Window-overlap and history-reset concerns therefore do not apply, but it should be described as a feature-token BiLSTM, not as sequence modelling.
@@ -134,3 +136,17 @@ Open:
 4. Hard-coded Drive/Colab paths reduce reproducibility.
 5. Packaging: other architectures are `.py` modules in the pipeline, this one is a notebook; the branch adds 60 files and about 53,900 lines (training outputs and reports) unrelated to the LSTM.
 6. Not yet reviewed: training loop, checkpoint selection rule, threshold calibration, class-weight source, shuffle buffer.
+
+## 13. LSTM round 2: splits, checkpointing and calibration (pattern search of exported notebook cells)
+
+Consistent with the benchmark protocol:
+- Checkpoint selection and early stopping use the selection/validation split (patience from CONFIG); the best checkpoint is reloaded afterwards; the selection metric includes macro AUROC across dataset families.
+- Operating points (pooled 1% and 5% FPR, optimal F1, macro-median 5% FPR) are computed on the calibration split only, and the docstring states test and diagnostic are never used. The macro-median 5% FPR point matches the champion contract and the protocol default for new architectures.
+
+Open:
+1. Fallback when only train and test exist: validation and calibration are carved from `train.parquet` by random row-group permutation (7.5% each), or by a Knuth hash of the row index (85/8/7) when fewer than 5 row groups exist. Row groups are not source-aligned and the hash scatters adjacent flows, so selection and calibration scores would be optimistic. Confirm this path did not produce reported results; it should fail or warn loudly.
+2. Without a calibration split, operating points silently default to 0.0 (`calibrate_operating_points`); depending on whether scores are probabilities or logits this flags every flow or equals 0.5. It should raise an error.
+3. The Stage A/V2 layout reuses validation for both selection and calibration.
+4. `ton_nonzero_mask` (ToN zero-byte filter) is applied in the streaming reader; confirm it is not applied to evaluation splits.
+5. The notebook computes its own thresholds, while the protocol says adapters must not apply their own threshold or guardrail under the harness. An adapter wrapper is needed for benchmark comparison.
+6. Training weights come from (source_dataset, label) counts; confirm they use training rows only.
