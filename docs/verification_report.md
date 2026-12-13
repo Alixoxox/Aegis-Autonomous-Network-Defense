@@ -12,7 +12,7 @@ Tests: `pytest models/evaluation/tests` gave 14 passed and 1 failed. The failure
 - The report discloses its own weaknesses (near-duplicates, label conflicts, observation-grouped sources, guardrail informed by test misses).
 - Within-split label-conflict check hashes the exact feature vector without rounding.
 - `metrics.py` uses standard `roc_auc_score`.
-- Independent check on HIKARI-2021: our raw CSV check found 34,341 of 37,696 attack rows with an exact benign twin. `capture_map.json` lists 3,355 HIKARI2021 attack rows in total (2,371 + 271 + 244 + 469), and 37,696 - 34,341 = 3,355, so the conflicting attack rows appear to have been removed already (counts match exactly; confirm with the author, it is not documented).
+- Independent check on HIKARI-2021: our raw CSV check found 34,341 of 37,696 attack rows with an exact benign twin. `capture_map.json` lists 3,355 HIKARI2021 attack rows in total (2,371 + 271 + 244 + 469), and 37,696 - 34,341 = 3,355, so the conflicting attack rows were removed by design: `splits.py` documents a HIKARI raw-conflict quarantine driven by QualityReader (quality_manifest) in `generalization.prepare()`.
 
 ## 2. Discrepancies
 
@@ -88,3 +88,17 @@ Still open:
 3. `raw+aug+scapy` and `raw+scapy+aug` are duplicate keys for the same experiment.
 4. Neural `learning_rate` is 0.0003 (line 492); relevant when resuming checkpoints.
 5. `pipeline.py` has both a mean/std scaler and a median/IQR variant; confirm which is the default.
+
+## 9. Round 2c: augmentation donors and quarantine rules (grep-level)
+
+Closed:
+- `8-augment-train.py` only accepts real training donors (binary label, not synthetic, no pdmfc/scapy/synthetic source, partition equals train) and rejects input paths named validation, selection, calibration, test, unseen or external. Output contains additions only.
+- Synthetic rows are excluded in the family protocol and routed to train by the coverage source policy.
+- HIKARI raw-conflict quarantine is documented in `splits.py` and matches our independent raw check by count (3,355 HIKARI attack rows remain).
+
+New observations:
+1. CIC-2018 20-Feb attack rows with zero forward and backward bytes are quarantined because they are indistinguishable from benign handshakes. This removes hard attacks from train and should be disclosed.
+2. ToN flows within 300 seconds of a day boundary, or with missing or negative duration, are quarantined (good leakage hygiene).
+3. `augment_train` defaults to `numeric_clip=10.0` while `train.py` defaults to `None`; confirm what the augmentation clip affects.
+4. The NOTE in `splits.py` lists three quarantine paths but only two were visible; the third is still to be read.
+5. If synthetic rows keep the donor `source_dataset`, they follow that source's split; confirm they inherit `train` only.
