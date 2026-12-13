@@ -56,3 +56,20 @@ The pipeline diagram claims that an autoencoder guard detects zero-day attacks. 
 ## 6. Next review steps
 
 `xgboost_final/train.py`, `models/neural/pipeline/core/training.py` and `data.py` (scaler fit on train only, augmentation only on train, checkpoint selection on the selection split), and the Scapy generation code.
+
+## 7. Round 2: training code (grep-level review only)
+
+Reviewed by pattern search in `models/xgboost_final/train.py` and `models/neural/pipeline/core/training.py`; files were not read in full.
+
+Sound:
+- XGBoost best round is chosen on `selection.parquet` only; early stopping uses `selection_score` with `min_delta` and patience; thresholds are calibrated on `calibration.parquet` only; the autoencoder error cutoff is calibrated on benign calibration flows.
+- Selection score is source-balanced (macro AUROC plus low-FPR F1), not pooled.
+- Neural training states it never receives test or unseen-test data; checkpoint resume verifies a SHA-256 of `best.pt`.
+
+Open points:
+1. Neural code uses the `selection` split under `low_fpr_v3`/`shared_cutoff_v4` but a `validation` split otherwise, with default metric `macro_recall`, which needs a threshold built from benign validation data. Confirm that file is disjoint from test and unseen.
+2. Under `shared_cutoff_v4` the checkpoint score is recall at a threshold derived from the same selection data (role `selection_diagnostic_only`). Not test leakage, but checkpoint selection may be optimistic.
+3. `numeric_clip` is still a parameter of `train.py` although the report says numeric clipping was removed. Check its default.
+4. Scaler/imputer fitting and augmentation are not in these files; not yet verified.
+
+These checks do not remove findings 1 to 5 of section 2: the test split was read repeatedly and threshold/guardrail choices were informed by test misses.
