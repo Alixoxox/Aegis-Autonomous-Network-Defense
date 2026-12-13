@@ -102,3 +102,11 @@ New observations:
 3. `augment_train` defaults to `numeric_clip=10.0` while `train.py` defaults to `None`; confirm what the augmentation clip affects.
 4. The NOTE in `splits.py` lists three quarantine paths but only two were visible; the third is still to be read.
 5. If synthetic rows keep the donor `source_dataset`, they follow that source's split; confirm they inherit `train` only.
+
+## 11. Round 2e: reproducibility of HIKARI quarantine
+
+- `prepare()` and the CLI default `quality_manifest`/`--quality-manifest` to `None`, so HIKARI raw-conflict quarantine only applies when the flag is passed.
+- `quality_manifest.json` is not in the repository, and no doc (`docs/`, `PROGRESS.md`, `CONTEXT.md`, `AGENTS.md`) mentions the flag or the command used to build `data_repair_v5`.
+- The existing `data_repair_v5` data is consistent with the quarantine having been applied (3,355 HIKARI attack rows, matching our raw check), so current results are not affected.
+- Anyone rebuilding the data without the flag would silently get about 34,341 conflicting HIKARI attack rows back. Severity: medium (reproducibility, not leakage).
+- Requested: commit or link the final manifest, document the exact build command, and warn or fail when the flag is missing.
