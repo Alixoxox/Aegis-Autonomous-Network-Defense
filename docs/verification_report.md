@@ -19,8 +19,8 @@ Tests: `pytest models/evaluation/tests` gave 14 passed and 1 failed. The failure
 | # | Issue | Evidence | Severity |
 |---|---|---|---|
 | 1 | Test is documented as read once, but was read repeatedly | `test_access.json` has 4 entries, all `allow_reread: true`; the documented CLI command itself passes `--allow-reread`, which bypasses the check at `evaluate.py` line 298 | High |
-| 2 | Benchmark content hash changed after the first test read | first entry hash `c209...`, later entries `b91b...` | High |
-| 3 | Threshold and guardrail are not calibration-derived | policy `external_frozen` 0.3836; report states guardrail cutoffs were informed by earlier test miss autopsies | High |
+| 2 | Benchmark content hash of the first ledger entry differs from the later ones | first entry hash `c209...`, later entries `b91b...`; the reason is not documented | Medium (question) |
+| 3 | Guardrail cutoffs were informed by test misses; threshold origin not verified | report states guardrail cutoffs were informed by earlier test miss autopsies; threshold 0.3836 is frozen (`external_frozen`) and said to follow `macro_median_5pct_fpr`, but the harness does not re-derive it from calibration | High (guardrail) |
 | 4 | Test is not a fresh holdout | `PROGRESS.md`: "Test and unseen have already been scored once"; report: "a fresh capture-disjoint holdout is still required" | High |
 | 5 | Headline recall gain is a policy change, not retraining | report: 39.2% to 84.5% recall came from threshold policy plus guardrail; AUROC unchanged at 0.9747 | High |
 | 6 | Per-source AUROC differs between benchmark v1 and v2 while pooled AUROC and per-source recall/FPR are identical | e.g. CIC17 DDoS 0.882 to 0.982, UWF Sum25-2 0.651 to 0.420, DAPT 0.625 to 0.887; `metrics.py` is standard, so scores or grouping changed; unexplained | Medium |
