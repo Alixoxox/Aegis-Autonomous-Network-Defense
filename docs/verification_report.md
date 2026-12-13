@@ -150,3 +150,32 @@ Open:
 4. `ton_nonzero_mask` (ToN zero-byte filter) is applied in the streaming reader; confirm it is not applied to evaluation splits.
 5. The notebook computes its own thresholds, while the protocol says adapters must not apply their own threshold or guardrail under the harness. An adapter wrapper is needed for benchmark comparison.
 6. Training weights come from (source_dataset, label) counts; confirm they use training rows only.
+
+## 13. LSTM round 2: data path, calibration and results (from the notebook's saved outputs)
+
+Closed:
+- The saved run used the Stage B layout (`01-Cleaned.zip`, `data_repair_v5`): train 25,738,740 rows in 786 row groups plus separate selection, calibration, test, diagnostic and external_test files. The random row-group and hash fallbacks did not run.
+- Calibration used `calibration.parquet` (2,853,150 rows). Row counts of test (2,858,816), diagnostic (3,683,624) and external (49,515) equal benchmark_v2, so the ToN zero-byte filter was not applied to evaluation.
+
+Findings:
+1. The selected threshold (`macro_median_5pct_fpr`, +1.2617) gives a pooled calibration FPR of 19.58% (recall 67.58%) but a test FPR of 2.48%. The "5% FPR" label does not describe the pooled operating point, and the calibration and test benign mixes appear to differ strongly.
+2. The notebook evaluates test, diagnostic and external itself, outside the harness, so `test_access.json` has no entry for these reads.
+3. The comparison table hard-codes approximate values for Pillars 1 to 3 (for example ~42.30%, ~79.60%, ~71.20%, >15.00%). They are not computed here and come from other splits; they must not be presented as measurements.
+4. The "Zero-Day" columns use the `diagnostic` split, which the protocol defines as development-exposed and not a fresh zero-day holdout.
+5. The "+ Guardrail" rows use the champion guardrail whose cutoffs were informed by test misses; they are not clean.
+6. `NUMERIC_CLIP` is 10.0 in the notebook config, while the data repair is documented as having removed clipping and `train.py` defaults to `None`.
+7. Validation loss swings between 0.27 and 0.60 and stays well above training loss; the best epoch is chosen by macro AUROC, which varies between 0.79 and 0.88.
+8. Each epoch prints 17,443,228 rows, while the selection split has 3,855,369 rows; confirm what is counted.
+
+Results (single run, threshold from calibration):
+
+| Split | Metric | LSTM | Champion |
+| --- | --- | --- | --- |
+| test | AUROC | 0.9168 | 0.9747 |
+| test | recall / FPR | 50.33% / 2.48% | 84.51% / 2.58% |
+| test | F1 | 61.68% | 85.42% |
+| diagnostic | AUROC | 0.8534 | 0.9540 |
+| diagnostic | recall / FPR | 88.32% / 12.25% | 92.55% / 10.79% |
+| external (author labels) | AUROC | 0.3699 | 0.1730 |
+
+AUROC is threshold-free and therefore comparable. Recall and F1 are not strictly comparable because the champion threshold and guardrail were informed by test misses. The LSTM is clearly below the champion in AUROC on test and diagnostic, so it does not address the zero-day gap. One run, one seed.
