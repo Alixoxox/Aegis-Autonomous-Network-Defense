@@ -103,6 +103,17 @@ New observations:
 4. The NOTE in `splits.py` lists three quarantine paths but only two were visible; the third is still to be read.
 5. If synthetic rows keep the donor `source_dataset`, they follow that source's split; confirm they inherit `train` only.
 
+## 10. Round 2d: quarantine paths (grep-level)
+
+Closed:
+- The three quarantine paths in `splits.py` are: (1) HIKARI raw-conflict via `QualityReader`, (2) UWF non-binary labels, (3) ToN masking, which masks payload/rate fields and does not quarantine rows.
+- HIKARI quarantine uses exact within-export full-raw-field matches (IPs and ports included), the same criterion as our independent raw check. Relaxed or cross-export matches are diagnostic only. The manifest is verified by SHA-256 signature, policy and canonical file hash, and ambiguous row ordinals stay unresolved instead of being quarantined.
+
+Open:
+1. UWF quarantine depends on a single line; the code comment warns it silently disappears if moved. Check that a test covers it.
+2. `curation_manifest.json` is audit-only and is never passed to `prepare()` or `QualityReader`, so its totals are not checked against enforcement.
+3. `prepare()` defaults `quality_manifest=None`; HIKARI quarantine applies only when a manifest is passed. Verify the default pipeline passes it and that the final manifest (`data_quality_v2_final`, not v1) is used.
+
 ## 11. Round 2e: reproducibility of HIKARI quarantine
 
 - `prepare()` and the CLI default `quality_manifest`/`--quality-manifest` to `None`, so HIKARI raw-conflict quarantine only applies when the flag is passed.
