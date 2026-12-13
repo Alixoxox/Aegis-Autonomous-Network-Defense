@@ -1,0 +1,307 @@
+{
+  "benchmark_version": "benchmark_v1",
+  "created_utc": "2026-12-12T11:29:10.055388+00:00",
+  "experiment_dir": "data\\data_repair_v5",
+  "dataset_policy": "coverage_v8",
+  "split_policy": {
+    "version": "coverage_v8",
+    "development_policy": "coverage_v8",
+    "seed": 42,
+    "ton_day_map": {
+      "2019-04-02": "train",
+      "2019-04-03": "train",
+      "2019-04-04": "train",
+      "2019-04-23": "train",
+      "2019-04-24": "train",
+      "2019-04-25": "validation",
+      "2019-04-27": "diagnostic",
+      "2019-04-28": "diagnostic",
+      "2019-04-29": "diagnostic"
+    },
+    "development_roles": {
+      "UWF-ZeekData24": "selection",
+      "UWF-ZeekDataFall24": "calibration",
+      "2019-04-25": "selection+calibration (observation hash 50:50)",
+      "2019-04-26": "quarantine",
+      "15-02-2018": "selection",
+      "16-02-2018": "quarantine",
+      "21-02-2018": "quarantine"
+    },
+    "ton_clock": "UTC calendar day",
+    "ton_embargo_seconds": 300,
+    "sequence_history": "reset at dataset/calendar-day/partition boundary",
+    "hikari_groups": "SHA256 ordered NUMERIC+protocol after default FlowFeatures, before imputation/scaling",
+    "hikari_allocation": "SHA256(seed:observation_group), approximate 70/15/15",
+    "hikari_limitation": "No capture-independence claim; source timestamps unavailable",
+    "diagnostic_limitation": "Previously exposed captures; no new-unseen claim",
+    "family_benign": "explicit separately reserved observation groups",
+    "weighting": "training-only and handled separately",
+    "quarantined_captures": [
+      "cic-2018/16-02-2018",
+      "cic-2018/21-02-2018",
+      "cic-2018/28-02-2018",
+      "cic-2018/01-03-2018",
+      "uwf-hostdata25",
+      "ton (2019-04-26)",
+      "dapt2020 (friday)"
+    ],
+    "test_sources": [
+      "cic-2017 (thursday-webattacks, friday-ddos, friday-portscan, friday-morning-bot)",
+      "cic-2018 (23-02-2018)",
+      "hikari-2021/2022",
+      "unsw-nb15 (15% observation holdout)",
+      "uwf-sum25-1/2",
+      "dapt2020 (pvt-thursday)",
+      "aci-iot-2023 (15% observation holdout)",
+      "bccc-cpacket-cloud-ddos-2024 (15% observation holdout)",
+      "usb-ids-1 (author TEST holdout)",
+      "insdn (15% observation holdout)",
+      "splunk_botsv1 (15% enterprise observation holdout)"
+    ],
+    "unseen_test_sources": [
+      "ton (>2019-04-26: password, xss, backdoor, ransomware, mitm)",
+      "cic-2017 (thursday-afternoon-infiltration)",
+      "pdmfc (external enterprise capture)"
+    ]
+  },
+  "features": {
+    "feature_columns": [
+      "numeric__src_port",
+      "numeric__dst_port",
+      "numeric__duration",
+      "numeric__fwd_packets",
+      "numeric__bwd_packets",
+      "numeric__fwd_bytes",
+      "numeric__bwd_bytes",
+      "numeric__flow_bytes_per_sec",
+      "numeric__flow_packets_per_sec",
+      "numeric__fwd_packet_len_mean",
+      "numeric__bwd_packet_len_mean",
+      "numeric__packet_len_min",
+      "numeric__packet_len_max",
+      "numeric__packet_len_mean",
+      "numeric__packet_len_std",
+      "numeric__flow_iat_mean",
+      "numeric__flow_iat_std",
+      "numeric__flow_iat_max",
+      "numeric__flow_iat_min",
+      "numeric__syn_flag",
+      "numeric__ack_flag",
+      "numeric__rst_flag",
+      "numeric__fin_flag",
+      "numeric__psh_flag",
+      "numeric__total_packets",
+      "numeric__total_bytes",
+      "numeric__bytes_per_packet",
+      "numeric__fwd_bwd_packet_ratio",
+      "numeric__fwd_bwd_byte_ratio",
+      "numeric__fwd_packet_fraction",
+      "missing__missingindicator_src_port",
+      "missing__missingindicator_dst_port",
+      "missing__missingindicator_duration",
+      "missing__missingindicator_fwd_packets",
+      "missing__missingindicator_bwd_packets",
+      "missing__missingindicator_fwd_bytes",
+      "missing__missingindicator_bwd_bytes",
+      "missing__missingindicator_flow_bytes_per_sec",
+      "missing__missingindicator_flow_packets_per_sec",
+      "missing__missingindicator_fwd_packet_len_mean",
+      "missing__missingindicator_bwd_packet_len_mean",
+      "missing__missingindicator_packet_len_min",
+      "missing__missingindicator_packet_len_max",
+      "missing__missingindicator_packet_len_mean",
+      "missing__missingindicator_packet_len_std",
+      "missing__missingindicator_flow_iat_mean",
+      "missing__missingindicator_flow_iat_std",
+      "missing__missingindicator_flow_iat_max",
+      "missing__missingindicator_flow_iat_min",
+      "missing__missingindicator_syn_flag",
+      "missing__missingindicator_ack_flag",
+      "missing__missingindicator_rst_flag",
+      "missing__missingindicator_fin_flag",
+      "missing__missingindicator_psh_flag",
+      "missing__missingindicator_total_packets",
+      "missing__missingindicator_total_bytes",
+      "missing__missingindicator_bytes_per_packet",
+      "missing__missingindicator_fwd_bwd_packet_ratio",
+      "missing__missingindicator_fwd_bwd_byte_ratio",
+      "missing__missingindicator_fwd_packet_fraction",
+      "protocol__protocol_hopopt",
+      "protocol__protocol_icmp",
+      "protocol__protocol_missing",
+      "protocol__protocol_other",
+      "protocol__protocol_tcp",
+      "protocol__protocol_udp"
+    ],
+    "n_features": 66,
+    "metadata_columns": [
+      "label",
+      "source_dataset",
+      "attack_family",
+      "attack_category",
+      "timestamp"
+    ]
+  },
+  "model_contract": {
+    "contract_version": 3,
+    "alert_policy": "classifier_only",
+    "measurement_policy": "explicit_profile_v1",
+    "feature_profile": "universal_true_missing",
+    "classifier_backend": "xgboost",
+    "classifier_architecture": "gbtree",
+    "model_features": [
+      "numeric__src_port",
+      "numeric__dst_port",
+      "numeric__duration",
+      "numeric__fwd_packets",
+      "numeric__bwd_packets",
+      "numeric__flow_packets_per_sec",
+      "numeric__total_packets",
+      "numeric__fwd_packet_fraction",
+      "numeric__flow_iat_mean",
+      "numeric__flow_iat_std",
+      "numeric__flow_iat_max",
+      "numeric__flow_iat_min",
+      "numeric__syn_flag",
+      "numeric__ack_flag",
+      "numeric__rst_flag",
+      "numeric__fin_flag",
+      "protocol__protocol_hopopt",
+      "protocol__protocol_icmp",
+      "protocol__protocol_missing",
+      "protocol__protocol_tcp",
+      "protocol__protocol_udp"
+    ],
+    "numeric_clip": null,
+    "novelty_numeric_clip": 10.0,
+    "allow_nan": true,
+    "true_missing_to_nan": true,
+    "allow_unreliable_byte_flows": true,
+    "zero_byte_threshold": -0.9349414486730516,
+    "threshold": 0.3836305588483811,
+    "behavioral_guardrail": {
+      "enabled": true,
+      "low_threshold": -2.0,
+      "protocol_feature": "protocol__protocol_tcp",
+      "fwd_packet_fraction_max": -0.7,
+      "duration_max": 0.0,
+      "exclude_dst_ports": [
+        445
+      ]
+    },
+    "operating_points": {
+      "default_p05": 0.0,
+      "recommended_balanced": -0.3,
+      "calibrated_5pct_fpr": 5.275410652160645,
+      "calibrated_1pct_fpr": 6.089530467987061,
+      "macro_median_5pct_fpr": 0.3836305588483811,
+      "macro_median_2pct_fpr": 1.5720780193805697,
+      "macro_median_1pct_fpr": 3.1356198787689213,
+      "macro_weighted_1pct_fpr": 5.925939559936524,
+      "optimal_balanced": 5.275410652160645,
+      "optimal_flow_balanced": 1.2305684089660645
+    },
+    "novelty_threshold": 0.10803255438804626,
+    "artifact_sha256": {
+      "classifier.ubj": "0b16b74cf5f67cb82237780be93228e1063fbb95b7976830f23453718ae14032",
+      "preprocessor.joblib": "d5ae9ff1f80f6d04a88f8992d0e46d8da17da7a27a50f943073232f1f5b8ca2b",
+      "preprocessor.json": "4ae173d1c07ca2fc5fb5f11cbf34c00332061866db71d3e2331d0567580a627b"
+    }
+  },
+  "splits": {
+    "train": {
+      "role": "fit",
+      "path": "features\\train.parquet",
+      "rows": 25738740,
+      "row_groups": 786,
+      "footer_sha256": "35b4fe87aa365225ac74d5a5689a59f86f52ad1c15b5cb7a56b8cdbc37c185bd",
+      "development": true,
+      "read_policy": "allowed"
+    },
+    "selection": {
+      "role": "checkpoint_selection",
+      "path": "features\\selection.parquet",
+      "rows": 3855369,
+      "row_groups": 118,
+      "footer_sha256": "81ba44f77ba3050443d989b35e16022ddb73fb9e8bf58ac95262225295b6976d",
+      "development": true,
+      "read_policy": "allowed"
+    },
+    "calibration": {
+      "role": "threshold_calibration",
+      "path": "features\\calibration.parquet",
+      "rows": 2853150,
+      "row_groups": 88,
+      "footer_sha256": "56a27d96b59b4d86de286ee519ca62cf3789ccacd1564822cba75758f73f101c",
+      "development": true,
+      "read_policy": "allowed"
+    },
+    "test": {
+      "role": "final_test_read_once",
+      "path": "features\\test.parquet",
+      "rows": 2858816,
+      "row_groups": 88,
+      "footer_sha256": "4aae05a108315829f956f06a63c283aed037d120284cead58ffe18f04cd3b6cc",
+      "development": false,
+      "read_policy": "single_read"
+    },
+    "diagnostic": {
+      "role": "diagnostic_late_ton_development_exposed",
+      "path": "features\\diagnostic.parquet",
+      "rows": 3683624,
+      "row_groups": 113,
+      "footer_sha256": "3befb2796767d04c9a7dedae5d0f3916e54146d0dbe1de546f20a8e040d630c4",
+      "development": false,
+      "read_policy": "allowed"
+    },
+    "external_test": {
+      "role": "external_generalization_author_labels",
+      "path": "features\\external_test.parquet",
+      "rows": 49515,
+      "row_groups": 2,
+      "footer_sha256": "d400ee9572fcae4e9e6c8898949d8b03b106ebf0f38454ad51550851e0aafb8e",
+      "development": false,
+      "read_policy": "allowed"
+    }
+  },
+  "evaluation_protocol": {
+    "development_splits": [
+      "train",
+      "selection",
+      "calibration"
+    ],
+    "final_test_split": "test",
+    "diagnostic_split": "diagnostic",
+    "external_split": "external_test",
+    "test_read_policy": "single_read",
+    "threshold_policy": "external_frozen",
+    "frozen_threshold": 0.3836305588483811,
+    "guardrail": {
+      "enabled": true,
+      "low_threshold": -2.0,
+      "protocol_feature": "protocol__protocol_tcp",
+      "fwd_packet_fraction_max": -0.7,
+      "duration_max": 0.0,
+      "exclude_dst_ports": [
+        445
+      ]
+    },
+    "selection_rule": "selection split only; test is never used for checkpoint or threshold selection",
+    "calibration_rule": "calibration split only; operating point is frozen before test"
+  },
+  "leakage_policy": {
+    "hard_gate": "exact_full_row_overlap_across_splits == 0",
+    "reported_risks": [
+      "near_duplicate_feature_space_overlap",
+      "observation_grouped_not_capture_grouped_sources",
+      "development_exposed_diagnostic_and_test_captures",
+      "guardrail_cutoffs_developed_with_test_error_autopsies"
+    ],
+    "development_exposed": {
+      "diagnostic": "captures and labels informed earlier model and guardrail development",
+      "external_test": "PDMFC author labels contain a known inverted attacker-IP segment",
+      "test": "some captures were previously described as unseen and were used in miss autopsies"
+    }
+  },
+  "notes": []
+}
