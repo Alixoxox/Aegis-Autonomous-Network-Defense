@@ -43,3 +43,5 @@ Frozen `raw+scapy` autoencoder, threshold `0.049171` (selection benign 99th perc
 | External Enterprise (author labels) | 49,515 | 2.90% | 0.01% | 0.02% | 1.09% | 0.1216 |
 
 The autoencoder is a weak zero-day detector on the held-out diagnostic split (1.73% recall at a 1% FPR budget). Reported external labels are the inverted author labels, so external recall/F1 are not meaningful; non-attacker-specificity is 94.49%.
+
+Standalone bundle (no classifier): `models/neural/output/autoencoder_raw_scapy/`. Its contract sets `evaluation_head=novelty`, so `load_detector` returns `classifier=None` and `python models/neural/evaluate.py --detector-dir models/neural/output/autoencoder_raw_scapy --score-head novelty` reproduces the table above.

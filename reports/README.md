@@ -87,6 +87,13 @@ Primary `selection_global_fpr_1pct`; secondary `calibration_f1_max` (threshold i
 
 Zero-day diagnostic recall collapses to 1.73% (`raw+scapy`) at a 1% FPR budget; the secondary policy raises diagnostic F1 but pushes test FPR toward 50%. The autoencoder is not a viable standalone zero-day detector on this benchmark. Enterprise non-attacker FPR: 5.51% (`raw+scapy`).
 
+Standalone autoencoder bundle (no classifier, `evaluation_head=novelty`): `models/neural/output/autoencoder_raw_scapy/`. It loads with `classifier=None`, contains `novelty.pt`, the 66-feature contract and preprocessor, and was re-evaluated on 2026-12-14 to exactly the `raw+scapy` row above. Evaluate it with:
+
+```powershell
+python models/neural/evaluate.py `
+  --detector-dir models/neural/output/autoencoder_raw_scapy --score-head novelty
+```
+
 ---
 
 ## 5. Residual MLP matrix (66-feature universal contract)

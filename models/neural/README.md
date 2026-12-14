@@ -122,6 +122,8 @@ Measured on the frozen `data_repair_v5` splits with the bundled XGBoost classifi
 | Unseen Zero-Day Diagnostic | 3,683,624 | 79.10% | 1.73% | 3.39% | 2.93% | 0.7046 |
 | External Enterprise | 49,515 | 2.90% | 0.01% | 0.02% | 1.09% | 0.1216 |
 
+The standalone evaluable autoencoder bundle is `models/neural/output/autoencoder_raw_scapy/`: `novelty.pt`, a 66-feature contract with `evaluation_head=novelty`, and the preprocessor, with no classifier artifact. `load_detector` returns `classifier=None` for it, and `evaluate.py --score-head novelty` reproduced the test row above exactly on 2026-12-14.
+
 ### Dual head XGBoost + autoencoder (`hybrid_full`; behavioural-21 XGB threshold `1.206652`)
 
 | Partition | Rows | Precision | Recall | F1 | FPR | AUROC |
@@ -150,11 +152,14 @@ From the repository root, score a batch of features:
 import pyarrow.parquet as pq
 from models.neural.pipeline.core.inference import load_detector, predict_features
 
-detector = load_detector("models/neural/output/main/final_model")
+detector = load_detector("models/neural/output/autoencoder_raw_scapy")
 batch = next(pq.ParquetFile(
-    "data/preProcessing/outputs/general/features/test.parquet"
+    "data/data_repair_v5/features/test.parquet"
 ).iter_batches(batch_size=4096))
 predictions = predict_features(batch.to_pandas(), detector)
+
+# Autoencoder-only contract: score with reconstruction error, not the zeroed attack_score.
+anomaly = predictions["novelty_score"] >= detector["contract"]["novelty_threshold"]
 ```
 
 For production flow scoring with the Behavioral-21 Champion, use [models/xgboost_final/inference.py](file:///c:/Users/Sufyan_Ali/OneDrive/Desktop/code/fydp/models/xgboost_final/inference.py).

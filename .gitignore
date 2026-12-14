@@ -18,8 +18,6 @@ DMatrix*
 data/scapy/output/
 data/data_repair_*/
 models/base_logistic/output/
-models/neural/output/*
-!models/neural/output/audit/
 data/preProcessing/outputs/generalization_*/
 data/preProcessing/outputs/data_repair_*/
 .ipynb_checkpoints/

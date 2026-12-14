@@ -66,7 +66,7 @@ def score_values(values, classifier, novelty, names, batch_size=32768, numeric_c
     values = prepare_values(values, names, numeric_clip, allow_nan=allow_nan)
     if isinstance(classifier, nn.Module):
         classifier.eval()
-    else:
+    elif classifier is not None:
         from models.xgboost_final.tree_utils import score_tree
     if novelty is not None:
         novelty.eval()
@@ -79,12 +79,14 @@ def score_values(values, classifier, novelty, names, batch_size=32768, numeric_c
                 ae_x = torch.clamp(ae_x, -float(novelty_numeric_clip), float(novelty_numeric_clip))
             if isinstance(classifier, nn.Module):
                 scores.append(classifier(ae_x).flatten().numpy().astype(np.float64))
-            else:
+            elif classifier is not None:
                 tree_names = list(classifier.feature_names or names)
                 tree_values = x.numpy()
                 if tree_names != list(names):
                     tree_values = tree_values[:, [names.index(n) for n in tree_names]]
                 scores.append(score_tree(classifier, tree_values, tree_names, numeric_clip=numeric_clip, allow_nan=allow_nan))
+            else:
+                scores.append(np.zeros(len(x), dtype=np.float64))
             if novelty is not None:
                 errors.append((novelty(ae_x) - ae_x).square().mean(1).numpy().astype(np.float64))
             else:
@@ -114,16 +116,19 @@ def load_detector(folder):
         raise ValueError('Unknown classifier backend')
     architecture = contract.get('classifier_architecture', 'gbtree' if backend == 'xgboost' else 'mlp')
     if backend == 'mlp':
-        if architecture not in ('mlp', 'residual_mlp', 'conv1d', 'transformer', 'gru', 'snn', 'gnn'):
+        if architecture not in ('mlp', 'residual_mlp', 'conv1d', 'transformer', 'gru', 'snn', 'gnn', 'autoencoder'):
             raise ValueError('Unknown or incompatible classifier architecture')
     elif architecture not in (None, 'gbtree', 'mlp'):
         raise ValueError('Unknown or incompatible classifier architecture')
-    required = {'classifier.pt' if backend == 'mlp' else 'classifier.ubj',
-                'preprocessor.joblib', 'preprocessor.json'}
+    novelty_only = (contract.get('evaluation_head') == 'novelty'
+                    and 'novelty.pt' in contract.get('artifact_sha256', {}))
+    required = {'preprocessor.joblib', 'preprocessor.json'}
+    if not novelty_only:
+        required.add('classifier.pt' if backend == 'mlp' else 'classifier.ubj')
     if 'novelty.pt' in contract.get('artifact_sha256', {}):
         required.add('novelty.pt')
     if not required.issubset(contract['artifact_sha256']):
-        raise ValueError('Incomplete classifier artifact hashes')
+        raise ValueError('Incomplete detector artifact hashes')
     manifest = json.loads((folder / 'preprocessor.json').read_text(encoding='utf-8'))
     if bool(contract.get('context_requirements', {}).get('enabled', False)) != bool(manifest.get('include_context', False)):
         raise ValueError('Preprocessor context requirements differ from detector contract')
@@ -154,7 +159,10 @@ def load_detector(folder):
     for name, digest in contract['artifact_sha256'].items():
         if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
             raise ValueError(f'Artifact fingerprint mismatch: {name}')
-    if backend == 'mlp':
+    classifier = None
+    if novelty_only:
+        pass
+    elif backend == 'mlp':
         classifier = build_classifier(len(names), architecture)
         clf_state = torch.load(folder / 'classifier.pt', map_location='cpu', weights_only=True)
         if isinstance(clf_state, dict) and 'model' in clf_state:
