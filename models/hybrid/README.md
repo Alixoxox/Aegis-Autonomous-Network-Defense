@@ -37,8 +37,8 @@ XGBoost Head      Autoencoder Head
 from models.hybrid import load_hybrid_detector
 
 # Load bundle containing classifier.ubj, novelty.pt, and contract.json.
-# Verified 66-feature bundle (behavioural-21 tree + 66-feature AE):
-detector = load_hybrid_detector("results/trained_models/neural/autoencoder/raw_scapy/hybrid_bundle")
+# Verified 66-feature bundle committed with this package:
+detector = load_hybrid_detector("models/hybrid/bundle")
 
 # Predict network flow features
 result = detector.predict(flow_dataframe, alert_policy="hybrid_full")

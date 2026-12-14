@@ -154,7 +154,7 @@ Measured with `models/hybrid/engine.py` (`load_hybrid_detector` + `predict_hybri
 
 **Selected heads.** Both heads are the best variant in their family by primary-policy test F1: XGBoost `raw+scapy` (57.41% pre-guardrail, 93.01% diagnostic) and autoencoder `raw+scapy` (38.55%). The XGBoost alternates trade primary F1 for other axes: `raw+aug` has the highest test AUROC (0.9776) and `raw+scapy+aug` the best external F1 (2.10%), so neither replaces `raw+scapy` on the primary ranking.
 
-**Engine verification (2026-12-14, this branch).** The bundle artifacts are byte-identical to the trained frozen checkpoints used in the matrix:
+**Engine verification (2026-12-14, this branch).** The verified bundle is committed at `models/hybrid/bundle/`. Its artifacts are byte-identical to the trained frozen checkpoints used in the matrix:
 
 | Head | Bundle file | SHA-256 | Identical source |
 | :--- | :--- | :--- | :--- |
