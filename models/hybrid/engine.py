@@ -195,8 +195,13 @@ def predict_hybrid(
     else:
         raw_values = frame[names].to_numpy()
 
-    # Branch 1: Supervised XGBoost Head (Log-Odds)
-    scores = score_tree(classifier, raw_values, names, numeric_clip=clip, allow_nan=allow_nan)
+    # Branch 1: Supervised XGBoost Head (Log-Odds). The tree may use a feature
+    # subset of the contract (e.g. behavioural-21) while the autoencoder uses all 66.
+    tree_names = list(classifier.feature_names or names)
+    tree_values = raw_values
+    if tree_names != list(names):
+        tree_values = raw_values[:, [names.index(n) for n in tree_names]]
+    scores = score_tree(classifier, tree_values, tree_names, numeric_clip=clip, allow_nan=allow_nan)
 
     # Primary detection threshold
     threshold = float(contract.get("threshold", 0.3836305588483811))

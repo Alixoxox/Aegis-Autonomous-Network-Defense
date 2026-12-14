@@ -69,10 +69,10 @@ The first command prepares feature files. The second resumes full-row training i
 
 | Component | Architecture | Role |
 | :--- | :--- | :--- |
-| **MLP** | 65 -> 128 -> 64 -> 32 -> 1; LayerNorm, ReLU, dropout 0.1 | Supervised binary attack decision |
-| **Autoencoder** | 65 -> 64 -> 16 -> 64 -> 65; ReLU hidden layers | Reconstruction-error novelty flag, trained on benign rows only |
+| **MLP** | 66 -> 128 -> 2 residual blocks -> 1; LayerNorm, ReLU, dropout 0.1 | Supervised binary attack decision |
+| **Autoencoder** | 66 -> 64 -> 16 -> 64 -> 66; ReLU hidden layers, linear output | Reconstruction-error novelty flag, trained on benign rows only |
 
-The preprocessor supplies 30 scaled numeric features, 30 missingness indicators, and five protocol columns. Numeric model inputs are clipped to `[-10, 10]` during training and inference.
+The preprocessor supplies 30 scaled numeric features, 30 missingness indicators, and six protocol columns. Numeric model inputs are clipped to `[-10, 10]` during training and inference.
 
 The MLP and autoencoder are trained independently. The autoencoder neither feeds embeddings into the MLP nor changes its binary predictions. `attack_score` is an uncalibrated logit; `novelty_score` is reconstruction MSE.
 
@@ -112,13 +112,33 @@ This prepares repair inputs, trains or resumes both neural models, evaluates par
 
 ## Evaluation Snapshot
 
-Saved `output/main/comparison.csv` binary MLP metrics:
+Measured on the frozen `data_repair_v5` splits with the bundled XGBoost classifier and the trained 66-feature autoencoder. The earlier 92%/93% MLP snapshot is not reproduced by the frozen matrix (see `docs/verification_report.md` §13.3).
 
-| Partition | Rows | Accuracy | Precision | Attack Recall | F1 | False-Positive Rate |
+### Autoencoder head (`raw+scapy`, threshold `0.049171`, selection benign 99th percentile)
+
+| Partition | Rows | Precision | Recall | F1 | FPR | AUROC |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Validation | 6,702,074 | 90.85% | 99.32% | 86.02% | 92.19% | 1.00% |
-| Test | 6,702,720 | 92.78% | 99.37% | 88.55% | 93.65% | 0.84% |
-| Unseen Test | 1,117,007 | 82.44% | 76.52% | 28.95% | 42.01% | 2.50% |
+| In-Distribution Test | 2,858,816 | 68.63% | 26.80% | 38.55% | 2.37% | 0.8481 |
+| Unseen Zero-Day Diagnostic | 3,683,624 | 79.10% | 1.73% | 3.39% | 2.93% | 0.7046 |
+| External Enterprise | 49,515 | 2.90% | 0.01% | 0.02% | 1.09% | 0.1216 |
+
+### Dual head XGBoost + autoencoder (`hybrid_full`; behavioural-21 XGB threshold `1.206652`)
+
+| Partition | Rows | Precision | Recall | F1 | FPR | AUROC |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| In-Distribution Test | 2,858,816 | 80.65% | 89.94% | 85.04% | 4.17% | 0.9740 |
+| Unseen Zero-Day Diagnostic | 3,683,624 | 98.49% | 88.12% | 93.02% | 8.66% | 0.9494 |
+| External Enterprise | 49,515 | 70.51% | 50.88% | 59.11% | 64.47% | 0.5168 |
+
+### XGBoost classifier only (guardrail included)
+
+| Partition | Rows | Precision | Recall | F1 | FPR |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| In-Distribution Test | 2,858,816 | 89.67% | 83.30% | 86.36% | 1.85% |
+| Unseen Zero-Day Diagnostic | 3,683,624 | 98.89% | 88.01% | 93.13% | 6.33% |
+| External Enterprise | 49,515 | 70.83% | 50.87% | 59.21% | 63.47% |
+
+External rows use the inverted author labels; non-attacker enterprise FPR is 5.51% for the autoencoder, 8.56% for `hybrid_full`, and 3.23% for classifier-only. `hybrid_conservative` matches classifier-only within 0.05 pp. The `residual_mlp` and `transformer` bundles are queued for retraining; their earlier headline numbers are not reproduced by the frozen matrix.
 
 ---
 

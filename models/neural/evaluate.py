@@ -36,6 +36,10 @@ def parse_args():
     parser.add_argument("--alert-policy", type=str, default=None,
                         choices=["classifier_only", "hybrid_full", "hybrid_conservative"],
                         help="Override detector alert policy")
+    parser.add_argument("--score-head", type=str, default="auto",
+                        choices=["auto", "classifier", "novelty"],
+                        help="Which head to benchmark: classifier logit, autoencoder reconstruction error, "
+                             "or auto (novelty for autoencoder bundles)")
     parser.add_argument("--test-path", type=str,
                         default="data/data_repair_v5/features/test.parquet",
                         help="Path to in-distribution test parquet")
@@ -75,12 +79,47 @@ def compute_binary_metrics(y_true, y_pred, scores):
     }
 
 
-def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path, alert_policy=None):
+def build_feature_frame(table, contract, names):
+    """Apply exactly the contract's preprocessing (true-missing conversion is opt-in)."""
+    return apply_true_missingness(
+        table,
+        names,
+        numeric_clip=contract.get('numeric_clip'),
+        true_missing_to_nan=bool(contract.get('true_missing_to_nan', False)),
+        zero_byte_threshold=contract.get('zero_byte_threshold'),
+        mask_zero_bytes=bool(contract.get('mask_zero_bytes', False)),
+    )
+
+
+def resolve_evaluation_head(contract, override='auto'):
+    """Select the scored head, its calibrated cutoff, and the score column.
+
+    Autoencoder bundles pair the novelty head with a copied supervised head, so the
+    classifier logit threshold must not be applied to reconstruction error. The
+    `evaluation_head` contract field marks such bundles explicitly.
+    """
+    novelty_thr = contract.get('novelty_threshold')
+    if override == 'auto':
+        head = 'novelty' if (contract.get('evaluation_head') == 'novelty'
+                             or 'autoencoder' in str(contract.get('classifier_architecture', ''))) else 'classifier'
+    else:
+        head = override
+    if head == 'novelty' and novelty_thr is None:
+        raise ValueError('Bundle has no novelty_threshold for autoencoder evaluation')
+    if head == 'novelty':
+        return head, float(novelty_thr), 'novelty_score'
+    return head, float(contract.get('threshold', 0.0)), 'attack_score'
+
+
+def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path, alert_policy=None,
+                    score_head='auto'):
     detector_path = Path(detector_dir)
     det = load_detector(detector_path)
     contract = det['contract']
     names = contract['model_features']
-    thr = float(contract.get('threshold', contract.get('novelty_threshold', 0.0)))
+    head, thr, score_key = resolve_evaluation_head(contract, score_head)
+    if head == 'novelty' and det.get('novelty') is None:
+        raise ValueError('Novelty head requested but bundle has no autoencoder weights')
     arch = contract.get('classifier_architecture', 'residual_mlp')
     if alert_policy:
         det['contract']['alert_policy'] = alert_policy
@@ -88,11 +127,12 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path, aler
     has_novelty = det.get('novelty') is not None or (detector_path / 'novelty.pt').exists()
 
     print("=" * 80)
-    print(f"AEGIS BENCHMARK EVALUATION: {arch.upper()} (Hybrid Alerting: {policy})")
+    print(f"AEGIS BENCHMARK EVALUATION: {arch.upper()} [head={head}] (Alert Policy: {policy})")
     print("=" * 80)
     print(f"Loaded Bundle       : {detector_path}")
     print(f"Architecture        : {arch}")
-    print(f"Primary Threshold   : {thr:.6f}")
+    print(f"Evaluated Head      : {head}")
+    print(f"Primary Threshold   : {thr:.6f} ({score_key})")
     print(f"Alert Policy        : {policy}")
     print(f"Novelty Autoencoder : {'Active' if has_novelty else 'None'}")
     print(f"Feature Count       : {len(names)}")
@@ -106,11 +146,14 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path, aler
     if Path(test_path).exists():
         tbl_test = pq.read_table(test_path)
         y_test = tbl_test.column('label').to_numpy().astype(np.int8)
-        x_test_mat = apply_true_missingness(tbl_test, names, true_missing_to_nan=True)
+        x_test_mat = build_feature_frame(tbl_test, contract, names)
         df_test = pd.DataFrame(x_test_mat, columns=names)
         res_test = predict_features(df_test, det)
-        pred_t = res_test['alert'].to_numpy().astype(bool) if 'alert' in res_test.columns else res_test['label'].to_numpy().astype(bool)
-        s_test = res_test['attack_score'].to_numpy()
+        s_test = res_test[score_key].to_numpy()
+        if head == 'novelty':
+            pred_t = s_test >= thr
+        else:
+            pred_t = res_test['alert'].to_numpy().astype(bool) if 'alert' in res_test.columns else res_test['label'].to_numpy().astype(bool)
         results['test'] = compute_binary_metrics(y_test, pred_t, s_test)
         if 'alert_level' in res_test.columns:
             tier_distributions['test'] = res_test['alert_level'].value_counts().to_dict()
@@ -121,11 +164,14 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path, aler
     if Path(diag_path).exists():
         tbl_diag = pq.read_table(diag_path)
         y_diag = tbl_diag.column('label').to_numpy().astype(np.int8)
-        x_diag_mat = apply_true_missingness(tbl_diag, names, true_missing_to_nan=True)
+        x_diag_mat = build_feature_frame(tbl_diag, contract, names)
         df_diag = pd.DataFrame(x_diag_mat, columns=names)
         res_diag = predict_features(df_diag, det)
-        pred_d = res_diag['alert'].to_numpy().astype(bool) if 'alert' in res_diag.columns else res_diag['label'].to_numpy().astype(bool)
-        s_diag = res_diag['attack_score'].to_numpy()
+        s_diag = res_diag[score_key].to_numpy()
+        if head == 'novelty':
+            pred_d = s_diag >= thr
+        else:
+            pred_d = res_diag['alert'].to_numpy().astype(bool) if 'alert' in res_diag.columns else res_diag['label'].to_numpy().astype(bool)
         results['diagnostic'] = compute_binary_metrics(y_diag, pred_d, s_diag)
         if 'alert_level' in res_diag.columns:
             tier_distributions['diagnostic'] = res_diag['alert_level'].value_counts().to_dict()
@@ -137,10 +183,13 @@ def evaluate_bundle(detector_dir, test_path, diag_path, ext_path, can_path, aler
         tbl_ext = pq.read_table(ext_path)
         tbl_can = pq.read_table(can_path)
         src_ips = np.array(tbl_can.column('src_ip').to_pylist())
-        x_ext_mat = apply_true_missingness(tbl_ext, names, true_missing_to_nan=True)
+        x_ext_mat = build_feature_frame(tbl_ext, contract, names)
         df_ext = pd.DataFrame(x_ext_mat, columns=names)
         res_ext = predict_features(df_ext, det)
-        pred_e = res_ext['alert'].to_numpy().astype(bool) if 'alert' in res_ext.columns else res_ext['label'].to_numpy().astype(bool)
+        if head == 'novelty':
+            pred_e = res_ext[score_key].to_numpy() >= thr
+        else:
+            pred_e = res_ext['alert'].to_numpy().astype(bool) if 'alert' in res_ext.columns else res_ext['label'].to_numpy().astype(bool)
 
         is_attacker = (src_ips == '192.168.61.51')
         benign_spec = float((~pred_e[~is_attacker]).sum() / (~is_attacker).sum()) if (~is_attacker).sum() > 0 else 0.0
@@ -194,6 +243,7 @@ def main():
         ext_path=args.ext_path,
         can_path=args.can_path,
         alert_policy=args.alert_policy,
+        score_head=args.score_head,
     )
 
 

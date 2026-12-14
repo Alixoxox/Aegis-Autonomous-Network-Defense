@@ -432,6 +432,7 @@ def run_training(args):
                         'exclude_dst_ports': [445]
                     },
                 }
+            contract['evaluation_head'] = 'novelty'
             contract['artifact_sha256'] = {
                 k: hashlib.sha256(v.read_bytes()).hexdigest()
                 for k, v in artifacts_to_hash.items()

@@ -80,7 +80,11 @@ def score_values(values, classifier, novelty, names, batch_size=32768, numeric_c
             if isinstance(classifier, nn.Module):
                 scores.append(classifier(ae_x).flatten().numpy().astype(np.float64))
             else:
-                scores.append(score_tree(classifier, x.numpy(), names, numeric_clip=numeric_clip, allow_nan=allow_nan))
+                tree_names = list(classifier.feature_names or names)
+                tree_values = x.numpy()
+                if tree_names != list(names):
+                    tree_values = tree_values[:, [names.index(n) for n in tree_names]]
+                scores.append(score_tree(classifier, tree_values, tree_names, numeric_clip=numeric_clip, allow_nan=allow_nan))
             if novelty is not None:
                 errors.append((novelty(ae_x) - ae_x).square().mean(1).numpy().astype(np.float64))
             else:

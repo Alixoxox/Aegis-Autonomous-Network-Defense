@@ -82,8 +82,12 @@ models/
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Approach 1** | Logistic Regression (`models/base_logistic/`) | ~42.3% | > 15.0% | < 30.0% | < 10.0% | Linear boundaries fail on multi-modal flow distributions. |
 | **Approach 2** | 35-feat XGBoost (`models/xgb_study/`) | ~79.6% | ~3.68% | ~84.1% | ~11.7% | Byte counters cause capture shortcut memorization. |
-| **Approach 3** | PyTorch Autoencoder (`models/neural/`) | ~71.2% | ~8.45% | ~68.4% | ~45.0% | High false alarm spikes on rare benign enterprise traffic. |
+| **Approach 3** | PyTorch Autoencoder (`models/neural/`), 66-feat raw+scapy | 26.8% | 2.37% | 1.73% | ~0.01% | Reconstruction-error novelty fails to separate zero-day attacks; rejected as a standalone detector. |
 | **Approach 4** | **Behavioral-21 Champion (`models/champion/`)** | **84.51%** | **2.58%** | **92.55%** | **99.50%** | **Optimal balance of ultra-low FPR and zero-day detection.** |
+
+Approach 3 is the measured frozen matrix result (`models/neural/output/.../raw_scapy`, threshold `0.049171` = selection-benign 99th percentile, test AUROC 0.8481). The previous ~71.2% / ~8.45% / ~68.4% / ~45.0% figures were never produced by any run.
+
+Every model family (XGBoost, autoencoder, residual MLP, transformer, champion, XGB+AE hybrid, LSTM) with full per-variant stats and protocol caveats is tabulated in [`reports/README.md`](../reports/README.md).
 
 ---
 
