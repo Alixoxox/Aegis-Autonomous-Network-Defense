@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { Play, Square, FileCode, Terminal } from "lucide-react";
-import type { FlowRecord, SimulationScenario, SimulationStatus } from "../types/aegis";
+import type { FlowRecord, MonitoringStatus, SimulationScenario, SimulationStatus } from "../types/aegis";
 import { api } from "../services/api";
 import { SelectField } from "../components/SelectField";
 
 interface Props {
   scenarios: SimulationScenario[];
   simStatus: SimulationStatus | null;
+  monitoring: MonitoringStatus | null;
   onRefreshStatus: () => void;
 }
 
-export function TrafficSimulationPage({ scenarios, simStatus, onRefreshStatus }: Props) {
+export function TrafficSimulationPage({ scenarios, simStatus, monitoring, onRefreshStatus }: Props) {
   const [category, setCategory] = useState<"attack" | "benign">("attack");
   const filtered = scenarios.filter((s) => s.category === category);
   const [scenarioId, setScenarioId] = useState<string>("port_scan");
@@ -84,6 +85,8 @@ export function TrafficSimulationPage({ scenarios, simStatus, onRefreshStatus }:
   };
 
   const metrics = simStatus?.metrics;
+  const captureActive = monitoring?.status === "running" || monitoring?.status === "paused";
+  const blockedByWifi = captureActive && !!monitoring?.interface && !monitoring.interface.is_loopback;
 
   return (
     <div className="space-y-6">
@@ -114,6 +117,12 @@ export function TrafficSimulationPage({ scenarios, simStatus, onRefreshStatus }:
             </button>
           </div>
         </div>
+
+        {blockedByWifi && (
+          <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300">
+            Traffic Simulation is disabled while {monitoring?.interface?.name ?? "Wi-Fi"} capture is active. Stop capture in Live Monitoring, then run the simulation.
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
           <div className="md:col-span-5">
@@ -188,7 +197,7 @@ export function TrafficSimulationPage({ scenarios, simStatus, onRefreshStatus }:
             {!simStatus?.running ? (
               <button
                 onClick={handleStart}
-                disabled={busy}
+                disabled={busy || blockedByWifi}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-sm font-medium"
               >
                 <Play className="w-4 h-4" />

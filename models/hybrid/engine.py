@@ -250,6 +250,8 @@ def predict_hybrid(
         proto_name = guardrail.get("protocol_feature", "protocol__protocol_tcp")
         dur_max = guardrail.get("duration_max", None)
         exclude_ports = guardrail.get("exclude_dst_ports", None)
+        exclude_src_ports = guardrail.get("exclude_src_ports") or []
+        raw_frac_max = guardrail.get("raw_fwd_packet_fraction_max")
 
         tcp_idx = names.index(proto_name) if proto_name in names else None
         frac_idx = names.index("numeric__fwd_packet_fraction") if "numeric__fwd_packet_fraction" in names else None
@@ -264,8 +266,16 @@ def predict_hybrid(
             if dur_idx is not None:
                 guard_cond = guard_cond & (raw_values[:, dur_idx] <= float(dur_max))
 
+            source_df = raw_context if raw_context is not None else frame
+            if raw_frac_max is not None and {"fwd_packets", "bwd_packets"}.issubset(source_df.columns):
+                fwd = pd.to_numeric(source_df["fwd_packets"], errors="coerce").to_numpy(dtype=np.float64)
+                bwd = pd.to_numeric(source_df["bwd_packets"], errors="coerce").to_numpy(dtype=np.float64)
+                total = fwd + bwd
+                valid = np.isfinite(fwd) & np.isfinite(bwd) & (total > 0)
+                raw_frac = fwd / np.where(valid, total, 1.0)
+                guard_cond = guard_cond & valid & (raw_frac <= float(raw_frac_max))
+
             if exclude_ports:
-                source_df = raw_context if raw_context is not None else frame
                 if "dst_port" in source_df.columns:
                     ports = pd.to_numeric(source_df["dst_port"], errors="coerce")
                     guard_cond = guard_cond & (~ports.isin(exclude_ports).to_numpy())
@@ -273,6 +283,10 @@ def predict_hybrid(
                     for p in exclude_ports:
                         target_z = (p - 10729.013605496308) / 18345.44973036683
                         guard_cond = guard_cond & ~(np.abs(raw_values[:, dst_idx] - target_z) < 1e-3)
+
+            if exclude_src_ports and "src_port" in source_df.columns:
+                src_ports = pd.to_numeric(source_df["src_port"], errors="coerce")
+                guard_cond = guard_cond & (~src_ports.isin(exclude_src_ports).to_numpy())
 
             attack = attack | guard_cond
 

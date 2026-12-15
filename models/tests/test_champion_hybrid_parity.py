@@ -1,5 +1,6 @@
 """Parity, missing-indicator, novelty-head, and schema validation tests for Champion & Hybrid inference."""
 
+import copy
 import hashlib
 from pathlib import Path
 import unittest
@@ -140,6 +141,46 @@ class ChampionHybridParityTests(unittest.TestCase):
         res_ext = predict_flows_hybrid(self.hybrid, extreme, alert_policy="hybrid_full")
         self.assertTrue(bool(res_ext["is_unknown"].iloc[0]))
         self.assertTrue(bool(res_ext["alert"].iloc[0]))
+
+    def test_behavioral_guardrail_excludes_inbound_https_and_requires_one_sided_flow(self):
+        flows = pd.DataFrame([
+            {
+                "src_port": 443,
+                "dst_port": 53392,
+                "protocol": "tcp",
+                "duration": 0.5706,
+                "fwd_packets": 8,
+                "bwd_packets": 8,
+                "flow_packets_per_sec": 4.42,
+                "syn_flag": 0,
+                "ack_flag": 16,
+                "rst_flag": 0,
+                "fin_flag": 2,
+            },
+            {
+                "src_port": 55000,
+                "dst_port": 8080,
+                "protocol": "tcp",
+                "duration": 0.4,
+                "fwd_packets": 1,
+                "bwd_packets": 5,
+                "flow_packets_per_sec": 15.0,
+                "syn_flag": 0,
+                "ack_flag": 5,
+                "rst_flag": 0,
+                "fin_flag": 0,
+            },
+        ])
+        champion = copy.deepcopy(self.champion)
+        champion["contract"]["threshold"] = 100.0
+        hybrid = copy.deepcopy(self.hybrid)
+        hybrid.contract["threshold"] = 100.0
+
+        champ_labels = predict_flows(flows, champion)["label"].tolist()
+        hybrid_labels = predict_flows_hybrid(hybrid, flows, alert_policy="classifier_only")["label"].tolist()
+
+        self.assertEqual(champ_labels, [0, 1])
+        self.assertEqual(hybrid_labels, [0, 1])
 
     def test_empty_and_invalid_schema_validation(self):
         empty = _sample_flows().iloc[0:0]

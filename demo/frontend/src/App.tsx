@@ -303,6 +303,7 @@ export default function App() {
                 <TrafficSimulationPage
                   scenarios={scenarios}
                   simStatus={simStatus}
+                  monitoring={monitoring}
                   onRefreshStatus={loadAll}
                 />
               )}

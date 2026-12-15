@@ -18,6 +18,7 @@ export function FlowInspectorDrawer({ flow, xgbThreshold, noveltyThreshold, onCl
   const novThr = noveltyThreshold ?? 0.108;
   const novPct = novScore !== null ? Math.max(0, Math.min(100, (novScore / (novThr * 3)) * 100)) : 0;
   const novThrPct = Math.max(0, Math.min(100, (novThr / (novThr * 3)) * 100));
+  const guardrailOverride = flow.predicted_label === 1 && flow.attack_score < xgbThreshold;
 
   const features: Array<[string, string]> = [
     ["Timestamp", flow.timestamp ?? "—"],
@@ -93,9 +94,21 @@ export function FlowInspectorDrawer({ flow, xgbThreshold, noveltyThreshold, onCl
               />
             </div>
             <div className="flex justify-between text-[11px] font-mono text-[#94A3B8] mt-1.5 tabular-nums">
-              <span>Decision: {flow.predicted_label === 1 ? "Known Threat" : "Benign"}</span>
+              <span>
+                Decision:{" "}
+                {flow.predicted_label === 1
+                  ? guardrailOverride
+                    ? "Known Threat (guardrail override)"
+                    : "Known Threat"
+                  : "Benign"}
+              </span>
               <span>Cutoff: {xgbThreshold.toFixed(4)}</span>
             </div>
+            {guardrailOverride && (
+              <p className="text-[11px] text-amber-400 mt-1.5">
+                Score is below cutoff; the short one-sided TCP behavioral guardrail flagged this flow.
+              </p>
+            )}
           </div>
 
           <div className="p-4 rounded-lg bg-[#151C24] border border-[#232D3B]">

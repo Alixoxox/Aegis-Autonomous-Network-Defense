@@ -71,6 +71,8 @@ class DecisionPolicy:
         protocol_feature = guardrail.get("protocol_feature", "protocol__protocol_tcp")
         duration_max = guardrail.get("duration_max")
         excluded_ports = guardrail.get("exclude_dst_ports") or []
+        excluded_src_ports = guardrail.get("exclude_src_ports") or []
+        raw_fraction_max = guardrail.get("raw_fwd_packet_fraction_max")
 
         tcp_index = names.index(protocol_feature) if protocol_feature in names else None
         fraction_index = (
@@ -99,6 +101,14 @@ class DecisionPolicy:
         if duration_index is not None:
             condition &= raw[:, duration_index] <= float(duration_max)
 
+        if raw_fraction_max is not None and {"fwd_packets", "bwd_packets"}.issubset(frame.columns):
+            fwd = pd.to_numeric(frame["fwd_packets"], errors="coerce").to_numpy(dtype=np.float64)
+            bwd = pd.to_numeric(frame["bwd_packets"], errors="coerce").to_numpy(dtype=np.float64)
+            total = fwd + bwd
+            valid = np.isfinite(fwd) & np.isfinite(bwd) & (total > 0)
+            raw_fraction = fwd / np.where(valid, total, 1.0)
+            condition &= valid & (raw_fraction <= float(raw_fraction_max))
+
         if excluded_ports:
             if "dst_port" in frame.columns:
                 ports = pd.to_numeric(frame["dst_port"], errors="coerce").to_numpy()
@@ -107,6 +117,10 @@ class DecisionPolicy:
                 for port in excluded_ports:
                     target = (float(port) - DST_PORT_MEAN) / DST_PORT_STD
                     condition &= ~(np.abs(raw[:, dst_index] - target) < 1e-3)
+
+        if excluded_src_ports and "src_port" in frame.columns:
+            src_ports = pd.to_numeric(frame["src_port"], errors="coerce").to_numpy()
+            condition &= ~np.isin(src_ports, excluded_src_ports)
         return condition
 
 

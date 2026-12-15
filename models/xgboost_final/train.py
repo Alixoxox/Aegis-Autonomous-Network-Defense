@@ -891,8 +891,10 @@ def train_and_evaluate(
         'low_threshold': -2.0,
         'protocol_feature': 'protocol__protocol_tcp',
         'fwd_packet_fraction_max': -0.7,
+        'raw_fwd_packet_fraction_max': 0.25,
         'duration_max': 0.0,
         'exclude_dst_ports': [445],
+        'exclude_src_ports': [80, 443],
     } if enable_behavioral_guardrail else {'enabled': False}
     contract = {
         'contract_version': 3,
