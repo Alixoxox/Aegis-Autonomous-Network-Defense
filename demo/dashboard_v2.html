@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AEGIS | Network Defense</title>
+<style>
+:root {
+  --bg:#0b1118; --panel:#111b25; --panel2:#15222e;
+  --line:#243342; --text:#e6edf3; --muted:#8798a8;
+  --green:#54d6a0; --red:#f07878; --amber:#e9bd70;
+  --blue:#75aef5;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+ font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}
+.app{display:flex;min-height:100vh}
+.sidebar{width:225px;background:#0d151e;border-right:1px solid var(--line);
+ padding:25px 16px;display:flex;flex-direction:column;flex-shrink:0}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px 30px}
+.brand-mark{width:34px;height:34px;border:1px solid #397e69;border-radius:10px;
+ display:grid;place-items:center;color:var(--green);font-weight:800}
+.brand strong{letter-spacing:2px;font-size:15px}
+.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.5px;margin-top:3px}
+.nav-label{font-size:10px;color:#607181;letter-spacing:1.5px;padding:14px 10px 8px}
+.nav{display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:8px;
+ color:#9aabba;font-size:13px;margin:2px 0}
+.nav.active{background:#193027;color:#80dfb6}
+.nav .ico{width:18px;text-align:center;font-size:15px}
+.side-bottom{margin-top:auto;border-top:1px solid var(--line);padding:18px 8px 0}
+.status-dot{display:inline-block;width:7px;height:7px;background:var(--green);
+ border-radius:50%;margin-right:7px}
+.side-bottom small{color:var(--muted);font-size:11px}
+.main{flex:1;min-width:0;padding:28px 32px 40px;max-width:1700px;margin:auto;width:100%}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:25px}
+.eyebrow{font-size:10px;color:var(--green);letter-spacing:2px;font-weight:700}
+h1{font-size:25px;margin:6px 0 4px;letter-spacing:-.7px}
+.sub{font-size:12px;color:var(--muted)}
+.top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{font-size:10px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);
+ color:var(--muted);letter-spacing:.5px}
+.pill.replay{color:var(--amber);border-color:#665333;background:#302819}
+.pill.pending{color:var(--red);border-color:#684343;background:#2b1e21}
+.notice{border:1px solid #655333;background:#211f19;border-radius:9px;
+ padding:12px 15px;color:#d9c49b;font-size:12px;line-height:1.6;margin-bottom:20px}
+.notice b{color:#f0d18f}
+.section-head{display:flex;align-items:center;justify-content:space-between;
+ margin:25px 0 12px;gap:12px}
+.section-head h2{font-size:14px;margin:0;font-weight:650}
+.section-head span{font-size:11px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:17px}
+.kpi-label{font-size:11px;color:var(--muted)}
+.kpi-value{font-size:27px;font-weight:650;margin:12px 0 5px;letter-spacing:-.7px}
+.kpi-foot{font-size:10px;color:var(--muted)}
+.green{color:var(--green)} .red{color:var(--red)} .amber{color:var(--amber)}
+.blue{color:var(--blue)}
+.two{display:grid;grid-template-columns:1.35fr 1fr;gap:13px}
+.chart-card{min-height:260px}
+.chart-title{font-size:12px;font-weight:600;margin-bottom:5px}
+.chart-sub{font-size:10px;color:var(--muted);margin-bottom:15px}
+canvas{width:100%;height:190px;display:block}
+.family-list{display:flex;flex-direction:column;gap:13px;margin-top:20px}
+.family-row{display:grid;grid-template-columns:105px 1fr 35px;gap:9px;align-items:center;font-size:11px}
+.track{height:7px;background:#243442;border-radius:10px;overflow:hidden}
+.fill{height:100%;background:#54b99a;border-radius:10px}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input,select{background:#0d1721;border:1px solid var(--line);color:var(--text);
+ border-radius:7px;padding:9px 11px;font-size:11px;outline:none}
+input{min-width:190px}
+input:focus,select:focus{border-color:#4a9e7e}
+.btn{border:1px solid var(--line);background:#182632;color:var(--text);
+ border-radius:7px;padding:9px 13px;font-size:11px;cursor:pointer}
+.btn:hover{border-color:#4b9b7e}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:11px}
+th{text-align:left;color:#8495a5;font-weight:550;background:#101923}
+th,td{padding:12px 13px;border-bottom:1px solid #22303c;white-space:nowrap}
+td{color:#cbd5df}
+tr:hover td{background:#17232e}
+.tag{padding:4px 7px;border-radius:5px;font-size:9px;letter-spacing:.4px}
+.tag.attack{background:#382326;color:#f08d8d}
+.tag.benign{background:#19352c;color:#78d6aa}
+.tag.test{background:#1c2e40;color:#8ebcf2}
+.tag.unseen{background:#342d20;color:#e8c47e}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.empty{padding:30px;text-align:center;color:var(--muted);font-size:12px}
+.footer{color:#657687;font-size:10px;margin-top:22px;text-align:center}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:750px){
+ .sidebar{width:62px;padding:20px 8px}.brand{padding:0 5px 25px}
+ .brand strong,.brand small,.nav-label,.nav span:not(.ico),.side-bottom small{display:none}
+ .nav{justify-content:center;padding:12px 5px}.main{padding:22px 15px}
+ .two{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:430px){.grid{grid-template-columns:1fr 1fr}.kpi-value{font-size:22px}}
+
+/* AEGIS FINAL UI POLISH */
+body { font-size:14px; }
+.sidebar { width:240px; }
+.brand strong { font-size:17px; }
+.nav { font-size:14px; padding:13px 12px; }
+.main { max-width:1800px; padding:32px 36px 48px; }
+h1 { font-size:29px; }
+.sub { font-size:13px; }
+.eyebrow { font-size:11px; }
+.card { padding:20px; }
+.kpi-label { font-size:12px; }
+.kpi-value { font-size:32px; margin:14px 0 7px; }
+.kpi-foot { font-size:11px; }
+.section-head h2 { font-size:16px; }
+.section-head span { font-size:12px; }
+.chart-title { font-size:14px; }
+.chart-sub { font-size:12px; }
+canvas { height:220px; }
+table { font-size:12px; }
+th,td { padding:14px; }
+.tag { font-size:10px; }
+input,select,.btn { font-size:12px; padding:11px 13px; }
+.notice { font-size:13px; padding:15px 17px; }
+@media(max-width:1050px) {
+  .sidebar { width:210px; }
+  .main { padding:24px 20px; }
+}
+@media(max-width:750px) {
+  .sidebar { width:62px; }
+  .main { padding:20px 14px; }
+  .kpi-value { font-size:25px; }
+}
+
+
+/* Functional navigation and interaction polish */
+button.nav {
+  border:0; width:100%; text-align:left; cursor:pointer;
+  font-family:inherit; background:transparent;
+}
+button.nav:focus-visible,.btn:focus-visible {
+  outline:2px solid var(--green); outline-offset:2px;
+}
+button:disabled { opacity:.35; cursor:not-allowed; }
+#replayDetail { margin-top:12px; line-height:1.8; }
+#replayDetail strong { color:var(--green); }
+#replayDetail .mono { overflow-wrap:anywhere; }
+
+
+.view-panel[hidden] { display:none !important; }
+.registry-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+  margin-bottom:24px;
+}
+.model-card { min-width:0; }
+.model-card h3 { margin:0; font-size:15px; color:var(--text); }
+.model-card p { color:var(--muted); font-size:12px; line-height:1.7; min-height:40px; }
+.model-top { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.model-status {
+  font-size:9px; letter-spacing:.6px; font-weight:700;
+  padding:5px 8px; border-radius:5px; white-space:nowrap;
+}
+.model-status.good { color:#65d5ad; background:#15352d; }
+.model-status.warn { color:#f0bd70; background:#3a2d1c; }
+.model-status.info { color:#8fb9e5; background:#1b3042; }
+.model-meta { color:var(--muted); font-size:11px; line-height:1.8; overflow-wrap:anywhere; }
+@media(max-width:760px) { .registry-grid { grid-template-columns:1fr; } }
+
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="brand-mark">A</div><div><strong>AEGIS</strong><small>NETWORK DEFENSE</small></div></div>
+  <div class="nav-label">WORKSPACE</div>
+  <button class="nav active" data-view="overview"><span class="ico">▦</span><span>Overview</span></button>
+  <button class="nav" data-view="traffic"><span class="ico">⇄</span><span>Network Traffic</span></button>
+  <button class="nav" data-view="threats"><span class="ico">⚑</span><span>Threat Events</span></button>
+  <div class="nav-label">SYSTEM</div>
+  <button class="nav" data-view="model"><span class="ico">◈</span><span>Model Status</span></button>
+  <button class="nav" data-view="sources"><span class="ico">▤</span><span>Data Sources</span></button>
+  <div class="side-bottom"><span class="status-dot"></span><small>Dashboard interface active</small></div>
+</aside>
+
+<main class="main">
+  <section class="view-panel" id="view-overview">
+  <div class="top">
+    <div>
+      <div class="eyebrow">SECURITY OPERATIONS CENTER</div>
+      <h1>Network Overview</h1>
+      <div class="sub">Aegis Autonomous Network Defense · Recorded traffic analysis</div>
+    </div>
+    <div class="top-right">
+      <span class="pill replay">● RECORDED REPLAY</span>
+      <span class="pill">LOCAL DASHBOARD</span>
+    </div>
+  </div>
+
+  <div class="notice">
+    <b>Replay mode:</b> This dashboard displays previously recorded dataset flows, not live network capture.
+    Predictions are generated by the selected verified model bundle from recorded datasets. This is not live network capture.
+  </div>
+
+  <div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:16px 0">
+    <label for="modelSelect" class="sub">Detection model</label>
+    <select id="modelSelect">
+      <option value="xgboost">XGBoost classifier only</option>
+      <option value="hybrid">Hybrid XGBoost + Autoencoder</option>
+    </select>
+    <label for="policySelect" class="sub">Alert policy</label>
+    <select id="policySelect">
+      <option value="classifier_only">Classifier only</option>
+      <option value="hybrid_full">Hybrid full</option>
+      <option value="hybrid_conservative">Hybrid conservative</option>
+    </select>
+    <span class="sub" id="activeModel">Waiting for model…</span>
+  </div>
+
+  <div class="section-head"><h2>Traffic Summary</h2><span id="feedStatus">Loading model replay…</span></div>
+  <div class="grid">
+    <div class="card"><div class="kpi-label">FLOWS PROCESSED</div><div class="kpi-value" id="total">—</div><div class="kpi-foot">Recorded flow samples</div></div>
+    <div class="card"><div class="kpi-label">GROUND-TRUTH ATTACKS PROCESSED</div><div class="kpi-value red" id="attacks">—</div><div class="kpi-foot">Dataset ground-truth labels</div></div>
+    <div class="card"><div class="kpi-label">GROUND-TRUTH BENIGN PROCESSED</div><div class="kpi-value green" id="benign">—</div><div class="kpi-foot">Dataset ground-truth labels</div></div>
+    <div class="card"><div class="kpi-label">MODEL ALERTS</div><div class="kpi-value amber" id="scored">—</div><div class="kpi-foot">Alerts from selected model and policy</div></div>
+  </div>
+
+  <div class="section-head"><h2>Traffic Analytics</h2><span>Based on loaded replay samples</span></div>
+  <div class="two">
+    <div class="card chart-card">
+      <div class="chart-title">XGBoost attack-score distribution</div>
+      <div class="chart-sub">Raw model margins / log-odds · not probabilities</div>
+      <canvas id="scoreChart"></canvas>
+    </div>
+    <div class="card chart-card">
+      <div class="chart-title">Ground-truth composition</div>
+      <div class="chart-sub">Attack and benign labels in the replay feed</div>
+      <canvas id="labelChart"></canvas>
+    </div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <div class="chart-title">Dataset split</div>
+      <div class="chart-sub">Origin of the recorded samples</div>
+      <div class="family-list" id="splitList"></div>
+    </div>
+    <div class="card">
+      <div class="chart-title">Active replay model</div>
+      <div class="chart-sub">Verified final_model bundle</div>
+      <div id="modelStatusTitle" style="margin-top:23px;font-size:19px;color:var(--green);font-weight:650">Model-backed replay</div>
+      <p id="modelStatusText" style="font-size:11px;color:var(--muted);line-height:1.8">
+        Select a model and alert policy to process recorded flows.
+      </p>
+      <div class="pill replay" style="display:inline-block">RECORDED REPLAY</div>
+    </div>
+  </div>
+
+  <div class="section-head">
+    <div><h2>Recorded Network Flows</h2><span id="rowCount">Waiting for replay</span></div>
+    <div class="controls">
+      <input id="search" placeholder="Search IP, dataset, family…" />
+      <select id="filter"><option value="all">All labels</option><option value="1">Attack</option><option value="0">Benign</option></select>
+      <select id="splitFilter"><option value="all">All splits</option><option value="test">Test</option><option value="unseen_test">Unseen test</option></select>
+    </div>
+  </div>
+  <div class="card table-wrap" style="padding:0">
+    <table>
+      <thead><tr><th>SOURCE IP</th><th>DESTINATION IP</th><th>PORT</th><th>GROUND TRUTH</th><th>PREDICTION</th><th>ALERT LEVEL</th><th>XGB RAW SCORE</th><th>DATASET SPLIT</th><th>DATA SOURCE</th></tr></thead>
+      <tbody id="flowRows"><tr><td colspan="9" class="empty">Loading model predictions…</td></tr></tbody>
+    </table>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px">
+      <span id="pageInfo" class="sub">—</span>
+      <div class="controls"><button class="btn" id="prev">Previous</button><button class="btn" id="next">Next</button></div>
+    </div>
+  </div>
+
+  <div class="section-head"><h2>Recorded Flow Replay</h2><span>Sequential model-prediction replay · No live capture</span></div>
+  <div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <button class="btn" id="replayStart">▶ Start</button>
+    <button class="btn" id="replayReset">↺ Reset</button>
+    <label class="sub" for="replaySpeed">Speed</label>
+    <select id="replaySpeed">
+      <option value="5">5 flows/sec</option>
+      <option value="25" selected>25 flows/sec</option>
+      <option value="100">100 flows/sec</option>
+    </select>
+    <strong id="replayState" class="sub">Ready</strong>
+    <span class="sub" id="replayPosition">Flow 0 of 0 processed</span>
+  </div>
+  <div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px">
+    <button class="btn" id="first">|◀ First</button>
+    <button class="btn" id="back">◀ Previous flow</button>
+    <button class="btn" id="forward">Next flow ▶</button>
+    <span class="sub">Manual flow inspection</span>
+  </div>
+  <div class="footer">AEGIS NETWORK DEFENSE · RECORDED DATA VIEW · NO LIVE CAPTURE</div>
+  </section>
+
+  <section class="view-panel" id="view-model" hidden>
+    <div class="top">
+      <div>
+        <div class="eyebrow">SYSTEM / MODEL REGISTRY</div>
+        <h1>Model Status</h1>
+        <div class="sub">Verified artifacts, load tests and implementation status</div>
+      </div>
+      <span class="pill">MODEL INVENTORY</span>
+    </div>
+
+    <div class="notice">
+      Statuses below distinguish successfully loaded artifacts from source-code-only
+      architectures. Artifact availability does not by itself mean a model is active
+      in the replay or production alert pipeline.
+    </div>
+
+    <div class="section-head"><h2>Verified model artifacts</h2><span>Load tests performed locally</span></div>
+    <div class="registry-grid">
+      <article class="card model-card">
+        <div class="model-top"><h3>Hybrid XGBoost Classifier</h3><span class="model-status good">LOADED</span></div>
+        <p>Dual-head hybrid bundle classifier. 21 contract features match the XGBoost artifact.</p>
+        <div class="model-meta">Artifact: final_model/classifier.ubj</div>
+        <div class="model-meta">Alert policy: classifier_only</div>
+        <div class="model-meta">Role: supervised detection head</div>
+      </article>
+
+      <article class="card model-card">
+        <div class="model-top"><h3>Benign Autoencoder</h3><span class="model-status good">LOADED</span></div>
+        <p>Autoencoder checkpoint successfully loaded using the 21-feature hybrid contract.</p>
+        <div class="model-meta">Artifact: final_model/novelty.pt</div>
+        <div class="model-meta">Role: novelty / reconstruction scoring</div>
+        <div class="model-meta">Active in alert policy: No</div>
+      </article>
+
+      <article class="card model-card">
+        <div class="model-top"><h3>Improved Autoencoder</h3><span class="model-status good">LOADED</span></div>
+        <p>30-epoch checkpoint successfully loaded using the 21-feature hybrid contract.</p>
+        <div class="model-meta">Artifact: final_model/novelty_improved_30epoch.pt</div>
+        <div class="model-meta">Role: alternative novelty checkpoint</div>
+        <div class="model-meta">Active in alert policy: No</div>
+      </article>
+
+      <article class="card model-card">
+        <div class="model-top"><h3>Champion XGBoost Bundle</h3><span class="model-status warn">COMPATIBILITY ISSUE</span></div>
+        <p>The champion bundle's preprocessing metadata does not match its contract. Do not use it for predictions until resolved.</p>
+        <div class="model-meta">Location: models/champion/</div>
+        <div class="model-meta">Preprocessing compatibility: unresolved</div>
+      </article>
+    </div>
+
+    <div class="section-head"><h2>Neural architecture implementations</h2><span>Source code found · checkpoints not verified</span></div>
+    <div class="registry-grid">
+      <article class="card model-card">
+        <div class="model-top"><h3>Residual MLP</h3><span class="model-status info">SOURCE FOUND</span></div>
+        <p>Feedforward classifier with residual blocks.</p>
+        <div class="model-meta">models/neural/architectures/feedforward/</div>
+      </article>
+      <article class="card model-card">
+        <div class="model-top"><h3>Self-Normalizing Network</h3><span class="model-status info">SOURCE FOUND</span></div>
+        <p>Feedforward SNN implementation.</p>
+        <div class="model-meta">models/neural/architectures/feedforward/</div>
+      </article>
+      <article class="card model-card">
+        <div class="model-top"><h3>FT-Transformer</h3><span class="model-status info">SOURCE FOUND</span></div>
+        <p>Attention-based tabular architecture.</p>
+        <div class="model-meta">models/neural/architectures/attention/</div>
+      </article>
+      <article class="card model-card">
+        <div class="model-top"><h3>Benign Autoencoder Architecture</h3><span class="model-status info">SOURCE FOUND</span></div>
+        <p>Neural architecture implementation; separate from the loaded hybrid checkpoints above.</p>
+        <div class="model-meta">models/neural/architectures/anomaly/</div>
+      </article>
+    </div>
+
+    <div class="section-head"><h2>Additional model implementations</h2><span>Training / inference code found</span></div>
+    <div class="registry-grid">
+      <article class="card model-card">
+        <div class="model-top"><h3>LightGBM</h3><span class="model-status info">CODE FOUND</span></div>
+        <p>Training scripts, comparison scripts and notebook are present. The dashboard replay uses predictions generated by the selected XGBoost or Hybrid inference pipeline.</p>
+        <div class="model-meta">models/lightgbm/</div>
+      </article>
+      <article class="card model-card">
+        <div class="model-top"><h3>Logistic Regression</h3><span class="model-status info">CODE FOUND</span></div>
+        <p>Baseline inference and evaluation implementation.</p>
+        <div class="model-meta">models/base_logistic/</div>
+      </article>
+    </div>
+    <div class="notice">
+      The dashboard retrieves recorded flows through the model replay API. Predictions are generated by the selected XGBoost or Hybrid inference pipeline. This is recorded-data replay, not live network capture.
+    </div>
+  </section>
+
+  <section class="view-panel" id="view-sources" hidden>
+    <div class="top">
+      <div>
+        <div class="eyebrow">SYSTEM / DATA INVENTORY</div>
+        <h1>Data Sources</h1>
+        <div class="sub">Sources represented in the currently loaded recorded replay</div>
+      </div>
+      <span class="pill replay">RECORDED DATA</span>
+    </div>
+    <div class="notice">
+      This list is generated from the recorded flows returned by the model replay API. It describes
+      replay data sources, not live network connections.
+    </div>
+    <div class="section-head"><h2>Replay source inventory</h2><span id="sourceCount">Waiting for replay</span></div>
+    <div class="card table-wrap" style="padding:0">
+      <table>
+        <thead><tr><th>DATA SOURCE</th><th>FLOW RECORDS</th><th>SHARE OF FLOWS</th></tr></thead>
+        <tbody id="sourceRows"><tr><td colspan="3" class="empty">Waiting for replay data…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="section-head"><h2>Replay split summary</h2></div>
+    <div class="card"><div id="sourceSplits" class="family-list"></div></div>
+  </section>
+
+</main>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let flows=[], filtered=[], page=0, selected=0;
+const PAGE_SIZE=10;
+const fmt=n=>Number(n||0).toLocaleString();
+const esc=s=>String(s??"n/a").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let replayIndex=0;
+let replayTimer=null;
+let replayRunning=false;
+let replayCounts={total:0,attacks:0,benign:0,alerts:0};
+let replayRecent=[];
+const REPLAY_WINDOW=150;
+
+function stopReplay(){
+ if(replayTimer!==null) clearInterval(replayTimer);
+ replayTimer=null;
+ replayRunning=false;
+ const button=$("replayStart");
+ if(button) button.textContent="▶ Start";
+}
+
+function resetReplayCounters(){
+ replayCounts={total:0,attacks:0,benign:0,alerts:0};
+ replayRecent=[];
+ replayIndex=0;
+ $("total").textContent="0";
+ $("attacks").textContent="0";
+ $("benign").textContent="0";
+ $("scored").textContent="0";
+ drawScore();
+ drawLabels(0,0);
+ $("replayPosition").textContent=`Flow 0 of ${flows.length} processed`;
+}
+
+async function load(){
+ stopReplay();
+ replayIndex=0;
+ replayCounts={total:0,attacks:0,benign:0,alerts:0};
+ replayRecent=[];
+ const model=$("modelSelect").value;
+ const policy=$("policySelect").value;
+ $("feedStatus").textContent="Running selected model…";
+ $("activeModel").textContent="Processing recorded flows…";
+ $("replayState").textContent="Loading model predictions";
+ $("flowRows").innerHTML='<tr><td colspan="9" class="empty">Running model inference…</td></tr>';
+ try{
+  const params=new URLSearchParams({model,policy,limit:"1356"});
+  const response=await fetch("/api/replay?"+params.toString(),{cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok) throw new Error(data.error||("HTTP "+response.status));
+  if(!Array.isArray(data.flows)||!data.flows.length) throw new Error("API returned no flow records");
+  flows=data.flows;
+  selected=0;
+  renderSummary(data.meta||{});
+  applyFilters();
+  $("feedStatus").textContent=flows.length.toLocaleString()+" model-scored recorded flows";
+  $("activeModel").textContent=data.meta.model+" · "+data.meta.alert_policy;
+  $("replayState").textContent="Ready";
+  $("replayPosition").textContent=`Flow 0 of ${flows.length} processed`;
+  if(window.updateReplay) window.updateReplay();
+ }catch(e){
+  flows=[];
+  filtered=[];
+  $("feedStatus").textContent="Model API unavailable";
+  $("activeModel").textContent="Inference failed";
+  $("replayState").textContent="Unavailable";
+  $("flowRows").innerHTML='<tr><td colspan="9" class="empty">Could not run model replay: '+esc(e.message)+'</td></tr>';
+  $("total").textContent="—";
+  $("attacks").textContent="—";
+  $("benign").textContent="—";
+  $("scored").textContent="—";
+ }
+}
+
+function renderSummary(meta){
+ $("total").textContent="0";
+ $("attacks").textContent="0";
+ $("benign").textContent="0";
+ $("scored").textContent="0";
+ $("modelStatusTitle").textContent=meta.model||"Model-backed replay";
+ $("modelStatusText").textContent=
+   "Policy: "+(meta.alert_policy||"n/a")+
+   ". XGBoost scores are raw margins, not probabilities. Alerts are detections, not network blocks.";
+ drawScore();
+ drawLabels(0,0);
+ drawSplits();
+ if(window.renderSources) window.renderSources();
+}
+
+function applyFilters(){
+ const q=$("search").value.toLowerCase();
+ const label=$("filter").value, split=$("splitFilter").value;
+ filtered=flows.filter(f=>{
+  const text=[f.src,f.dst,f.dport,f.fam,f.ds,f.split].join(" ").toLowerCase();
+  return (!q||text.includes(q))&&(label==="all"||String(f.y)===label)&&(split==="all"||f.split===split);
+ });
+ page=0;
+ renderTable();
+}
+
+function renderTable(){
+ const start=page*PAGE_SIZE, rows=filtered.slice(start,start+PAGE_SIZE);
+ $("rowCount").textContent=fmt(filtered.length)+" matching flows · full scored inventory";
+ $("pageInfo").textContent=filtered.length?`${start+1}–${start+rows.length} of ${filtered.length}`:"No matching rows";
+ $("prev").disabled=page===0;
+ $("next").disabled=start+PAGE_SIZE>=filtered.length;
+ $("flowRows").innerHTML=rows.length?rows.map(f=>`
+ <tr>
+ <td class="mono">${esc(f.src)}</td><td class="mono">${esc(f.dst)}</td>
+ <td>${esc(f.dport)}</td>
+ <td><span class="tag ${Number(f.y)===1?"attack":"benign"}">${Number(f.y)===1?"ATTACK":"BENIGN"}</span></td>
+ <td><span class="tag ${Number(f.predicted_label)===1?"attack":"benign"}">${Number(f.predicted_label)===1?"ATTACK":"BENIGN"}</span></td>
+ <td>${esc(f.alert_level)}</td>
+ <td class="mono">${Number(f.attack_score).toFixed(4)}</td>
+ <td><span class="tag ${f.split==="test"?"test":"unseen"}">${esc(f.split)}</span></td>
+ <td title="${esc(f.ds)}">${esc(String(f.ds||"n/a").slice(0,25))}</td>
+ </tr>`).join(""):'<tr><td colspan="9" class="empty">No flows match these filters.</td></tr>';
+}
+
+function canvas(id){
+ const c=$(id),r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;
+ c.width=Math.max(1,r.width*d);
+ c.height=Math.max(1,r.height*d);
+ const x=c.getContext("2d");
+ x.scale(d,d);
+ return {x,w:r.width,h:r.height};
+}
+
+function drawScore(){
+ const {x,w,h}=canvas("scoreChart");
+ const scores=replayRecent.map(f=>Number(f.attack_score)).filter(Number.isFinite);
+ const left=30,bottom=h-25,top=10;
+ x.clearRect(0,0,w,h);
+ x.strokeStyle="#2b3b49";
+ for(let i=0;i<5;i++){
+  const y=top+(bottom-top)*i/4;
+  x.beginPath();x.moveTo(left,y);x.lineTo(w,y);x.stroke();
+ }
+ if(!scores.length){
+  x.fillStyle="#8798a8";
+  x.font="12px sans-serif";
+  x.textAlign="center";
+  x.fillText("Press Start to replay model-scored flows",w/2,h/2);
+  x.textAlign="left";
+  return;
+ }
+ const min=Math.min(...scores),max=Math.max(...scores);
+ const range=max-min||1;
+ const plotW=Math.max(1,w-left-8);
+ const slot=plotW/replayRecent.length;
+ replayRecent.forEach((f,i)=>{
+  const score=Number(f.attack_score);
+  const normalized=(score-min)/range;
+  const barHeight=8+normalized*Math.max(1,bottom-top-8);
+  x.fillStyle=f.alert===true?"#d47777":"#54b99a";
+  x.fillRect(left+i*slot,bottom-barHeight,Math.max(1,slot-1),barHeight);
+ });
+ x.fillStyle="#8798a8";
+ x.font="10px sans-serif";
+ x.fillText("Recent "+replayRecent.length+" processed scores · raw margin range: "+min.toFixed(2)+" to "+max.toFixed(2),left,h-7);
+}
+
+function drawLabels(a,b){
+ const {x,w,h}=canvas("labelChart");
+ const total=a+b||1;
+ const cx=w/2,cy=h/2-3,r=Math.min(w,h)*.31,inner=r*.65;
+ const angle=-Math.PI/2,attackEnd=angle+Math.PI*2*a/total;
+ x.clearRect(0,0,w,h);
+ x.lineWidth=r-inner;
+ x.strokeStyle="#243442";
+ x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.stroke();
+ if(a+b>0){
+  x.strokeStyle="#d47777";
+  x.beginPath();x.arc(cx,cy,r,angle,attackEnd);x.stroke();
+ }
+ x.fillStyle="#e6edf3";
+ x.textAlign="center";
+ x.font="600 20px sans-serif";
+ x.fillText(fmt(a+b),cx,cy+3);
+ x.font="10px sans-serif";
+ x.fillStyle="#8798a8";
+ x.fillText("PROCESSED",cx,cy+18);
+ x.textAlign="left";
+ x.fillStyle="#d47777";
+ x.fillText("● Attack "+fmt(a),12,h-10);
+ x.fillStyle="#54b99a";
+ x.fillText("● Benign "+fmt(b),w/2,h-10);
+}
+
+function drawSplits(){
+ const counts={};
+ flows.forEach(f=>counts[f.split||"unknown"]=(counts[f.split||"unknown"]||0)+1);
+ const max=Math.max(1,...Object.values(counts));
+ $("splitList").innerHTML=Object.entries(counts).map(([k,v])=>`
+ <div class="family-row"><span>${esc(k)}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><span>${fmt(v)}</span></div>`).join("");
+}
+
+function processNextFlow(){
+ if(replayIndex>=flows.length){
+  stopReplay();
+  $("replayState").textContent="Completed";
+  $("replayStart").disabled=true;
+  return;
+ }
+ const f=flows[replayIndex];
+ replayCounts.total++;
+ if(Number(f.y)===1) replayCounts.attacks++;
+ else replayCounts.benign++;
+ if(f.alert===true) replayCounts.alerts++;
+ replayRecent.push(f);
+ if(replayRecent.length>REPLAY_WINDOW) replayRecent.shift();
+ replayIndex++;
+
+ $("total").textContent=fmt(replayCounts.total);
+ $("attacks").textContent=fmt(replayCounts.attacks);
+ $("benign").textContent=fmt(replayCounts.benign);
+ $("scored").textContent=fmt(replayCounts.alerts);
+ drawScore();
+ drawLabels(replayCounts.attacks,replayCounts.benign);
+
+ selected=replayIndex-1;
+ if(window.updateReplay) window.updateReplay();
+ $("replayPosition").textContent=`Flow ${replayIndex} of ${flows.length} processed`;
+ if(replayIndex>=flows.length){
+  stopReplay();
+  $("replayState").textContent="Completed";
+  $("replayStart").disabled=true;
+ }
+}
+
+function startReplay(){
+ if(!flows.length||replayRunning||replayIndex>=flows.length) return;
+ replayRunning=true;
+ $("replayStart").textContent="Ⅱ Pause";
+ $("replayState").textContent="Playing recorded replay";
+ $("replayStart").disabled=false;
+ const rate=Number($("replaySpeed").value)||25;
+ replayTimer=setInterval(processNextFlow,1000/rate);
+}
+
+function pauseReplay(){
+ stopReplay();
+ $("replayState").textContent="Paused";
+}
+
+function resetReplay(){
+ stopReplay();
+ $("replayStart").disabled=false;
+ $("replayState").textContent="Ready";
+ resetReplayCounters();
+ selected=0;
+ if(window.updateReplay) window.updateReplay();
+ $("replayPosition").textContent=`Flow 0 of ${flows.length} processed`;
+}
+
+$("replayStart").addEventListener("click",()=>{
+ if(replayRunning) pauseReplay();
+ else startReplay();
+});
+$("replayReset").addEventListener("click",resetReplay);
+
+$("search").addEventListener("input",applyFilters);
+$("filter").addEventListener("change",applyFilters);
+$("splitFilter").addEventListener("change",applyFilters);
+$("modelSelect").addEventListener("change",()=>{
+ $("policySelect").disabled=$("modelSelect").value==="xgboost";
+ load();
+});
+$("policySelect").addEventListener("change",load);
+$("prev").onclick=()=>{if(page>0){page--;renderTable();}};
+$("next").onclick=()=>{if((page+1)*PAGE_SIZE<filtered.length){page++;renderTable();}};
+$("first").onclick=()=>{selected=0;if(window.updateReplay)window.updateReplay();};
+$("back").onclick=()=>{selected=Math.max(0,selected-1);if(window.updateReplay)window.updateReplay();};
+$("forward").onclick=()=>{selected=Math.min(flows.length-1,selected+1);if(window.updateReplay)window.updateReplay();};
+
+$("policySelect").disabled=$("modelSelect").value==="xgboost";
+
+window.addEventListener("resize",()=>{
+ if(flows.length){
+  drawScore();
+  drawLabels(replayCounts.attacks,replayCounts.benign);
+ }
+});
+
+load();
+</script>
+
+<script>
+(function(){
+  const navs = [...document.querySelectorAll(".sidebar .nav")];
+  const panels = [...document.querySelectorAll(".view-panel")];
+
+  function showView(name) {
+    panels.forEach(panel => {
+      panel.hidden = panel.id !== "view-" + name;
+    });
+    navs.forEach(btn => btn.classList.toggle("active", btn.dataset.view === name));
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+
+  navs.forEach(btn => btn.addEventListener("click", () => {
+    const view = btn.dataset.view;
+    if (view === "traffic" || view === "threats") {
+      showView("overview");
+      const filter = document.getElementById("filter");
+      if (filter) {
+        filter.value = view === "threats" ? "1" : "all";
+        filter.dispatchEvent(new Event("change"));
+      }
+      setTimeout(() => {
+        const heading = [...document.querySelectorAll("#view-overview h2")]
+          .find(h => h.textContent.includes("Recorded Network Flows"));
+        heading?.scrollIntoView({behavior:"smooth",block:"start"});
+        if (view === "traffic") document.getElementById("search")?.focus({preventScroll:true});
+      }, 80);
+      navs.forEach(n => n.classList.toggle("active", n === btn));
+      return;
+    }
+    showView(view);
+    if (view === "sources") window.renderSources?.();
+  }));
+
+  window.renderSources = function(){
+    if (!Array.isArray(flows) || !flows.length) return;
+    const counts = {};
+    const splits = {};
+    flows.forEach(f => {
+      const ds = String(f.ds || "Unknown");
+      const split = String(f.split || "Unknown");
+      counts[ds] = (counts[ds] || 0) + 1;
+      splits[split] = (splits[split] || 0) + 1;
+    });
+    const total = flows.length;
+    const rows = Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+    const body = document.getElementById("sourceRows");
+    if (body) body.innerHTML = rows.map(([name,count]) =>
+      `<tr><td title="${esc(name)}">${esc(name)}</td><td>${fmt(count)}</td><td>${(100*count/total).toFixed(1)}%</td></tr>`
+    ).join("");
+    const label = document.getElementById("sourceCount");
+    if (label) label.textContent = rows.length + " distinct feed sources";
+    const splitBox = document.getElementById("sourceSplits");
+    if (splitBox) splitBox.innerHTML = Object.entries(splits).map(([name,count]) =>
+      `<div class="family-row"><span>${esc(name)}</span><div class="track"><div class="fill" style="width:${100*count/total}%"></div></div><span>${fmt(count)}</span></div>`
+    ).join("");
+  };
+
+  const controls = document.getElementById("replayPosition");
+  const controlCard = controls?.closest(".card");
+  if (controlCard && !document.getElementById("replayDetail")) {
+    const detail = document.createElement("div");
+    detail.id = "replayDetail";
+    detail.className = "card";
+    detail.innerHTML = '<strong>Selected flow details</strong><div class="sub">Select a replay flow to inspect it.</div>';
+    controlCard.insertAdjacentElement("afterend", detail);
+  }
+
+  window.updateReplay = function(){
+    if (!Array.isArray(flows) || !flows.length) return;
+    selected = Math.max(0, Math.min(selected, flows.length-1));
+    const f = flows[selected];
+    document.getElementById("replayPosition").textContent =
+      `Flow ${selected+1} of ${flows.length}`;
+    const detail = document.getElementById("replayDetail");
+    if (detail) detail.innerHTML = `
+      <strong>Selected recorded flow · ${selected+1} / ${flows.length}</strong>
+      <div class="sub" style="margin-top:8px">
+        Source: <span class="mono">${esc(f.src)}</span>
+        &nbsp; → &nbsp; Destination: <span class="mono">${esc(f.dst)}</span>
+      </div>
+      <div class="sub">Destination port: ${esc(f.dport)} ·
+        Label: ${Number(f.y)===1?"ATTACK":"BENIGN"} ·
+        Prediction: ${Number(f.predicted_label)===1?"ATTACK":"BENIGN"} ·
+        Alert: ${esc(f.alert_level)}
+      </div>
+      <div class="sub">XGBoost raw score: ${Number(f.attack_score).toFixed(4)} ·
+        Novelty score: ${Number(f.novelty_score).toFixed(6)}
+      </div>
+      <div class="sub">Split: ${esc(f.split)} · Dataset: ${esc(f.ds)}</div>`;
+  };
+
+  document.addEventListener("keydown", e => {
+    if (["INPUT","SELECT","TEXTAREA"].includes(document.activeElement?.tagName)) return;
+    if (e.key === "ArrowRight") { selected=Math.min(flows.length-1,selected+1); window.updateReplay(); }
+    if (e.key === "ArrowLeft") { selected=Math.max(0,selected-1); window.updateReplay(); }
+  });
+})();
+</script>
+
+</body>
+</html>

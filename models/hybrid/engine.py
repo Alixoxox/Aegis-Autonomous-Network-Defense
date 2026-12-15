@@ -23,7 +23,25 @@ import xgboost as xgb
 
 from models.neural.architectures.anomaly import load_autoencoder_model, compute_reconstruction_error
 from models.xgboost_final.features import apply_true_missingness
-from models.xgboost_final.tree_utils import score_tree
+from models.xgboost_final.inference import prepare_values
+
+
+def score_tree(booster, x, names, numeric_clip=10.0, *, allow_nan=False):
+    """Score XGBoost margins using inference-only preprocessing."""
+    if booster.feature_names is not None and list(booster.feature_names) != list(names):
+        raise ValueError("Tree feature order differs from the input contract")
+
+    values = prepare_values(x, names, numeric_clip, allow_nan=allow_nan)
+    if len(values) == 0:
+        return np.empty(0, dtype=np.float64)
+
+    scores = np.asarray(
+        booster.inplace_predict(values, predict_type="margin"),
+        dtype=np.float64,
+    )
+    if scores.shape != (len(values),) or not np.isfinite(scores).all():
+        raise ValueError("Tree returned invalid decision margins")
+    return scores
 
 
 class MultiTierAlertEngine:
