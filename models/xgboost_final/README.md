@@ -30,6 +30,23 @@ The package contains six core modules:
 
 ---
 
+## Bundled Models
+
+| Bundle | Model | Contract | Threshold | Notes |
+| :--- | :--- | :--- | ---: | :--- |
+| `models/champion/` | Deployed champion (`raw`) | 21 behavioral features | `0.38363056` | Benchmark v2 guardrail-inclusive test F1 85.42% |
+| `models/xgboost_final/bundle/` | Best matrix variant (`raw+scapy`) | 21 tree features inside a 66-feature contract | `1.206652` | Guardrail-inclusive test F1 86.36%; identical to the hybrid `classifier_only` rows |
+
+The `raw+scapy` bundle ships the 66-feature contract (with true-missing indicators) while the booster consumes its 21-feature behavioral subset; inference slicing handles the difference. Keep the 66-feature contract: scoring the same booster with a 21-feature-only contract skips true-missing conversion and collapses diagnostic F1 from 93.13% to 49.24%.
+
+Evaluate the standalone bundle:
+
+```powershell
+python models/neural/evaluate.py --detector-dir models/xgboost_final/bundle --score-head classifier
+```
+
+---
+
 ## How to Reproduce the Champion Model
 
 To reproduce the exact 800-round Stage B Behavioral-21 champion from scratch:

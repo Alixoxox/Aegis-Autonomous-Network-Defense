@@ -13,6 +13,7 @@ __pycache__/
 docs/superpowers/
 !models/champion/classifier.ubj
 !models/hybrid/bundle/classifier.ubj
+!models/xgboost_final/bundle/classifier.ubj
 *.page
 DMatrix*
 data/scapy/output/

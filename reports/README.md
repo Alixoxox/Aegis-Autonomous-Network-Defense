@@ -72,6 +72,16 @@ Primary `optimal_flow_balanced`; secondary `calibrated_1pct_fpr`. These metrics 
 
 Selection F1 at the 1% FPR budget: raw+scapy 71.17%, raw+scapy+aug 70.59%, raw 71.16%, raw+aug 70.49%. Selecting rounds and thresholds is source-macro, so pooled selection F1 looks lower than pooled test F1.
 
+Standalone `raw+scapy` bundle: `models/xgboost_final/bundle/` (`classifier.ubj` = `raw_scapy/best.ubj`, 66-feature contract, booster consumes the 21-feature subset, threshold `1.206652`, guardrail enabled). Evaluated 2026-12-14:
+
+| Split | Precision | Recall | F1 | FPR | AUROC | Enterprise non-attacker FPR |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| test | 89.67% | 83.30% | 86.36% | 1.85% | 0.9740 | - |
+| diagnostic | 98.89% | 88.01% | 93.13% | 6.33% | 0.9494 | - |
+| external | 70.83% | 50.87% | 59.21% | 63.47% | 0.5168 | 3.23% |
+
+These are guardrail-inclusive and match the hybrid `classifier_only` confusion matrices exactly. Keep the 66-feature contract: scoring the same booster with a 21-feature-only contract drops true-missing indicators and collapses diagnostic F1 to 49.24% (recall 32.92%).
+
 ---
 
 ## 4. Autoencoder matrix (66-feature universal contract)
