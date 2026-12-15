@@ -1,0 +1,136 @@
+"""Tests for AEGIS backend API, stateful flow aggregator, simulation safety, PCAP, and datasets."""
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from scapy.all import IP, TCP, UDP, Raw, wrpcap
+
+from data.scapy.utils.flows import flow_row, read_flows
+from demo.backend.app import app, simulation_manager
+from demo.backend.capture.interfaces import list_network_interfaces
+from demo.backend.flows.aggregator import StatefulFlowAggregator
+from demo.backend.simulation.engine import validate_safe_target
+
+
+def _build_sample_packets():
+    p1 = IP(src="10.0.0.1", dst="10.0.0.2") / TCP(sport=50001, dport=80, flags="S", seq=100)
+    p1.time = 1000.0
+    p2 = IP(src="10.0.0.2", dst="10.0.0.1") / TCP(sport=80, dport=50001, flags="SA", seq=200, ack=101)
+    p2.time = 1000.01
+    p3 = IP(src="10.0.0.1", dst="10.0.0.2") / TCP(sport=50001, dport=80, flags="PA", seq=101, ack=201) / Raw(b"GET / HTTP/1.1\r\n\r\n")
+    p3.time = 1000.02
+    p4 = IP(src="10.0.0.1", dst="10.0.0.2") / TCP(sport=50001, dport=80, flags="R", seq=119)
+    p4.time = 1000.05
+    p5 = IP(src="10.0.0.5", dst="10.0.0.6") / UDP(sport=5353, dport=53) / Raw(b"dnsquery")
+    p5.time = 1001.0
+    return [p1, p2, p3, p4, p5]
+
+
+class BackendPipelineTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(app)
+
+    def test_root_does_not_serve_directory_listing(self):
+        resp = self.client.get("/")
+        self.assertIn(resp.status_code, (200, 503))
+        self.assertNotIn("Directory listing for", resp.text)
+
+    def test_origin_validation_blocks_external_origin(self):
+        resp = self.client.get("/api/status", headers={"Origin": "https://evil.example.com"})
+        self.assertEqual(resp.status_code, 403)
+
+        resp_ok = self.client.get("/api/status", headers={"Origin": "http://127.0.0.1:5173"})
+        self.assertEqual(resp_ok.status_code, 200)
+
+    def test_interfaces_and_models_endpoints(self):
+        ifaces = list_network_interfaces()
+        self.assertGreater(len(ifaces), 0)
+
+        r_if = self.client.get("/api/interfaces")
+        self.assertEqual(r_if.status_code, 200)
+        self.assertGreater(len(r_if.json()["interfaces"]), 0)
+
+        r_mod = self.client.get("/api/models")
+        self.assertEqual(r_mod.status_code, 200)
+        self.assertTrue(r_mod.json()["loaded"])
+
+        # Selecting hybrid must not stay stuck in classifier_only
+        r_sel = self.client.post("/api/models/select", json={"model": "hybrid", "policy": "classifier_only"})
+        self.assertEqual(r_sel.status_code, 200)
+        self.assertIn(r_sel.json()["active_policy"], ("hybrid_conservative", "hybrid_full"))
+
+        r_xgb = self.client.post("/api/models/select", json={"model": "xgboost"})
+        self.assertEqual(r_xgb.status_code, 200)
+        self.assertEqual(r_xgb.json()["active_model"], "xgboost")
+        self.assertEqual(r_xgb.json()["active_policy"], "classifier_only")
+
+    def test_replay_endpoint_exposes_novelty_score_in_hybrid(self):
+        resp = self.client.get("/api/replay?model=hybrid&policy=hybrid_full&limit=10")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(len(data["flows"]), 10)
+        self.assertIsNotNone(data["flows"][0]["novelty_score"])
+        self.assertFalse(data["meta"]["live_capture"])
+
+    def test_stateful_aggregator_matches_offline_read_flows(self):
+        pkts = _build_sample_packets()
+        offline_flows = read_flows(pkts, strict=True)
+        offline_rows = [flow_row(f, {"source_dataset": "test"}) for f in offline_flows]
+
+        agg = StatefulFlowAggregator()
+        live_flows = []
+        for pkt in pkts:
+            live_flows.extend(agg.ingest_packet(pkt))
+        live_flows.extend(agg.flush_all())
+        live_rows = agg.to_canonical_rows(live_flows, source_dataset="test")
+
+        self.assertEqual(len(live_rows), len(offline_rows))
+        for off, live in zip(offline_rows, live_rows):
+            for col in ("protocol", "src_ip", "dst_ip", "src_port", "dst_port", "fwd_packets", "bwd_packets", "fwd_bytes", "bwd_bytes", "syn_flag", "rst_flag"):
+                self.assertEqual(off[col], live[col], f"Mismatch in column {col}")
+
+    def test_simulation_target_safety_restriction(self):
+        self.assertEqual(validate_safe_target("127.0.0.1"), "127.0.0.1")
+        self.assertEqual(validate_safe_target("localhost"), "127.0.0.1")
+        with self.assertRaises(ValueError):
+            validate_safe_target("8.8.8.8")
+        with self.assertRaises(ValueError):
+            validate_safe_target("192.168.1.1")
+
+    def test_offline_pcap_evaluation(self):
+        pkts = _build_sample_packets()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pcap_file = Path(tmpdir) / "sample.pcap"
+            wrpcap(str(pcap_file), pkts)
+            res = simulation_manager.evaluate_offline_pcap(pcap_file, model="hybrid", policy="hybrid_full")
+            self.assertEqual(res["origin"], "offline_pcap_replay")
+            self.assertFalse(res["live_capture"])
+            self.assertEqual(len(res["flows"]), 2)
+            self.assertIsNotNone(res["flows"][0]["novelty_score"])
+
+    def test_datasets_endpoint_and_external_evaluation(self):
+        r_ds = self.client.get("/api/datasets")
+        self.assertEqual(r_ds.status_code, 200)
+        ds_list = r_ds.json()["datasets"]
+        ds_ids = {d["id"]: d for d in ds_list}
+        self.assertNotIn("external_test", ds_ids)
+        target_id = "insdn" if ds_ids.get("insdn", {}).get("available") else "diagnostic"
+        self.assertTrue(ds_ids[target_id]["available"])
+
+        r_eval = self.client.post(
+            "/api/evaluation/start",
+            json={"dataset_id": target_id, "model": "hybrid", "policy": "hybrid_conservative", "limit": 200},
+        )
+        self.assertEqual(r_eval.status_code, 200)
+        ev = r_eval.json()
+        self.assertTrue(ev["split_isolation"]["isolated_from_train_val"])
+        self.assertEqual(ev["evaluated_rows"], 200)
+        self.assertIn("precision", ev["metrics"])
+        self.assertIn("auroc", ev["metrics"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -135,6 +135,128 @@ def _packet_fields(original, *, measurement_profile="payload"):
     return packet, protocol, origin, peer, key, length, flags, opening_seq
 
 
+class IncrementalFlowTracker:
+    """Shared incremental bidirectional flow state machine for offline and live capture."""
+
+    def __init__(
+        self,
+        *,
+        idle_timeout=30.0,
+        active_timeout=120.0,
+        max_active_flows=None,
+        measurement_profile="payload",
+    ):
+        self.idle_timeout = float(idle_timeout)
+        self.active_timeout = float(active_timeout)
+        self.max_active_flows = int(max_active_flows) if max_active_flows is not None else None
+        if measurement_profile not in {"payload", "litnet"}:
+            raise ValueError("measurement_profile must be 'payload' or 'litnet'.")
+        if not all(math.isfinite(value) and value > 0 for value in (self.idle_timeout, self.active_timeout)):
+            raise ValueError("Flow timeouts must be positive finite seconds.")
+        self.measurement_profile = measurement_profile
+        self.active = {}
+        self.diagnostics = {
+            "packets_seen": 0,
+            "packets_supported": 0,
+            "packets_skipped": 0,
+            "unsupported_packets": 0,
+            "malformed_packets": 0,
+            "tcp_packets": 0,
+            "udp_packets": 0,
+            "icmp_packets": 0,
+            "completed_flows": 0,
+            "evicted_flows": 0,
+            "skip_reasons": {},
+        }
+
+    def ingest_packet(self, original, *, strict=False):
+        """Process one packet and return any flows finalized by this packet."""
+        self.diagnostics["packets_seen"] += 1
+        try:
+            packet, protocol, endpoint, peer, key, length, flags, opening_seq = _packet_fields(
+                original, measurement_profile=self.measurement_profile)
+        except (ValueError, TypeError, AttributeError, IndexError, OverflowError, struct.error, Scapy_Exception) as error:
+            kind = "unsupported_packets" if isinstance(error, _UnsupportedPacket) else "malformed_packets"
+            self.diagnostics[kind] += 1
+            self.diagnostics["packets_skipped"] += 1
+            reason = str(error) or type(error).__name__
+            self.diagnostics["skip_reasons"][reason] = self.diagnostics["skip_reasons"].get(reason, 0) + 1
+            if strict:
+                raise ValueError(f"Packet {self.diagnostics['packets_seen']}: {reason}") from error
+            return []
+
+        self.diagnostics["packets_supported"] += 1
+        if protocol == "tcp":
+            self.diagnostics["tcp_packets"] += 1
+        elif protocol == "udp":
+            self.diagnostics["udp_packets"] += 1
+        elif protocol == "icmp":
+            self.diagnostics["icmp_packets"] += 1
+
+        finalized = []
+        flow = self.active.get(key)
+        continuation = None
+        if flow:
+            idle = _elapsed(packet.time, flow["packets"][-1][0].time)
+            duration = _elapsed(packet.time, flow["packets"][0][0].time)
+            # Identical opening-SYN retransmissions remain in this flow after SYNACK.
+            new_syn = opening_seq is not None and (endpoint != flow["origin"] or opening_seq != flow["opening_seq"])
+            if idle >= self.idle_timeout or duration >= self.active_timeout or new_syn:
+                finalized.append(self.active.pop(key))
+                self.diagnostics["completed_flows"] += 1
+                # Only carry over continuation for active TCP sessions spanning past active_timeout.
+                if not new_syn and protocol == "tcp" and duration >= self.active_timeout:
+                    continuation = flow
+                flow = None
+        if flow is None:
+            if self.max_active_flows is not None and len(self.active) >= self.max_active_flows:
+                oldest_key = next(iter(self.active))
+                finalized.append(self.active.pop(oldest_key))
+                self.diagnostics["completed_flows"] += 1
+                self.diagnostics["evicted_flows"] += 1
+            flow = {
+                "protocol": protocol,
+                "origin": continuation["origin"] if continuation else endpoint,
+                "peer": continuation["peer"] if continuation else peer,
+                "packets": [], "fin_directions": set(),
+                "opening_seq": continuation["opening_seq"] if continuation else opening_seq,
+                "event_only": protocol in {"arp", "ipv4_fragment"},
+            }
+            self.active[key] = flow
+        else:
+            # Refresh insertion order for bounded active-flow LRU eviction
+            self.active[key] = self.active.pop(key)
+
+        forward = endpoint == flow["origin"]
+        flow["packets"].append((packet, forward, length, flags))
+        if flags & 1:
+            flow["fin_directions"].add(forward)
+        closed = protocol == "tcp" and (bool(flags & 4) or (
+            len(flow["fin_directions"]) == 2 and bool(flags & 16) and not bool(flags & 1)))
+        if closed:
+            finalized.append(self.active.pop(key))
+            self.diagnostics["completed_flows"] += 1
+        return finalized
+
+    def flush_expired(self, now):
+        """Finalize active flows whose idle or active timeout has elapsed."""
+        expired = [
+            key for key, flow in self.active.items()
+            if (float(now) - float(flow["packets"][-1][0].time)) >= self.idle_timeout
+            or (float(now) - float(flow["packets"][0][0].time)) >= self.active_timeout
+        ]
+        finalized = [self.active.pop(key) for key in expired]
+        self.diagnostics["completed_flows"] += len(finalized)
+        return finalized
+
+    def flush_all(self):
+        """Finalize all remaining active flows."""
+        finalized = list(self.active.values())
+        self.active.clear()
+        self.diagnostics["completed_flows"] += len(finalized)
+        return finalized
+
+
 def read_flows(packets, *, idle_timeout=30.0, active_timeout=120.0, strict=True, diagnostics=None,
                measurement_profile="payload"):
     """Return bidirectional flows; lenient imports count every skipped packet.
@@ -143,16 +265,15 @@ def read_flows(packets, *, idle_timeout=30.0, active_timeout=120.0, strict=True,
     through a conversation). Timeout segments inherit that origin. A different
     opening SYN or completed TCP session starts a new origin convention.
     """
-    idle_timeout, active_timeout = float(idle_timeout), float(active_timeout)
-    if measurement_profile not in {"payload", "litnet"}:
-        raise ValueError("measurement_profile must be 'payload' or 'litnet'.")
-    if not all(math.isfinite(value) and value > 0 for value in (idle_timeout, active_timeout)):
-        raise ValueError("Flow timeouts must be positive finite seconds.")
-    diagnostics = diagnostics if diagnostics is not None else {}
-    for name in ("packets_seen", "packets_supported", "packets_skipped", "unsupported_packets", "malformed_packets"):
-        diagnostics.setdefault(name, 0)
-    diagnostics.setdefault("skip_reasons", {})
-    active, finished = {}, []
+    tracker = IncrementalFlowTracker(
+        idle_timeout=idle_timeout,
+        active_timeout=active_timeout,
+        measurement_profile=measurement_profile,
+    )
+    if diagnostics is not None:
+        for name, value in tracker.diagnostics.items():
+            diagnostics.setdefault(name, value if not isinstance(value, dict) else dict(value))
+    finished = []
 
     def timestamp(packet):
         try:
@@ -162,53 +283,10 @@ def read_flows(packets, *, idle_timeout=30.0, active_timeout=120.0, strict=True,
             return math.inf
 
     for original in sorted(packets, key=timestamp):
-        diagnostics["packets_seen"] += 1
-        try:
-            packet, protocol, endpoint, peer, key, length, flags, opening_seq = _packet_fields(
-                original, measurement_profile=measurement_profile)
-        except (ValueError, TypeError, AttributeError, IndexError, OverflowError, struct.error, Scapy_Exception) as error:
-            kind = "unsupported_packets" if isinstance(error, _UnsupportedPacket) else "malformed_packets"
-            diagnostics[kind] += 1
-            diagnostics["packets_skipped"] += 1
-            reason = str(error) or type(error).__name__
-            diagnostics["skip_reasons"][reason] = diagnostics["skip_reasons"].get(reason, 0) + 1
-            if strict:
-                raise ValueError(f"Packet {diagnostics['packets_seen']}: {reason}") from error
-            continue
-        diagnostics["packets_supported"] += 1
-        flow = active.get(key)
-        continuation = None
-        if flow:
-            idle = _elapsed(packet.time, flow["packets"][-1][0].time)
-            duration = _elapsed(packet.time, flow["packets"][0][0].time)
-            # Identical opening-SYN retransmissions remain in this flow after SYNACK.
-            new_syn = opening_seq is not None and (endpoint != flow["origin"] or opening_seq != flow["opening_seq"])
-            if idle >= idle_timeout or duration >= active_timeout or new_syn:
-                finished.append(active.pop(key))
-                # Only carry over continuation for active TCP sessions spanning past active_timeout.
-                # Connectionless UDP/ICMP and idle-timed-out sessions establish a fresh origin based on the new initiator.
-                if not new_syn and protocol == "tcp" and duration >= active_timeout:
-                    continuation = flow
-                flow = None
-        if flow is None:
-            flow = {
-                "protocol": protocol,
-                "origin": continuation["origin"] if continuation else endpoint,
-                "peer": continuation["peer"] if continuation else peer,
-                "packets": [], "fin_directions": set(),
-                "opening_seq": continuation["opening_seq"] if continuation else opening_seq,
-                "event_only": protocol in {"arp", "ipv4_fragment"},
-            }
-            active[key] = flow
-        forward = endpoint == flow["origin"]
-        flow["packets"].append((packet, forward, length, flags))
-        if flags & 1:
-            flow["fin_directions"].add(forward)
-        closed = protocol == "tcp" and (bool(flags & 4) or (
-            len(flow["fin_directions"]) == 2 and bool(flags & 16) and not bool(flags & 1)))
-        if closed:
-            finished.append(active.pop(key))
-    finished.extend(active.values())
+        finished.extend(tracker.ingest_packet(original, strict=strict))
+    finished.extend(tracker.flush_all())
+    if diagnostics is not None:
+        diagnostics.update(tracker.diagnostics)
     return sorted(finished, key=lambda flow: float(flow["packets"][0][0].time))
 
 

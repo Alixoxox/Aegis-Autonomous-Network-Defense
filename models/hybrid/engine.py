@@ -22,8 +22,8 @@ import torch
 import xgboost as xgb
 
 from models.neural.architectures.anomaly import load_autoencoder_model, compute_reconstruction_error
-from models.xgboost_final.features import apply_true_missingness
-from models.xgboost_final.inference import prepare_values
+from models.xgboost_final.features import UNIVERSAL_REQUIRED_RAW_COLS, apply_true_missingness
+from models.xgboost_final.inference import _prepare_flow_frame, prepare_values
 
 
 def score_tree(booster, x, names, numeric_clip=10.0, *, allow_nan=False):
@@ -117,6 +117,14 @@ class HybridDetector:
         """Execute dual-head inference and return per-flow 4-tier alert telemetry."""
         return predict_hybrid(self, frame, raw_context=raw_context, alert_policy=alert_policy)
 
+    def predict_flows(
+        self,
+        frame: pd.DataFrame,
+        alert_policy: Optional[str] = None,
+    ) -> pd.DataFrame:
+        """End-to-end inference on raw canonical network flow records."""
+        return predict_flows_hybrid(self, frame, alert_policy=alert_policy)
+
 
 def load_hybrid_detector(
     bundle_path: Union[str, Path],
@@ -132,6 +140,20 @@ def load_hybrid_detector(
     contract = json.loads(contract_file.read_text(encoding="utf-8"))
     names = contract["model_features"]
 
+    # Verify SHA-256 integrity for bundle artifacts present in folder
+    for filename, expected_digest in contract.get("artifact_sha256", {}).items():
+        if filename == "novelty.pt" and autoencoder_path is not None:
+            continue
+        if filename == "classifier.ubj" and xgboost_path is not None:
+            continue
+        file_path = folder / filename
+        if file_path.exists():
+            actual_digest = hashlib.sha256(file_path.read_bytes()).hexdigest()
+            if actual_digest != expected_digest:
+                raise ValueError(
+                    f"Cryptographic hash mismatch for {filename}: expected {expected_digest}, got {actual_digest}"
+                )
+
     # 1. Load XGBoost Head (Supervised)
     xgb_file = Path(xgboost_path) if xgboost_path else (folder / "classifier.ubj")
     if not xgb_file.exists():
@@ -144,8 +166,8 @@ def load_hybrid_detector(
     if ae_file.exists():
         try:
             novelty = load_autoencoder_model(ae_file, len(names))
-        except Exception:
-            novelty = None
+        except Exception as exc:
+            raise RuntimeError(f"Failed to load Autoencoder novelty head from {ae_file}: {exc}") from exc
 
     # 3. Load preprocessor if present
     preprocessor = None
@@ -284,3 +306,67 @@ def predict_hybrid(
         },
         index=frame.index,
     )
+
+
+def validate_raw_flow_schema(frame: pd.DataFrame) -> None:
+    """Validate that a raw flow DataFrame contains required canonical columns."""
+    if not isinstance(frame, pd.DataFrame):
+        raise ValueError("Input must be a pandas DataFrame")
+    if frame.columns.duplicated().any():
+        dupes = sorted(set(frame.columns[frame.columns.duplicated()]))
+        raise ValueError(f"Input DataFrame contains duplicate columns: {dupes}")
+    if len(frame) == 0:
+        return
+    missing_req = [col for col in UNIVERSAL_REQUIRED_RAW_COLS if col not in frame.columns]
+    if missing_req:
+        raise ValueError(
+            f"Raw flow DataFrame missing required canonical columns: {missing_req}"
+        )
+
+
+def predict_flows_hybrid(
+    detector: Union[HybridDetector, Dict[str, Any]],
+    frame: pd.DataFrame,
+    *,
+    alert_policy: Optional[str] = None,
+) -> pd.DataFrame:
+    """End-to-end dual-head inference on raw canonical network flow records.
+
+    Preserves the full 66-column preprocessor output (including missing-indicator
+    columns) so ``apply_true_missingness`` can recover true NaN values for both
+    XGBoost and the Autoencoder novelty head.
+    """
+    validate_raw_flow_schema(frame)
+
+    contract = detector.contract if isinstance(detector, HybridDetector) else detector["contract"]
+    preprocessor = detector.preprocessor if isinstance(detector, HybridDetector) else detector.get("preprocessor")
+    names = contract["model_features"]
+
+    if len(frame) == 0:
+        return predict_hybrid(
+            detector,
+            pd.DataFrame(columns=names, index=frame.index),
+            raw_context=frame,
+            alert_policy=alert_policy,
+        )
+
+    if preprocessor is None:
+        raise ValueError("Detector package lacks a loaded preprocessor pipeline")
+
+    prepared_frame = _prepare_flow_frame(frame, names, contract)
+    transformed = preprocessor.transform(prepared_frame)
+    if hasattr(transformed, "toarray"):
+        transformed = transformed.toarray()
+
+    if hasattr(preprocessor, "get_feature_names_out"):
+        cols = list(preprocessor.get_feature_names_out())
+    elif transformed.shape[1] == len(names):
+        cols = names
+    else:
+        raise ValueError(
+            f"Transformed matrix width ({transformed.shape[1]}) does not match model features ({len(names)}) "
+            "and preprocessor does not supply get_feature_names_out"
+        )
+
+    df_transformed = pd.DataFrame(transformed, columns=cols, index=frame.index)
+    return predict_hybrid(detector, df_transformed, raw_context=frame, alert_policy=alert_policy)

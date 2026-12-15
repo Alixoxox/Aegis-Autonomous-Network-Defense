@@ -28,3 +28,5 @@ data/preProcessing/outputs/data_repair_*/
 # Share the graph; keep caches and generated state local.
 graphify-out/*
 !graphify-out/graph.json
+node_modules/
+demo/aegis_demo_walkthrough.mp4
