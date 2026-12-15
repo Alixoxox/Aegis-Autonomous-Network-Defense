@@ -37,6 +37,7 @@ export function LiveMonitoringPage({
   const stats = monitoring?.stats;
   const workers = monitoring?.workers_alive;
   const liveFlows = flows.filter((f) => f.origin === "live").slice(0, 40);
+  const selectedInterface = interfaces.find((iface) => iface.id === selectedInterfaceId);
 
   return (
     <div className="space-y-6">
@@ -115,6 +116,13 @@ export function LiveMonitoringPage({
               placeholder="Select network interface"
               options={interfaceSelectOptions(interfaces)}
             />
+            {selectedInterface && (
+              <p className="text-[11px] text-[#94A3B8] mt-1">
+                {selectedInterface.is_loopback
+                  ? "Captures localhost traffic only (127.0.0.1 / ::1)."
+                  : "Captures traffic passing through this adapter. Localhost traffic does not appear here."}
+              </p>
+            )}
             {status !== "stopped" && (
               <p className="text-[11px] text-[#94A3B8] mt-1">Stop capture to switch network adapters.</p>
             )}

@@ -84,8 +84,8 @@ export default function App() {
 
       if (statusRes.monitoring.interface?.id) {
         setSelectedInterfaceId(statusRes.monitoring.interface.id);
-      } else if (!selectedInterfaceId && ifaceRes.interfaces.length > 0) {
-        setSelectedInterfaceId(ifaceRes.interfaces[0].id);
+      } else if (ifaceRes.interfaces.length > 0) {
+        setSelectedInterfaceId((current) => current || ifaceRes.interfaces[0].id);
       }
       setError(null);
     } catch (e) {
@@ -93,7 +93,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [selectedInterfaceId]);
+  }, []);
 
   useEffect(() => {
     loadAll();
@@ -111,6 +111,7 @@ export default function App() {
     },
     onMonitoringStatus: (st) => {
       setMonitoring(st);
+      if (st.interface?.id) setSelectedInterfaceId(st.interface.id);
     },
     onModelStatus: (m) => {
       setModel(m);

@@ -189,6 +189,7 @@ class SimulationManager:
         self._running = False
         self._active_run: Optional[Dict[str, Any]] = None
         self._logs: List[str] = []
+        self._auto_started_capture = False
 
     def list_scenarios(self) -> List[Dict[str, Any]]:
         return list(SCENARIOS.values())
@@ -223,10 +224,26 @@ class SimulationManager:
             if self._running:
                 raise RuntimeError("A simulation is already running. Stop it before starting another.")
 
-            # Ensure live capture is active on loopback (or requested interface) before generating traffic
-            if self.capture_manager.get_status()["status"] == "stopped":
+            # Ensure live capture is active on loopback before generating traffic
+            capture_status = self.capture_manager.get_status()
+            if capture_status["status"] == "stopped":
                 target_iface = interface_id or resolve_interface("Loopback")["id"]
-                self.capture_manager.start(target_iface)
+                resolved = resolve_interface(target_iface)
+                if not resolved.get("is_loopback"):
+                    raise RuntimeError(
+                        "Traffic Simulation uses Loopback only. Select Loopback capture before running a simulation."
+                    )
+                self.capture_manager.start(resolved["id"])
+                self._auto_started_capture = True
+            else:
+                active_iface = capture_status.get("interface") or {}
+                if not active_iface.get("is_loopback"):
+                    raise RuntimeError(
+                        "Traffic Simulation uses Loopback only. Stop Wi-Fi/Ethernet capture before running a simulation."
+                    )
+                if capture_status["status"] == "paused":
+                    self.capture_manager.resume()
+                self._auto_started_capture = False
 
             self._stop_event.clear()
             self._running = True
@@ -430,6 +447,9 @@ class SimulationManager:
             # Keep origin resolver briefly so trailing flows are attributed, then clear
             time.sleep(1.0)
             self.capture_manager.set_origin_resolver(None)
+            if self._auto_started_capture:
+                self._auto_started_capture = False
+                self.capture_manager.stop()
             self.broadcaster.emit_sync("simulation_status", self.get_status())
 
     @staticmethod

@@ -92,7 +92,7 @@ export function TrafficSimulationPage({ scenarios, simStatus, onRefreshStatus }:
           <div>
             <h2 className="text-base font-semibold text-[#E6EDF3]">Controlled Traffic Simulation</h2>
             <p className="text-xs text-[#94A3B8] mt-0.5">
-              Generates real packets to 127.0.0.1, captures via Npcap Loopback, extracts flows, and evaluates ground truth.
+              Loopback-only simulation: generates traffic to 127.0.0.1 and does not generate Wi-Fi traffic. Stop Wi-Fi capture before running.
             </p>
           </div>
           <div className="inline-flex rounded-lg bg-[#0B0F14] p-1 border border-[#232D3B] shrink-0">
