@@ -72,6 +72,8 @@ Primary `optimal_flow_balanced`; secondary `calibrated_1pct_fpr`. These metrics 
 
 Selection F1 at the 1% FPR budget: raw+scapy 71.17%, raw+scapy+aug 70.59%, raw 71.16%, raw+aug 70.49%. Selecting rounds and thresholds is source-macro, so pooled selection F1 looks lower than pooled test F1.
 
+The `raw+scapy` variants use the committed 30,768-row Scapy supplement: `data/variants/supplements/scapy_features.parquet` (15,384 benign / 15,384 attack, 66 features) generated from `data/variants/scapy_supplement/synthetic.parquet` (seed 42, manifest and state alongside).
+
 Standalone `raw+scapy` bundle: `models/xgboost_final/bundle/` (`classifier.ubj` = `raw_scapy/best.ubj`, 66-feature contract, booster consumes the 21-feature subset, threshold `1.206652`, guardrail enabled). Evaluated 2026-12-14:
 
 | Split | Precision | Recall | F1 | FPR | AUROC | Enterprise non-attacker FPR |

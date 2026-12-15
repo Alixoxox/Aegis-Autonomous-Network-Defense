@@ -1,0 +1,451 @@
+{
+  "signature": {
+    "version": 1,
+    "input": {
+      "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\data_repair_v5\\canonical\\train.parquet",
+      "size": 923369271,
+      "mtime_ns": 1797103292162609500,
+      "rows": 25738740,
+      "row_groups": 216,
+      "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\nfwd_ip_bytes: double\nbwd_ip_bytes: double\nattack_family: string\nfamily_benign_reserved: bool",
+      "footer_sha256": "070dff065ccc622e0ad7da26b3d01bb19e19e8c4ec080d544b0c6188c33a9573"
+    },
+    "seed": 42,
+    "protocol": "main",
+    "max_attack_rows_per_family": 5000,
+    "flows_per_capture": 20,
+    "capture_batch": 25,
+    "code": {
+      "adaptive.py": "9bf98f49f62b51059c926e3182e11faeb3a510bbfccfb0c2a681011b13b635d8",
+      "generation.py": "203a9691f957879eccc9d67a05bf4130de8043835709af634cf41067e3826894",
+      "flows.py": "87c0bfb578c267f51262531a12c136d0b8a4988bb060d234334e99906444a233",
+      "tls.py": "0389d1dbc91d7f1f4264bdadafdfd4a2770853a071c78476718727516bf4024d",
+      "offline-tls-cert.pem": "74872ae468c747d5efc696361c1e5bd2eb9e5f7d71940453166f0d17c987d5ac",
+      "offline-tls-key.pem": "fb8163ad24658bae7971559f29a7ea988cfd19d1869f80b3b8a47a0395293c1c",
+      "pipeline.py": "d9813b3d76d6989dcb10a12bd84e5dfb55fd3168eb608a026270fbed1dae6dab"
+    }
+  },
+  "training_only": true,
+  "rows": 30768,
+  "plan": [
+    {
+      "family": "recon",
+      "scenario": "host_discovery",
+      "benign": "benign_monitoring",
+      "priority": true,
+      "real_attack_rows": 11746,
+      "synthetic_only": false,
+      "reference_family": "recon",
+      "target_attack_rows": 5000,
+      "captures_per_scenario": 250,
+      "masks": [
+        {
+          "source": "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv",
+          "missing": [],
+          "rows": 11746
+        }
+      ],
+      "duration_quantiles_seconds": [
+        5e-06,
+        0.070208,
+        1.0457012
+      ],
+      "payload_byte_quantiles": [
+        112.0,
+        120.0,
+        396.0
+      ],
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          112,
+          396
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    },
+    {
+      "family": "web_attack",
+      "scenario": "web_attempts",
+      "benign": "benign_web",
+      "priority": false,
+      "real_attack_rows": 362,
+      "synthetic_only": false,
+      "reference_family": "web_attack",
+      "target_attack_rows": 4638,
+      "captures_per_scenario": 232,
+      "masks": [
+        {
+          "source": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+          "missing": [
+            "src_port"
+          ],
+          "rows": 362
+        }
+      ],
+      "duration_quantiles_seconds": [
+        0.0001116,
+        5.007121,
+        57.156551900000004
+      ],
+      "payload_byte_quantiles": [
+        1010.0,
+        127473.0,
+        246174.0
+      ],
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          1010,
+          246174
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    },
+    {
+      "family": "hikari2021_bruteforce",
+      "scenario": "https_auth",
+      "benign": "benign_https_auth",
+      "priority": false,
+      "real_attack_rows": 1665,
+      "synthetic_only": false,
+      "reference_family": "hikari2021_bruteforce",
+      "target_attack_rows": 3335,
+      "captures_per_scenario": 167,
+      "masks": [
+        {
+          "source": "ALLFLOWMETER_HIKARI2021.csv",
+          "missing": [
+            "fwd_bytes",
+            "bwd_bytes",
+            "flow_bytes_per_sec",
+            "fwd_packet_len_mean",
+            "bwd_packet_len_mean",
+            "packet_len_min",
+            "packet_len_max",
+            "packet_len_mean",
+            "packet_len_std",
+            "psh_flag",
+            "protocol"
+          ],
+          "rows": 196
+        },
+        {
+          "source": "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv",
+          "missing": [
+            "fwd_bytes",
+            "bwd_bytes",
+            "flow_bytes_per_sec",
+            "fwd_packet_len_mean",
+            "bwd_packet_len_mean",
+            "packet_len_min",
+            "packet_len_max",
+            "packet_len_mean",
+            "packet_len_std",
+            "psh_flag",
+            "protocol"
+          ],
+          "rows": 1469
+        }
+      ],
+      "duration_quantiles_seconds": [
+        1.7187926,
+        2.018538,
+        2.2273356
+      ],
+      "payload_byte_quantiles": null,
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          512,
+          262144
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    },
+    {
+      "family": "hikari2021_bruteforce_xml",
+      "scenario": "https_xmlrpc",
+      "benign": "benign_https_xmlrpc",
+      "priority": false,
+      "real_attack_rows": 2589,
+      "synthetic_only": false,
+      "reference_family": "hikari2021_bruteforce_xml",
+      "target_attack_rows": 2411,
+      "captures_per_scenario": 121,
+      "masks": [
+        {
+          "source": "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv",
+          "missing": [
+            "fwd_bytes",
+            "bwd_bytes",
+            "flow_bytes_per_sec",
+            "fwd_packet_len_mean",
+            "bwd_packet_len_mean",
+            "packet_len_min",
+            "packet_len_max",
+            "packet_len_mean",
+            "packet_len_std",
+            "psh_flag",
+            "protocol"
+          ],
+          "rows": 2589
+        }
+      ],
+      "duration_quantiles_seconds": [
+        2.747883,
+        10.384415,
+        19.918296
+      ],
+      "payload_byte_quantiles": null,
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          512,
+          262144
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    }
+  ],
+  "training_counts": {
+    "bruteforce": 170509,
+    "dos": 255745,
+    "exploit": 21661,
+    "bot": 282310,
+    "ddos": 290086,
+    "web_attack": 362,
+    "fuzzers": 20607,
+    "recon": 11746,
+    "generic": 3220,
+    "shellcode": 1461,
+    "worms": 163,
+    "backdoor": 314,
+    "analysis": 276,
+    "mitre_reconnaissance": 4409,
+    "mitre_discovery": 2945,
+    "mitre_resource_development": 13614,
+    "mitre_multi": 139,
+    "mitre_execution": 27,
+    "mitre_initial_access": 17,
+    "mitre_command_and_control": 8,
+    "mitre_lateral_movement": 6,
+    "mitre_persistence": 5,
+    "dapt2020_reconnaissance": 11909,
+    "dapt2020_lateral_movement": 137,
+    "dapt2020_establish_foothold": 8592,
+    "hikari2021_bruteforce": 1665,
+    "hikari2021_xmrigcc_cryptominer": 5470,
+    "ton_iot_scanning": 7140158,
+    "ton_iot_dos": 1146316,
+    "hikari2021_bruteforce_xml": 2589,
+    "attack_tcp_bypass_v1": 97178,
+    "attack_tcp_flag_ack": 7529,
+    "attack_tcp_flag_syn_ack": 5731,
+    "attack_tcp_valid_syn": 5617,
+    "attack_tcp_syn": 4863,
+    "attack_tcp_flag_mix": 5185,
+    "attack_tcp_flag_syn": 5557,
+    "attack_tcp_flag_ack_psh": 5161,
+    "attack_tcp_igmp": 5038,
+    "attack_killer_tcp": 4380,
+    "attack_killall_v2": 4197,
+    "attack_tcp_control": 4034,
+    "attack_tcp_flag_syn_tfo": 2566,
+    "attack_tcp_flag_rst_ack": 1017,
+    "attack_tcp_flag_syn_time": 940,
+    "attack_tcp_flag_osynp": 622,
+    "attack_tcp_flag_osyn": 596,
+    "cobalt_strike_c2": 24475,
+    "emotet_trojan": 13980,
+    "trickbot_lateral": 22188,
+    "wannacry_ransomware": 37301,
+    "notpetya_wiper": 68,
+    "qakbot_loader": 14,
+    "splunk_botsv1_insider": 18966,
+    "splunk_botsv1_external": 2295,
+    "splunk_botsv1_dns": 1260,
+    "wayne_suricata_ids": 87158,
+    "fgt_perimeter_probe": 19864
+  },
+  "parts": 32,
+  "output": {
+    "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\synthetic.parquet",
+    "size": 2481648,
+    "mtime_ns": 1797109644568642000,
+    "rows": 30768,
+    "row_groups": 32,
+    "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+    "footer_sha256": "1f0807859e6e2bc1b955bb7a7835c8bbe9d4e76acc1c625a32e3dc2ddb82445e"
+  },
+  "unsupported_scarce_families": {
+    "generic": 3220,
+    "shellcode": 1461,
+    "worms": 163,
+    "backdoor": 314,
+    "analysis": 276,
+    "mitre_reconnaissance": 4409,
+    "mitre_discovery": 2945,
+    "mitre_multi": 139,
+    "mitre_execution": 27,
+    "mitre_initial_access": 17,
+    "mitre_command_and_control": 8,
+    "mitre_lateral_movement": 6,
+    "mitre_persistence": 5,
+    "dapt2020_lateral_movement": 137,
+    "attack_tcp_syn": 4863,
+    "attack_killer_tcp": 4380,
+    "attack_killall_v2": 4197,
+    "attack_tcp_control": 4034,
+    "attack_tcp_flag_syn_tfo": 2566,
+    "attack_tcp_flag_rst_ack": 1017,
+    "attack_tcp_flag_syn_time": 940,
+    "attack_tcp_flag_osynp": 622,
+    "attack_tcp_flag_osyn": 596,
+    "notpetya_wiper": 68,
+    "qakbot_loader": 14,
+    "splunk_botsv1_external": 2295,
+    "splunk_botsv1_dns": 1260
+  },
+  "supported_zero_training_families": [
+    "hikari2021_probing"
+  ],
+  "limits": "Synthetic network patterns, not evidence of compromise; no held-out data used",
+  "timing": "Network/load profiles remain defaults; per-flow duration cannot establish connection gaps"
+}

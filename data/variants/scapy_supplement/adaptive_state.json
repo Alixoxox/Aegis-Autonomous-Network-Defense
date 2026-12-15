@@ -1,0 +1,956 @@
+{
+  "signature": {
+    "version": 1,
+    "input": {
+      "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\data_repair_v5\\canonical\\train.parquet",
+      "size": 923369271,
+      "mtime_ns": 1797103292162609500,
+      "rows": 25738740,
+      "row_groups": 216,
+      "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\nfwd_ip_bytes: double\nbwd_ip_bytes: double\nattack_family: string\nfamily_benign_reserved: bool",
+      "footer_sha256": "070dff065ccc622e0ad7da26b3d01bb19e19e8c4ec080d544b0c6188c33a9573"
+    },
+    "seed": 42,
+    "protocol": "main",
+    "max_attack_rows_per_family": 5000,
+    "flows_per_capture": 20,
+    "capture_batch": 25,
+    "code": {
+      "adaptive.py": "9bf98f49f62b51059c926e3182e11faeb3a510bbfccfb0c2a681011b13b635d8",
+      "generation.py": "203a9691f957879eccc9d67a05bf4130de8043835709af634cf41067e3826894",
+      "flows.py": "87c0bfb578c267f51262531a12c136d0b8a4988bb060d234334e99906444a233",
+      "tls.py": "0389d1dbc91d7f1f4264bdadafdfd4a2770853a071c78476718727516bf4024d",
+      "offline-tls-cert.pem": "74872ae468c747d5efc696361c1e5bd2eb9e5f7d71940453166f0d17c987d5ac",
+      "offline-tls-key.pem": "fb8163ad24658bae7971559f29a7ea988cfd19d1869f80b3b8a47a0395293c1c",
+      "pipeline.py": "d9813b3d76d6989dcb10a12bd84e5dfb55fd3168eb608a026270fbed1dae6dab"
+    }
+  },
+  "training_only": true,
+  "counts": {
+    "bruteforce": 170509,
+    "dos": 255745,
+    "exploit": 21661,
+    "bot": 282310,
+    "ddos": 290086,
+    "web_attack": 362,
+    "fuzzers": 20607,
+    "recon": 11746,
+    "generic": 3220,
+    "shellcode": 1461,
+    "worms": 163,
+    "backdoor": 314,
+    "analysis": 276,
+    "mitre_reconnaissance": 4409,
+    "mitre_discovery": 2945,
+    "mitre_resource_development": 13614,
+    "mitre_multi": 139,
+    "mitre_execution": 27,
+    "mitre_initial_access": 17,
+    "mitre_command_and_control": 8,
+    "mitre_lateral_movement": 6,
+    "mitre_persistence": 5,
+    "dapt2020_reconnaissance": 11909,
+    "dapt2020_lateral_movement": 137,
+    "dapt2020_establish_foothold": 8592,
+    "hikari2021_bruteforce": 1665,
+    "hikari2021_xmrigcc_cryptominer": 5470,
+    "ton_iot_scanning": 7140158,
+    "ton_iot_dos": 1146316,
+    "hikari2021_bruteforce_xml": 2589,
+    "attack_tcp_bypass_v1": 97178,
+    "attack_tcp_flag_ack": 7529,
+    "attack_tcp_flag_syn_ack": 5731,
+    "attack_tcp_valid_syn": 5617,
+    "attack_tcp_syn": 4863,
+    "attack_tcp_flag_mix": 5185,
+    "attack_tcp_flag_syn": 5557,
+    "attack_tcp_flag_ack_psh": 5161,
+    "attack_tcp_igmp": 5038,
+    "attack_killer_tcp": 4380,
+    "attack_killall_v2": 4197,
+    "attack_tcp_control": 4034,
+    "attack_tcp_flag_syn_tfo": 2566,
+    "attack_tcp_flag_rst_ack": 1017,
+    "attack_tcp_flag_syn_time": 940,
+    "attack_tcp_flag_osynp": 622,
+    "attack_tcp_flag_osyn": 596,
+    "cobalt_strike_c2": 24475,
+    "emotet_trojan": 13980,
+    "trickbot_lateral": 22188,
+    "wannacry_ransomware": 37301,
+    "notpetya_wiper": 68,
+    "qakbot_loader": 14,
+    "splunk_botsv1_insider": 18966,
+    "splunk_botsv1_external": 2295,
+    "splunk_botsv1_dns": 1260,
+    "wayne_suricata_ids": 87158,
+    "fgt_perimeter_probe": 19864
+  },
+  "plan": [
+    {
+      "family": "recon",
+      "scenario": "host_discovery",
+      "benign": "benign_monitoring",
+      "priority": true,
+      "real_attack_rows": 11746,
+      "synthetic_only": false,
+      "reference_family": "recon",
+      "target_attack_rows": 5000,
+      "captures_per_scenario": 250,
+      "masks": [
+        {
+          "source": "usnw-nb15-[CIC-Version-Update-2024]\\CICFlowMeter_out.csv",
+          "missing": [],
+          "rows": 11746
+        }
+      ],
+      "duration_quantiles_seconds": [
+        5e-06,
+        0.070208,
+        1.0457012
+      ],
+      "payload_byte_quantiles": [
+        112.0,
+        120.0,
+        396.0
+      ],
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          112,
+          396
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    },
+    {
+      "family": "web_attack",
+      "scenario": "web_attempts",
+      "benign": "benign_web",
+      "priority": false,
+      "real_attack_rows": 362,
+      "synthetic_only": false,
+      "reference_family": "web_attack",
+      "target_attack_rows": 4638,
+      "captures_per_scenario": 232,
+      "masks": [
+        {
+          "source": "cic-2018\\Thursday-22-02-2018_TrafficForML_CICFlowMeter.csv",
+          "missing": [
+            "src_port"
+          ],
+          "rows": 362
+        }
+      ],
+      "duration_quantiles_seconds": [
+        0.0001116,
+        5.007121,
+        57.156551900000004
+      ],
+      "payload_byte_quantiles": [
+        1010.0,
+        127473.0,
+        246174.0
+      ],
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          1010,
+          246174
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    },
+    {
+      "family": "hikari2021_bruteforce",
+      "scenario": "https_auth",
+      "benign": "benign_https_auth",
+      "priority": false,
+      "real_attack_rows": 1665,
+      "synthetic_only": false,
+      "reference_family": "hikari2021_bruteforce",
+      "target_attack_rows": 3335,
+      "captures_per_scenario": 167,
+      "masks": [
+        {
+          "source": "ALLFLOWMETER_HIKARI2021.csv",
+          "missing": [
+            "fwd_bytes",
+            "bwd_bytes",
+            "flow_bytes_per_sec",
+            "fwd_packet_len_mean",
+            "bwd_packet_len_mean",
+            "packet_len_min",
+            "packet_len_max",
+            "packet_len_mean",
+            "packet_len_std",
+            "psh_flag",
+            "protocol"
+          ],
+          "rows": 196
+        },
+        {
+          "source": "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv",
+          "missing": [
+            "fwd_bytes",
+            "bwd_bytes",
+            "flow_bytes_per_sec",
+            "fwd_packet_len_mean",
+            "bwd_packet_len_mean",
+            "packet_len_min",
+            "packet_len_max",
+            "packet_len_mean",
+            "packet_len_std",
+            "psh_flag",
+            "protocol"
+          ],
+          "rows": 1469
+        }
+      ],
+      "duration_quantiles_seconds": [
+        1.7187926,
+        2.018538,
+        2.2273356
+      ],
+      "payload_byte_quantiles": null,
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          512,
+          262144
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    },
+    {
+      "family": "hikari2021_bruteforce_xml",
+      "scenario": "https_xmlrpc",
+      "benign": "benign_https_xmlrpc",
+      "priority": false,
+      "real_attack_rows": 2589,
+      "synthetic_only": false,
+      "reference_family": "hikari2021_bruteforce_xml",
+      "target_attack_rows": 2411,
+      "captures_per_scenario": 121,
+      "masks": [
+        {
+          "source": "HIKARI2022/ALLFLOWMETER_HIKARI2022.csv",
+          "missing": [
+            "fwd_bytes",
+            "bwd_bytes",
+            "flow_bytes_per_sec",
+            "fwd_packet_len_mean",
+            "bwd_packet_len_mean",
+            "packet_len_min",
+            "packet_len_max",
+            "packet_len_mean",
+            "packet_len_std",
+            "psh_flag",
+            "protocol"
+          ],
+          "rows": 2589
+        }
+      ],
+      "duration_quantiles_seconds": [
+        2.747883,
+        10.384415,
+        19.918296
+      ],
+      "payload_byte_quantiles": null,
+      "config": {
+        "flows_per_capture": 20,
+        "packet_limit": 5000,
+        "mtu": 1500,
+        "base_time": "1767225600",
+        "concurrent_clients": 4,
+        "long_session_seconds": [
+          90.0,
+          300.0
+        ],
+        "transfer_bytes": [
+          512,
+          262144
+        ],
+        "impairments": {
+          "syn_loss_probability": 0.04,
+          "data_loss_probability": 0.04,
+          "reorder_probability": 0.04,
+          "capture_loss_rate": 0.005,
+          "reset_probability": 0.04
+        },
+        "network_profiles": {
+          "lan": 0.002,
+          "wan": 0.018,
+          "distant": 0.06
+        },
+        "load_profiles": {
+          "quiet": [
+            0.08,
+            0.8
+          ],
+          "busy": [
+            0.003,
+            0.08
+          ],
+          "burst": [
+            0.0002,
+            0.02
+          ]
+        },
+        "paired_network_conditions": true
+      }
+    }
+  ],
+  "unsupported_scarce_families": {
+    "generic": 3220,
+    "shellcode": 1461,
+    "worms": 163,
+    "backdoor": 314,
+    "analysis": 276,
+    "mitre_reconnaissance": 4409,
+    "mitre_discovery": 2945,
+    "mitre_multi": 139,
+    "mitre_execution": 27,
+    "mitre_initial_access": 17,
+    "mitre_command_and_control": 8,
+    "mitre_lateral_movement": 6,
+    "mitre_persistence": 5,
+    "dapt2020_lateral_movement": 137,
+    "attack_tcp_syn": 4863,
+    "attack_killer_tcp": 4380,
+    "attack_killall_v2": 4197,
+    "attack_tcp_control": 4034,
+    "attack_tcp_flag_syn_tfo": 2566,
+    "attack_tcp_flag_rst_ack": 1017,
+    "attack_tcp_flag_syn_time": 940,
+    "attack_tcp_flag_osynp": 622,
+    "attack_tcp_flag_osyn": 596,
+    "notpetya_wiper": 68,
+    "qakbot_loader": 14,
+    "splunk_botsv1_external": 2295,
+    "splunk_botsv1_dns": 1260
+  },
+  "supported_zero_training_families": [
+    "hikari2021_probing"
+  ],
+  "completed": [
+    {
+      "id": "recon_host_discovery_000000",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000000_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000000_attempt0\\synthetic.parquet",
+        "size": 76827,
+        "mtime_ns": 1797108926015291200,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "1ebd822e78820dc8deb623320987d47b1fb26d6a20ff679671ceb2fa3081a38e"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000000_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "7fcd9449ee4ff3beb102f25150722b6a4c2d5326ef59a6007f69ea8287fbc9eb"
+    },
+    {
+      "id": "recon_host_discovery_000050",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000050_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000050_attempt0\\synthetic.parquet",
+        "size": 77981,
+        "mtime_ns": 1797108928192995200,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "b15685a675f60462a878c2d4675757fc91a5536ec28b47921198e6de0a05836d"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000050_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "83d754113c559ee5a4ef8f0bdb093881dcca7ee82ad52b51c874e2f87b6a6d20"
+    },
+    {
+      "id": "recon_host_discovery_000100",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000100_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000100_attempt0\\synthetic.parquet",
+        "size": 77276,
+        "mtime_ns": 1797108930088972600,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "ddbb845eeadf8c1f80b7762ed8d89d2350fd49a372e31573ad7c0b5255198b1e"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000100_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "afa10205324d3667e1d6b1be3ca555c132e28f75b9c6b23802a6ceadc40f53a2"
+    },
+    {
+      "id": "recon_host_discovery_000150",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000150_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000150_attempt0\\synthetic.parquet",
+        "size": 73345,
+        "mtime_ns": 1797108932027123800,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "a0b17316724874e8dabccaaeec6b751f7fd99e6a7548812b005de1fa95697882"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000150_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "f7fcc119b823249da6a5acad9cd75cf6e2811d0c74187d6598b7b2256bd7f68e"
+    },
+    {
+      "id": "recon_host_discovery_000200",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000200_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000200_attempt0\\synthetic.parquet",
+        "size": 76382,
+        "mtime_ns": 1797108933972615500,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "2de7fe364cfa4854b279818cf856ec45108b4a6b9a2d7e6bd3b79f045b34f144"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000200_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "f6792e6aeeb2efef89495bb0613757ed51823987fe8efb4da61340fb427abdfb"
+    },
+    {
+      "id": "recon_host_discovery_000250",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000250_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000250_attempt0\\synthetic.parquet",
+        "size": 76508,
+        "mtime_ns": 1797108936063436000,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "75ed6a05c2e333073006d91b53b895aa9bb69dc286affa16ced7dbe1a8702539"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000250_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "243615f56bfe6ab2b5fea98dcda08ca47ce45004d38b0c8c44098fc7ca91350e"
+    },
+    {
+      "id": "recon_host_discovery_000300",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000300_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000300_attempt0\\synthetic.parquet",
+        "size": 74771,
+        "mtime_ns": 1797108938028453900,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "72d6fbc7ff01d53047186896479caa8740bb53e5bfefcf12fd6a49f44d013781"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000300_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "008104fb0dba0848121917766a89157e4025a32ff82111d2b8494dc98786fb11"
+    },
+    {
+      "id": "recon_host_discovery_000350",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000350_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000350_attempt0\\synthetic.parquet",
+        "size": 75547,
+        "mtime_ns": 1797108940038312200,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "1455db915bcaf02ef6cbeeb5f2066b33afa2246a587a0bfb4f8e0c67491ed983"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000350_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "9fa76fe4868f02e97e8f3da128a73b0e9a559e65f17e615063d7542c09245b88"
+    },
+    {
+      "id": "recon_host_discovery_000400",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000400_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000400_attempt0\\synthetic.parquet",
+        "size": 77430,
+        "mtime_ns": 1797108942132095100,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "3c08f2e74bad93c609354d1dac5133ef84b9c293a81740a3eb591071b6ed3866"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000400_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "a701b8268be7c82a805fdd9d28ae3d382b10bfca256a1ccbeaf8bd5e587868c6"
+    },
+    {
+      "id": "recon_host_discovery_000450",
+      "family": "recon",
+      "path": "parts\\recon_host_discovery_000450_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\recon_host_discovery_000450_attempt0\\synthetic.parquet",
+        "size": 75954,
+        "mtime_ns": 1797108944360661500,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "93bba574b35af16e068ad8b833134bf68ac26e44d74ac382cf9a6b17d97ebf88"
+      },
+      "capture_manifest": "parts\\recon_host_discovery_000450_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "866614a5e2076fdf888c04f7acfa0b22009aab8a23d515ec45b21ae9856e4126"
+    },
+    {
+      "id": "web_attack_web_attempts_000000",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000000_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000000_attempt0\\synthetic.parquet",
+        "size": 121897,
+        "mtime_ns": 1797108963423849200,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "aaa16602a334ba1e3a22be3b3f058253b0a28491c4cbcae2ddd7fd2960f6ae85"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000000_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "3c4988e5efaadc0f4791ba6ae794841392107dd535a612ed3b34b405d430adb6"
+    },
+    {
+      "id": "web_attack_web_attempts_000050",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000050_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000050_attempt0\\synthetic.parquet",
+        "size": 122361,
+        "mtime_ns": 1797108980949250900,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "4a221bf2aaaeac4d8e04f6a7dc29d1bc1fe17f9336e5b961f5e773f229b3aea2"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000050_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "62ecad2dcc2998f044af689d183f643537b561030ccb1de70ab22a11fb6c80d5"
+    },
+    {
+      "id": "web_attack_web_attempts_000100",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000100_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000100_attempt0\\synthetic.parquet",
+        "size": 122538,
+        "mtime_ns": 1797108999441466000,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "11cf31aab41fa39fa8c99fe9652641e8029f5b72a2120767a81d39b272aa70c5"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000100_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "cef37a24fc5d770494ca481049b1092ac45ef2e0a8d5d804b831287559db0838"
+    },
+    {
+      "id": "web_attack_web_attempts_000150",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000150_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000150_attempt0\\synthetic.parquet",
+        "size": 122437,
+        "mtime_ns": 1797109017829570100,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "85b0b3ca148e147e23b85c289d1a1f276e8e583d51830efbfb3cd13dc5ab68d2"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000150_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "1fbb72085a0662ce63bd1c853d11a1ad7db900fdf671aca35437862341fd6eea"
+    },
+    {
+      "id": "web_attack_web_attempts_000200",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000200_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000200_attempt0\\synthetic.parquet",
+        "size": 122494,
+        "mtime_ns": 1797109035936632800,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "10e1e1b060a8283900f12a9019f92ac8ab7abdb9e7bc8a12b228b3ac89fcdab3"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000200_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "2f07a43b4a4a4da8fd4cbc88accc189b9eeab48d2e9e6cb67878ffd672a2ae4a"
+    },
+    {
+      "id": "web_attack_web_attempts_000250",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000250_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000250_attempt0\\synthetic.parquet",
+        "size": 122017,
+        "mtime_ns": 1797109054116540700,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "558f0da6fe4bb1e4207b95a48acb8d2e36606a8fece69cfbc1ae08403a506e4d"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000250_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "75d6f8c0d6867b424b21a6add0f97d1af304a12111e977b6ab85aa5f4870b2ff"
+    },
+    {
+      "id": "web_attack_web_attempts_000300",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000300_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000300_attempt0\\synthetic.parquet",
+        "size": 122649,
+        "mtime_ns": 1797109071656754500,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "6641756ee4e94b856ed3f79193946909f55936582b8377caa437b402ea6b71f5"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000300_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "6ff045dca5380af5143b8b2bcfb5658ad297db06b5b053e78d8b3056d9e77fef"
+    },
+    {
+      "id": "web_attack_web_attempts_000350",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000350_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000350_attempt0\\synthetic.parquet",
+        "size": 122034,
+        "mtime_ns": 1797109090140830100,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "98699b40584b2a2ae55872f234932f0722ac85b1bc25d5461abe016f623209b2"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000350_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "cc487a334d1d2de2c8c2add0d12c48898196c61aa70fde4f97074b42b1244db1"
+    },
+    {
+      "id": "web_attack_web_attempts_000400",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000400_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000400_attempt0\\synthetic.parquet",
+        "size": 122266,
+        "mtime_ns": 1797109108601313100,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "e52c7cf05f2c68442a7c4fa392d75fca95dc4742ed384a21ed0a48447c311d87"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000400_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "22b949935dddc03267fe88de84ec343ce51b43fedeb9ff343afedceaf2d63896"
+    },
+    {
+      "id": "web_attack_web_attempts_000450",
+      "family": "web_attack",
+      "path": "parts\\web_attack_web_attempts_000450_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\web_attack_web_attempts_000450_attempt0\\synthetic.parquet",
+        "size": 45545,
+        "mtime_ns": 1797109113830833800,
+        "rows": 280,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "9ba6b41e152c45a27c06408ae613a79fec79d77dbdc2570ca7d9c30cb55defb7"
+      },
+      "capture_manifest": "parts\\web_attack_web_attempts_000450_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "370e17ccdc066af54c7119bc56df12f59b88d7108afdb735d97c594977dfc69b"
+    },
+    {
+      "id": "hikari2021_bruteforce_https_auth_000000",
+      "family": "hikari2021_bruteforce",
+      "path": "parts\\hikari2021_bruteforce_https_auth_000000_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_https_auth_000000_attempt0\\synthetic.parquet",
+        "size": 98464,
+        "mtime_ns": 1797109160665991700,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "72484f8691ee2f726fe459dc98bd9c597ca8784788080f475159668f9088794d"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_https_auth_000000_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "bbf2ba1a332512717914f3b2a8206eff64e39718fa5c3df54af5e9389445cded"
+    },
+    {
+      "id": "hikari2021_bruteforce_https_auth_000050",
+      "family": "hikari2021_bruteforce",
+      "path": "parts\\hikari2021_bruteforce_https_auth_000050_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_https_auth_000050_attempt0\\synthetic.parquet",
+        "size": 98223,
+        "mtime_ns": 1797109208146759100,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "eecd26acf72010cf0e594f8cfe4373de8a4bc5946b1c14b66130eedc21d16cd1"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_https_auth_000050_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "8ca2f6fd6c7970af318940e061627b539896b6b577bc4fe52389c4aa37ef0176"
+    },
+    {
+      "id": "hikari2021_bruteforce_https_auth_000100",
+      "family": "hikari2021_bruteforce",
+      "path": "parts\\hikari2021_bruteforce_https_auth_000100_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_https_auth_000100_attempt0\\synthetic.parquet",
+        "size": 98836,
+        "mtime_ns": 1797109253905753100,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "00b4022e5d0446e65e47676e239176b75ade62eda6f87f75077faaf208aa881a"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_https_auth_000100_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "10ed910ee0de57f1d472a6b4fe3a13b38260218b76ab6d807016b0deb9666927"
+    },
+    {
+      "id": "hikari2021_bruteforce_https_auth_000150",
+      "family": "hikari2021_bruteforce",
+      "path": "parts\\hikari2021_bruteforce_https_auth_000150_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_https_auth_000150_attempt0\\synthetic.parquet",
+        "size": 98449,
+        "mtime_ns": 1797109299213947000,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "75b815b10c31ab66acc1679a246f48bf803ae567a50b5851b11a9d3f5dfdddb6"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_https_auth_000150_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "eba667be003489aff4cbad60198507fc936d2b7f490d168ea68ff657445f732e"
+    },
+    {
+      "id": "hikari2021_bruteforce_https_auth_000200",
+      "family": "hikari2021_bruteforce",
+      "path": "parts\\hikari2021_bruteforce_https_auth_000200_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_https_auth_000200_attempt0\\synthetic.parquet",
+        "size": 98312,
+        "mtime_ns": 1797109345131294900,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "4c4df74d41d095af3df1ba6f5b86b190eef52f9608485c28ede17442b31d3adf"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_https_auth_000200_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "5ad9bf4ffb52456fcdf28891c81eaf341251f75e65253dada13b22455c0ab70c"
+    },
+    {
+      "id": "hikari2021_bruteforce_https_auth_000250",
+      "family": "hikari2021_bruteforce",
+      "path": "parts\\hikari2021_bruteforce_https_auth_000250_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_https_auth_000250_attempt0\\synthetic.parquet",
+        "size": 98313,
+        "mtime_ns": 1797109391112993500,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "bdf85bfc5c0b11d115cc69de01885ad0f22e29a3e23a46c18ac8107c7783867f"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_https_auth_000250_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "12e40bfb27ead2c9dc22c5ddaa4a74b1bcb686abd34fc2e76d787d76d6b633d1"
+    },
+    {
+      "id": "hikari2021_bruteforce_https_auth_000300",
+      "family": "hikari2021_bruteforce",
+      "path": "parts\\hikari2021_bruteforce_https_auth_000300_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_https_auth_000300_attempt0\\synthetic.parquet",
+        "size": 71555,
+        "mtime_ns": 1797109421669937400,
+        "rows": 680,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "e3e2de8d5b24aea0a44ef0111b7e5e9a683198b80c643ae021db3e8d26da2c0c"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_https_auth_000300_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "43f8529e2a3739b58023c1981d241471241874925757fa92e80ccea9e76e669b"
+    },
+    {
+      "id": "hikari2021_bruteforce_xml_https_xmlrpc_000000",
+      "family": "hikari2021_bruteforce_xml",
+      "path": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000000_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_xml_https_xmlrpc_000000_attempt0\\synthetic.parquet",
+        "size": 98280,
+        "mtime_ns": 1797109467332238800,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "f147c1e384a891b868e6673b7d86edd71bfdc6ba78b8f1365b7d4f3d0e59b3b2"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000000_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "ea21de78814eb9f05890a5856984b4d9b004ea739e291908937ce406ef1ee165"
+    },
+    {
+      "id": "hikari2021_bruteforce_xml_https_xmlrpc_000050",
+      "family": "hikari2021_bruteforce_xml",
+      "path": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000050_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_xml_https_xmlrpc_000050_attempt0\\synthetic.parquet",
+        "size": 98553,
+        "mtime_ns": 1797109512860304100,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "9f5583f030e0901d3b73e6561c399d5a6952f5eeeb077638641434d790f6a284"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000050_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "b57bb4587d5dafc87ea2453255b35b15f49c7a9de8b9248d5811839e0a657fe0"
+    },
+    {
+      "id": "hikari2021_bruteforce_xml_https_xmlrpc_000100",
+      "family": "hikari2021_bruteforce_xml",
+      "path": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000100_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_xml_https_xmlrpc_000100_attempt0\\synthetic.parquet",
+        "size": 98798,
+        "mtime_ns": 1797109559178620700,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "7186adb9442b347a87791e643cc8d96ccd4b927c4cd1fa5dcc53e4d9d1439464"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000100_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "7a4e08c82f9d5c83bfbaf335d53755921cae2f5ee07e9946f55d9ac01592dd3a"
+    },
+    {
+      "id": "hikari2021_bruteforce_xml_https_xmlrpc_000150",
+      "family": "hikari2021_bruteforce_xml",
+      "path": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000150_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_xml_https_xmlrpc_000150_attempt0\\synthetic.parquet",
+        "size": 98778,
+        "mtime_ns": 1797109605754542000,
+        "rows": 1000,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "50b0d78e2ccb49da9a9c3fc430ba2f9393775370e7fbf5424317aed9c85cf674"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000150_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "244f7673d72b11ccefcb0c8a93746235b6eceb5b89c84c85267cda53dfef1cf7"
+    },
+    {
+      "id": "hikari2021_bruteforce_xml_https_xmlrpc_000200",
+      "family": "hikari2021_bruteforce_xml",
+      "path": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000200_attempt0\\synthetic.parquet",
+      "fingerprint": {
+        "path": "D:\\vscode\\Aegis_december\\Aegis-Autonomous-Network-Defense\\data\\variants\\scapy_supplement\\parts\\hikari2021_bruteforce_xml_https_xmlrpc_000200_attempt0\\synthetic.parquet",
+        "size": 85650,
+        "mtime_ns": 1797109644169963600,
+        "rows": 840,
+        "row_groups": 1,
+        "schema": "timestamp: string\nsrc_ip: string\nsrc_port: uint16\ndst_ip: string\ndst_port: uint16\nprotocol: string\nduration: double\nfwd_packets: uint64\nbwd_packets: uint64\nfwd_bytes: uint64\nbwd_bytes: uint64\nflow_bytes_per_sec: double\nflow_packets_per_sec: double\nfwd_packet_len_mean: double\nbwd_packet_len_mean: double\npacket_len_min: double\npacket_len_max: double\npacket_len_mean: double\npacket_len_std: double\nflow_iat_mean: double\nflow_iat_std: double\nflow_iat_max: double\nflow_iat_min: double\nsyn_flag: uint64\nack_flag: uint64\nrst_flag: uint64\nfin_flag: uint64\npsh_flag: uint64\nlabel: uint8\nattack_category: string\nattack_technique: string\nsource_dataset: string\ncapture_id: string\nscenario: string\nattack_family: string\ncoverage_level: string\nrequires_context: bool\ntraining_eligible: bool\nis_synthetic: bool\nstage: string\nreference_dataset: string\nparent_capture_id: string\ntarget_attack_family: string",
+        "footer_sha256": "6408d0b344de467df395d8141931a613c2831e033ad5a9d0490b90deab53c00e"
+      },
+      "capture_manifest": "parts\\hikari2021_bruteforce_xml_https_xmlrpc_000200_attempt0\\scenario_manifest.json",
+      "capture_manifest_sha256": "b5cdebc8c7d920f2bf0ffd26fda11330a317853f0617fd2728fdcb8718366207"
+    }
+  ],
+  "merge": {
+    "sha256": "2588e69b417dce9ceef4f65c59e0cac269b6d60a2ad398ab90b1a48a9a89aac4",
+    "rows": 30768
+  }
+}

@@ -58,9 +58,11 @@ environment variables take precedence over `.env`. Defaults use `raw/` and
 `normalized-wo/` under the dataset root, with reports and cleaned outputs under this
 repository.
 
-Raw data, Parquet files, Scapy outputs, and model exports are not shared through Git.
-Transfer the required artifacts separately, and keep the saved preprocessor and its
-JSON manifest with any trained model.
+Raw datasets and most Parquet splits are not shared through Git. Committed for
+reproducibility: the frozen model bundles (`models/champion/`,
+`models/xgboost_final/bundle/`, `models/neural/output/autoencoder_raw_scapy/`,
+`models/hybrid/bundle/`), each with its preprocessor copies, and the 30,768-row Scapy
+supplement below. Transfer other raw and feature artifacts separately.
 
 ## Processing order: Stage A vs Stage B
 
@@ -168,10 +170,20 @@ independently observed attack behavior.
 
 The [Scapy notebook](scapy/README.md) generates selected packet-pattern candidates and
 benign controls offline, then transforms their flows with the same real-training
-artifact. Use its `features.parquet` for model experiments. No synthetic rows enter
-validation, test, unseen test, or preprocessor fitting. Historical saved neural runs
-used raw training; the v2 workflow below supports the requested combined real +
-augmentation + Scapy experiment. Full v2 training is currently paused.
+artifact. No synthetic rows enter validation, test, unseen test, or preprocessor fitting.
+
+The frozen `data_repair_v5` Scapy supplement is committed:
+
+| Artifact | Rows | Notes |
+| --- | ---: | --- |
+| `data/variants/scapy_supplement/synthetic.parquet` | 30,768 | Canonical flows, 15,384 benign / 15,384 attack, seed 42; `adaptive_manifest.json` and `adaptive_state.json` record provenance |
+| `data/variants/supplements/scapy_features.parquet` | 30,768 | 66-feature training form, SHA-256 `7524ad4282f6ca0907680b8a291f4754a2f7f8a6a9e95088171a9b4fc9ae306d`; `scapy_features.report.json` records label/source/family counts |
+
+Regenerate the canonical flows with `python experiments/make_scapy_supplement.py`
+(uses `data/data_repair_v5/canonical/train.parquet`) and transform them with
+`python -m experiments.supplements transform --input data/variants/scapy_supplement/synthetic.parquet --output <out.parquet> --preprocessor <data_repair_v5/preprocessor.joblib>`. Historical
+saved neural runs used raw training; the v2 workflow below supports the requested
+combined real + augmentation + Scapy experiment. Full v2 training is currently paused.
 
 ### Feature engineering
 
