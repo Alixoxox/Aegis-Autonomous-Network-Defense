@@ -6,8 +6,10 @@ from pathlib import Path
 import pyarrow.parquet as pq
 import numpy as np
 import pandas as pd
+from dotenv import load_dotenv
 from sklearn.metrics import roc_auc_score
 
+from aegis_ids_paths import CHAMPION_DIR, DATA_DIR, IDS_ROOT
 from models.xgboost_final.inference import load_detector, predict_flows
 
 def evaluate_external_dataset(name: str, parquet_path: Path, detector):
@@ -88,16 +90,19 @@ def main():
     import os
 
     parser = argparse.ArgumentParser(description=__doc__)
+    load_dotenv(IDS_ROOT / ".env", override=False)
+    configured_root = Path(os.environ.get("FYDP_DATA_ROOT") or DATA_DIR).expanduser()
     parser.add_argument(
-        '--data-root',
-        default=os.getenv('FYDP_DATA_ROOT', r'C:\Materials\FYDP - Datasets'),
-        help='Root directory for external datasets (default: FYDP_DATA_ROOT or C:\\Materials\\FYDP - Datasets)',
+        "--data-root",
+        type=Path,
+        default=IDS_ROOT / configured_root,
+        help="Root containing excluded_academic (default: FYDP_DATA_ROOT or IDS/data)",
     )
     parser.add_argument('--insdn', default=None, help='Direct path to InSDN parquet file')
     parser.add_argument('--usb-ids', default=None, help='Direct path to USB-IDS-1 parquet file')
     args = parser.parse_args()
 
-    det = load_detector("models/champion")
+    det = load_detector(CHAMPION_DIR)
     academic_dir = Path(args.data_root) / "excluded_academic"
 
     # 1. InSDN Dataset (IEEE 2020 SDN Benchmark)

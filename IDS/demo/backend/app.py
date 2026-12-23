@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from aegis_ids_paths import CANONICAL_DIR, IDS_ROOT
 from demo.backend.agent.service import get_agent_status, set_startup_enabled
 from demo.backend.capture.interfaces import list_network_interfaces
 from demo.backend.capture.manager import CaptureManager
@@ -25,9 +26,7 @@ from demo.backend.inference.engine import ModelEngine
 from demo.backend.simulation.engine import SimulationManager
 from demo.backend.state import EventBroadcaster, StateStore
 
-ROOT = Path(__file__).resolve().parents[2]
-FRONTEND_DIST = ROOT / "demo/frontend/dist"
-CANONICAL_DIR = Path(os.environ.get("AEGIS_CANONICAL_DIR", ROOT / "data/data_repair_v5/canonical")).expanduser()
+FRONTEND_DIST = IDS_ROOT / "demo/frontend/dist"
 
 ALLOWED_ORIGIN_RE = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$")
 

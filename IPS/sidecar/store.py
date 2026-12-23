@@ -310,17 +310,18 @@ class IPSStore:
         self,
         *,
         active_only: bool = False,
-        limit: int = 200,
+        limit: Optional[int] = 200,
         now: Optional[float] = None,
     ) -> List[Dict[str, Any]]:
         ts = float(now if now is not None else time.time())
-        lim = max(1, min(int(limit), 2000))
         query = "SELECT * FROM ip_blocks"
         params: List[Any] = []
         if active_only:
             query += " WHERE status = 'active'"
-        query += " ORDER BY created_at DESC LIMIT ?"
-        params.append(lim)
+        query += " ORDER BY created_at DESC"
+        if limit is not None:
+            query += " LIMIT ?"
+            params.append(max(1, min(int(limit), 2000)))
 
         with self._lock:
             conn = self._ensure_conn_locked()

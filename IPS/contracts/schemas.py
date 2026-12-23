@@ -80,6 +80,7 @@ class IDSAlertEvent(BaseModel):
     attack_score: float = 0.0
     novelty_score: Optional[float] = Field(default=None, ge=0.0)
     alert: bool = False
+    event_id: Optional[str] = Field(default=None, min_length=1, max_length=128)
     src_ip: Optional[str] = None
     dst_ip: Optional[str] = None
     src_port: Optional[int] = Field(default=None, ge=0, le=65535)
@@ -167,7 +168,10 @@ class IDSAlertEvent(BaseModel):
             payload["novelty_score"] = _coerce_optional_finite_float(record["novelty_score"])
 
         if "alert" in record and record["alert"] is not None:
-            payload["alert"] = bool(record["alert"])
+            payload["alert"] = record["alert"]
+
+        if record.get("event_id") is not None:
+            payload["event_id"] = record["event_id"]
 
         payload["src_ip"] = _coerce_optional_str(record.get("src_ip"))
         payload["dst_ip"] = _coerce_optional_str(record.get("dst_ip"))
@@ -184,7 +188,7 @@ class IDSAlertEvent(BaseModel):
         payload["step"] = resolved_step
 
         if "is_unknown" in record and record["is_unknown"] is not None:
-            payload["is_unknown"] = bool(record["is_unknown"])
+            payload["is_unknown"] = record["is_unknown"]
 
         raw_label = record.get("predicted_label", record.get("label", 0))
         if raw_label is not None:

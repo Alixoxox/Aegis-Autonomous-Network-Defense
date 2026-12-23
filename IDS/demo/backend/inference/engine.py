@@ -11,15 +11,15 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 import pandas as pd
 
+from aegis_ids_paths import CHAMPION_DIR, DATA_REPAIR_DIR
 from models.hybrid.engine import HybridDetector, load_hybrid_detector, predict_flows_hybrid
 from models.xgboost_final.inference import load_detector, predict_flows
 
-ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_CHAMPION_DIR = Path(os.environ.get("AEGIS_CHAMPION_DIR", ROOT / "models/champion")).expanduser()
+DEFAULT_CHAMPION_DIR = Path(os.environ.get("AEGIS_CHAMPION_DIR", CHAMPION_DIR)).expanduser()
 DEFAULT_HYBRID_DIR = Path(
     os.environ.get(
         "AEGIS_MODEL_BUNDLE",
-        ROOT / "data/data_repair_v5/tree_behavioral_21/final_model",
+        DATA_REPAIR_DIR / "tree_behavioral_21/final_model",
     )
 ).expanduser()
 

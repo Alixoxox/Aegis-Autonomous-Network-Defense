@@ -1,5 +1,6 @@
 """Self-contained verification script for Aegis Production Champion (Stage B Behavioral-21)."""
 
+import argparse
 import sys
 from pathlib import Path
 import pyarrow.parquet as pq
@@ -12,12 +13,17 @@ root = Path(__file__).resolve().parents[2]
 if str(root) not in sys.path:
     sys.path.insert(0, str(root))
 
+from aegis_ids_paths import CHAMPION_DIR, DATA_REPAIR_DIR
 from models.xgboost_final.inference import load_detector, predict_features
 from models.xgboost_final.features import apply_true_missingness
 
 
 def main():
-    bundle_dir = Path("models/champion")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--champion-dir", type=Path, default=CHAMPION_DIR)
+    parser.add_argument("--experiment-dir", type=Path, default=DATA_REPAIR_DIR)
+    args = parser.parse_args()
+    bundle_dir = args.champion_dir
     det = load_detector(bundle_dir)
     names = det['contract']['model_features']
     thr = det['contract']['threshold']
@@ -41,7 +47,7 @@ def main():
     print("-" * 80, flush=True)
 
     # 1. In-Distribution Test Split
-    tbl_test = pq.read_table("data/data_repair_v5/features/test.parquet")
+    tbl_test = pq.read_table(args.experiment_dir / "features/test.parquet")
     y_test = tbl_test.column('label').to_numpy().astype(np.int8)
     x_test_mat = apply_true_missingness(tbl_test, names, true_missing_to_nan=True)
     df_test = pd.DataFrame(x_test_mat, columns=names)
@@ -64,7 +70,7 @@ def main():
     gc.collect()
 
     # 2. Unseen Zero-Day Diagnostic Split
-    tbl_diag = pq.read_table("data/data_repair_v5/features/diagnostic.parquet")
+    tbl_diag = pq.read_table(args.experiment_dir / "features/diagnostic.parquet")
     y_diag = tbl_diag.column('label').to_numpy().astype(np.int8)
     x_diag_mat = apply_true_missingness(tbl_diag, names, true_missing_to_nan=True)
     df_diag = pd.DataFrame(x_diag_mat, columns=names)
@@ -86,8 +92,8 @@ def main():
     gc.collect()
 
     # 3. External PDMFC Enterprise Split
-    tbl_ext = pq.read_table("data/data_repair_v5/features/external_test.parquet")
-    tbl_can = pq.read_table("data/data_repair_v5/canonical/external_test.parquet")
+    tbl_ext = pq.read_table(args.experiment_dir / "features/external_test.parquet")
+    tbl_can = pq.read_table(args.experiment_dir / "canonical/external_test.parquet")
     y_ext_author = tbl_ext.column('label').to_numpy().astype(np.int8)
     src_ips = np.array(tbl_can.column('src_ip').to_pylist())
 

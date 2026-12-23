@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Callable, Mapping, Protocol
@@ -21,6 +22,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from IPS.contracts.schemas import IDSAlertEvent
 from IPS.sidecar.guardrails import DEFAULT_PROTECTED_PORTS, HostProtectionDetector
+from IPS.sidecar.policy import FlowConfirmation
 from IPS.sidecar.store import IPSStore
 
 GATEWAY_MODE = "active_nftables_gateway"
@@ -53,6 +55,14 @@ class GatewayConfig(BaseModel):
     # This is a cutoff on sigmoid(margin), not a calibrated probability.
     min_attack_score: float = Field(default=0.95, ge=0.5, lt=1.0, allow_inf_nan=False)
     ttl_sec: int = Field(default=60, ge=5, le=MAX_TTL_SEC)
+
+    confirmation_flows: int = Field(default=2, ge=2, le=16)
+    confirmation_window_sec: int = Field(default=15, ge=1, le=60)
+    max_active_per_client: int = Field(default=1, ge=1, le=16)
+    max_active_leases: int = Field(default=16, ge=1, le=256)
+    max_attempts_per_client_per_minute: int = Field(default=2, ge=1, le=16)
+    max_attempts_per_minute: int = Field(default=16, ge=1, le=256)
+    cooldown_sec: int = Field(default=30, ge=1, le=300)
 
     @model_validator(mode="after")
     def check_topology(self) -> GatewayConfig:
@@ -420,6 +430,9 @@ class GatewayPrevention:
         self.enabled = enabled
         self.mode = "dry_run"
         self.recovery_errors: dict[str, str] = {}
+        self._confirmation = FlowConfirmation(config.confirmation_flows, config.confirmation_window_sec)
+        self._lease_attempts: deque[tuple[float, str]] = deque()
+        self._cooldown_until: dict[str, float] = {}
 
     @property
     def modes(self) -> tuple[str, ...]:
@@ -437,11 +450,35 @@ class GatewayPrevention:
             self.cleanup(now, reason="before_arming")
             if self.recovery_errors:
                 raise RuntimeError("Resolve gateway cleanup failures before arming.")
+            self._confirmation.reset()
             self.mode = mode
             return 0
         # Suppress new rules immediately, including when cleanup needs retry.
+        if self.mode != mode:
+            self._confirmation.reset()
         self.mode = mode
         return len(self.cleanup(now, reason="mode_change")) if self.enabled else 0
+
+    def _lease_suppression(self, target: GatewayTarget, now: float) -> tuple[str, str] | None:
+        source = str(target.source)
+        leases = self.store.list_gateway_leases()
+        clients = [lease for lease in leases if lease["src_ip"] == source]
+        if any(GatewayTarget.from_lease(lease) == target for lease in clients):
+            return "duplicate_target", "existing_open_lease_not_extended"
+        if now < self._cooldown_until.get(source, 0):
+            return "alert_only", "gateway_client_cooldown"
+        if len(clients) >= self.config.max_active_per_client:
+            return "alert_only", "gateway_client_active_limit"
+        if len(leases) >= self.config.max_active_leases:
+            return "alert_only", "gateway_global_active_limit"
+        while self._lease_attempts and self._lease_attempts[0][0] <= now - 60:
+            self._lease_attempts.popleft()
+        client_attempts = sum(client == source for _, client in self._lease_attempts)
+        if client_attempts >= self.config.max_attempts_per_client_per_minute:
+            return "alert_only", "gateway_client_rate_limit"
+        if len(self._lease_attempts) >= self.config.max_attempts_per_minute:
+            return "alert_only", "gateway_global_rate_limit"
+        return None
 
     def decide(
         self,
@@ -455,20 +492,32 @@ class GatewayPrevention:
         target, reason = select_gateway_target(
             self.config, self.detector, event, raw, trusted=trusted, now=now,
         )
-        if target is None:
-            status = "allowed" if reason == "benign_flow" else "alert_only"
-        elif self.mode == GATEWAY_MODE:
-            status = "planned"
-        elif self.mode == "monitor_only":
-            status = "monitor_only_suppressed"
-        else:
-            status = "would_block"
+        count = 0
+        status = "allowed" if reason == "benign_flow" else "alert_only"
+        if target is not None:
+            suppression = self._lease_suppression(target, now) if self.mode == GATEWAY_MODE else None
+            if suppression:
+                status, reason = suppression
+            else:
+                capture = raw["capture_evidence"]
+                reason, count, evidence_ids = self._confirmation.observe(
+                    (str(target.source), target, capture["session_id"]),
+                    (event.src_port, capture["first_packet_at"]), capture["event_id"], now,
+                )
+                if reason == "distinct_flows_confirmed":
+                    status = {
+                        GATEWAY_MODE: "planned",
+                        "monitor_only": "monitor_only_suppressed",
+                        "dry_run": "would_block",
+                    }[self.mode]
+                    reason += " (capture IDs: " + ", ".join(evidence_ids) + ")"
+        confirmed = status in ("planned", "monitor_only_suppressed", "would_block")
         decision = {
             "decision_id": uuid.uuid4().hex,
             "alert_id": alert_id,
             "timestamp": now,
             "mode": self.mode,
-            "action": "TEMP_BLOCK_TCP_SERVICE" if target else (
+            "action": "TEMP_BLOCK_TCP_SERVICE" if confirmed else (
                 "ALLOW" if status == "allowed" else "ALERT_ONLY"
             ),
             "execution_status": status,
@@ -480,8 +529,8 @@ class GatewayPrevention:
             "protocol": event.protocol,
             "attack_score": event.attack_score,
             "novelty_score": event.novelty_score,
-            "ttl_sec": self.config.ttl_sec if target else 0,
-            "rolling_alert_count": 0,
+            "ttl_sec": self.config.ttl_sec if confirmed else 0,
+            "rolling_alert_count": count,
             "reason": reason,
             "origin": raw.get("origin"),
         }
@@ -504,12 +553,14 @@ class GatewayPrevention:
             decision.update(execution_status=status, reason=detail)
             return decision, None
 
+        self._lease_attempts.append((now, str(target.source)))
         try:
             status, detail = self.backend.add(target, lease["id"], self.config.ttl_sec)
             if status not in ("applied", "failed", "uncertain"):
                 raise RuntimeError("The gateway backend returned an unrecognized outcome.")
         except Exception as exc:
             status, detail = "uncertain", str(exc)
+        detail = f"{detail}; {reason}"
         try:
             self.store.update_gateway_result(
                 decision["decision_id"], status, detail, time.time(), lease_id=lease["id"],
@@ -543,6 +594,9 @@ class GatewayPrevention:
                 self.mode = "dry_run"
                 logger.warning("Gateway lease %s cleanup failed: %s", lease["id"], exc)
             else:
+                source = lease["src_ip"]
+                self._confirmation.discard_source(source)
+                self._cooldown_until[source] = now + self.config.cooldown_sec
                 self.recovery_errors.pop(lease["id"], None)
                 released.append(dict(lease, status=reason, updated_at=now))
         return released

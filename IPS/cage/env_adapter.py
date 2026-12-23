@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import inspect
+import random
+from contextlib import contextmanager
+from threading import RLock
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Literal, Optional, Set, Tuple
 
 import gymnasium as gym
 import numpy as np
@@ -685,6 +688,7 @@ class CybORGCAGE2Adapter(gym.Env):
     """Gymnasium adapter around CAGE Challenge 2 Scenario 2 (lazy-imports CybORG)."""
 
     metadata = {"render_modes": []}
+    _random_lock = RLock()
 
     def __init__(
         self,
@@ -696,7 +700,7 @@ class CybORGCAGE2Adapter(gym.Env):
         super().__init__()
         self.red_agent: Literal["b_line", "meander", "sleep"] = normalize_red_agent_name(red_agent)
         self.max_steps = int(max_steps)
-        self._seed = seed
+        self._random = random.Random(seed)
 
         try:
             from CybORG import CybORG
@@ -751,12 +755,25 @@ class CybORGCAGE2Adapter(gym.Env):
         self._create_cyborg()
 
     def _create_cyborg(self) -> None:
-        raw_env = self._cyborg_cls(
-            self._scenario_path,
-            "sim",
-            agents={"Red": self._red_cls},
-        )
-        self._wrapped_env = self._blue_table_wrapper_cls(env=raw_env, output_mode="vector")
+        with self._cyborg_random_state():
+            raw_env = self._cyborg_cls(
+                self._scenario_path,
+                "sim",
+                agents={"Red": self._red_cls},
+            )
+        self._wrapped_env = self._blue_table_wrapper_cls(env=raw_env, output_mode="table")
+
+    @contextmanager
+    def _cyborg_random_state(self) -> Iterator[None]:
+        # CAGE 2 uses the module-level Python RNG during setup and simulation.
+        with self._random_lock:
+            caller_state = random.getstate()
+            random.setstate(self._random.getstate())
+            try:
+                yield
+            finally:
+                self._random.setstate(random.getstate())
+                random.setstate(caller_state)
 
     def reset(
         self,
@@ -766,9 +783,11 @@ class CybORGCAGE2Adapter(gym.Env):
     ) -> Tuple[np.ndarray, Dict[str, Any]]:
         super().reset(seed=seed)
         if seed is not None:
-            self._seed = seed
+            self._random.seed(seed)
+            self._create_cyborg()
         self._step_count = 0
-        results = self._wrapped_env.reset(agent="Blue")
+        with self._cyborg_random_state():
+            results = self._wrapped_env.reset(agent="Blue")
         obs = self._format_obs(getattr(results, "observation", results))
         info = self._build_info(
             obs=obs,
@@ -788,7 +807,8 @@ class CybORGCAGE2Adapter(gym.Env):
 
         prior_compromised = set(self._get_true_compromised_hosts())
         cyborg_action = self._to_cyborg_action(verb, target_host)
-        results = self._wrapped_env.step(agent="Blue", action=cyborg_action)
+        with self._cyborg_random_state():
+            results = self._wrapped_env.step(agent="Blue", action=cyborg_action)
         obs = self._format_obs(getattr(results, "observation", results))
         standard_reward = float(getattr(results, "reward", 0.0))
 
@@ -818,13 +838,22 @@ class CybORGCAGE2Adapter(gym.Env):
             return self._actions_mod[verb](hostname=target_host, session=0, agent="Blue")
         return self._actions_mod["Monitor"](session=0, agent="Blue")
 
-    def _format_obs(self, raw_obs: Any) -> np.ndarray:
-        arr = np.asarray(raw_obs, dtype=np.float32).flatten()
-        out = np.zeros(OBS_SPACE_DIM, dtype=np.float32)
-        n = min(len(arr), OBS_SPACE_DIM)
-        if n > 0:
-            out[:n] = np.clip(arr[:n], 0.0, 1.0)
-        return out
+    def _format_obs(self, table: Any) -> np.ndarray:
+        hostname, activity, compromise = (
+            table.field_names.index(field) for field in ("Hostname", "Activity", "Compromised")
+        )
+        suspicion = {"No": 0.0, "Unknown": 0.5, "User": 1.0, "Privileged": 1.0}
+        obs = np.zeros((NUM_HOSTS, OBS_FEATURES_PER_HOST), dtype=np.float32)
+        for row in table.rows:
+            index = HOST_TO_INDEX.get(row[hostname])
+            if index is not None:
+                obs[index] = (
+                    row[activity] == "Scan",
+                    row[activity] == "Exploit",
+                    suspicion[row[compromise]],
+                    row[compromise] == "Privileged",
+                )
+        return obs.ravel()
 
     def _get_true_compromised_hosts(self) -> List[str]:
         try:

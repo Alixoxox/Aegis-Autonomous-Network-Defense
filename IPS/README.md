@@ -8,7 +8,7 @@ Experimental evaluation benchmark and research prototype for the **AEGIS Autonom
 
 ## 1. Architecture Overview
 
-All IPS code is isolated under `IPS/` and has zero runtime coupling to `xgboost`, `scapy`, `fastapi`, or `FYDP_DATA_ROOT`.
+The in-memory CAGE environment and its IDS bridge run independently of the IDS backend. The offline Champion exporter and saved-flow benchmarks use the installed IDS package.
 
 ```text
 IPS/
@@ -53,90 +53,33 @@ The AEGIS hybrid IDS (`models/hybrid/engine.py`) classifies network flows into f
 
 ---
 
-## 3. Windows Setup & Smoke Verification (`--env mock`)
+## 3. Local setup and safe verification
 
-`MockCAGEEnv` mirrors CAGE Challenge 2 Scenario 2 (`Discrete(54)`, `Box(52,)`, `b_line` / `meander` / `sleep` red agents) so tests and smoke benchmarks run deterministically on Windows without requiring CybORG.
+Run these commands from the repository root in PowerShell. The editable IDS package supplies the IDS imports for the mixed IPS tools and tests.
 
-### Install Dependencies
 ```powershell
+python -m venv .venv
+. ./.venv/Scripts/Activate.ps1
+python -m pip install -e "./IDS[backend,dev]"
 python -m pip install -r IPS/requirements-ips.txt
+python -m pytest IPS/tests -q -k "not test_train_ppo_smoke_and_resume_with_obs_mismatch_guard and not test_evaluate_smoke_generates_json_csv_and_markdown"
 ```
 
-### Run Unit & Integration Tests
-```powershell
-python -m pytest IPS/tests -v
-```
+The selected suite uses fake enforcers, in-process synthetic events and temporary SQLite. The WebSocket reconnect test uses a scoped listener on `127.0.0.1`. The three excluded cases train a policy.
 
-### Run a Single Episode (`RuleBasedBlueAgent`)
-```powershell
-python -m IPS.cage.run_episode --env mock --red b_line --agent rule_based --reward-mode disruption_aware --seed 42
-```
-Outputs are written to `IPS/outputs/episodes/<episode_id>_steps.jsonl` and `<episode_id>_summary.csv`.
+## 4. Defensive PPO in Google-managed Colab
 
-### Smoke-Train & Resume PPO (Base vs. IDS-Bridge)
-Train a fresh PPO+IDS-Bridge policy with periodic checkpoints:
-```powershell
-python -m IPS.cage.train_ppo --env mock --red b_line --reward-mode disruption_aware --use-ids-bridge --seed 42 --total-timesteps 2048 --checkpoint-freq 1024
-```
+Open [colab_defensive_ppo.ipynb](colab_defensive_ppo.ipynb) with a Google-managed CPU runtime and select **Run all**. The default smoke run uses 256 training transitions per PPO policy and two 25-step evaluation episodes per agent. Set `PROFILE = "full"` for 102,400 training transitions per PPO policy and ten 100-step evaluation episodes per agent. Each comparison uses matched held-out seeds for the rule-based baseline, base PPO, and simulator-derived IDS-bridge PPO.
 
-Resume training from the saved checkpoint directory (adds `--total-timesteps` additional steps while preserving `completed_timesteps` in `manifest.json`):
-```powershell
-python -m IPS.cage.train_ppo --env mock --red b_line --reward-mode disruption_aware --use-ids-bridge --seed 42 --total-timesteps 2048 --checkpoint-freq 1024 --resume-from IPS/outputs/checkpoints/ppo_bridge_mock_b_line_disruption_aware_seed42
-```
+The notebook embeds only the approved mock environment and defensive policy code. It generates its observations in memory. Each run saves settings, checkpoints, and JSON, CSV, and Markdown evaluation outputs to a fresh directory. For checkpoint recovery across runtime restarts, enable `USE_DRIVE` before the run and supply matched `RESUME_FROM` checkpoint paths in the next run.
 
-### Multi-Seed Comparative Evaluation (Smoke Benchmark)
-```powershell
-python -m IPS.cage.evaluate --env mock --red b_line --reward-mode disruption_aware --seeds 42 43 44 --max-steps 50 --smoke-timesteps 2048 --output-dir IPS/outputs/smoke_eval
-```
-Or evaluate pre-trained checkpoints:
-```powershell
-python -m IPS.cage.evaluate --env mock --red b_line --reward-mode disruption_aware --seeds 42 43 44 --ppo-model IPS/outputs/checkpoints/<ppo_run>/final_model.zip --ppo-bridge-model IPS/outputs/checkpoints/<bridge_run>/final_model.zip --output-dir IPS/outputs/eval
-```
-
-Evaluation generates:
-- `eval_results.json` — experiment config, per-agent aggregated statistics, and per-seed `EpisodeSummary` records
-- `eval_summary.csv` — tabular comparison across agents
-- `eval_report.md` — formatted Markdown report
-
----
-
-## 4. WSL Ubuntu Setup & Full CybORG Training (`--env cyborg`)
-
-For full CAGE Challenge 2 Scenario 2 simulation using `CybORG`:
-
-1. **Inside WSL2 Ubuntu**, activate your Python environment containing `CybORG` (e.g., `/home/ammar/projects/cage-challenge-2/CybORG`):
-   ```bash
-   cd /mnt/c/Users/ammar/Desktop/FYP/Project/Aegis-Autonomous-Network-Defense
-   source ~/venvs/cage/bin/activate
-   pip install -r IPS/requirements-ips.txt
-   pip install -e /home/ammar/projects/cage-challenge-2/CybORG
-   ```
-
-2. **Export the Real AEGIS Champion Score Bank (on Windows where `models/champion/` & `test.parquet` are available)**:
-   ```powershell
-   python -m IPS.cage.detector_stream export --output IPS/outputs/aegis_champion_score_bank.json
-   ```
-   This portable JSON contains real Champion XGBoost scores (true detections, missed attacks, and authentic benign false positives) with zero runtime dependency on `xgboost`, `sklearn`, or `pyarrow`.
-
-3. **Train Base PPO & PPO+Real-AEGIS-IDS-Bridge against `b_line`, `meander`, and `sleep`**:
-   ```bash
-   # Base PPO (52-dim obs)
-   python -m IPS.cage.train_ppo --env cyborg --red b_line --reward-mode disruption_aware --seed 42 --total-timesteps 100000 --checkpoint-freq 10000
-
-   # PPO + Causal Real AEGIS Champion IDS Bridge (117-dim obs)
-   python -m IPS.cage.train_ppo --env cyborg --red b_line --reward-mode disruption_aware --use-ids-bridge --ids-score-bank IPS/outputs/aegis_champion_score_bank.json --seed 42 --total-timesteps 100000 --checkpoint-freq 10000
-   ```
-
-4. **Run Multi-Seed Evaluation on CybORG**:
-   ```bash
-   python -m IPS.cage.evaluate --env cyborg --red b_line --reward-mode disruption_aware --seeds 42 43 44 45 46 --ids-score-bank IPS/outputs/aegis_champion_score_bank.json --ppo-model IPS/outputs/checkpoints/ppo_cyborg_b_line_disruption_aware_seed42/final_model.zip --ppo-bridge-model IPS/outputs/checkpoints/ppo_bridge_cyborg_b_line_disruption_aware_seed42/final_model.zip --output-dir IPS/outputs/eval_cyborg_bline
-   ```
+The existing [simulator-derived](outputs/smoke_eval/eval_report.md) and [Champion-score](outputs/smoke_eval_real_aegis/eval_report.md) comparisons are historical 512-transition mock smoke runs. The full Colab comparison and actual CybORG evaluation are pending.
 
 ---
 
 ## 5. Wave 2 — Live Host IPS Sidecar & Standalone Dashboard
 
-Wave 2 adds an autonomous, guardrail-protected host IPS sidecar (`IPS/sidecar/`) and a standalone Operate-mode dashboard (`IPS/dashboard/index.html`) that subscribes to the AEGIS IDS event stream without modifying any IDS code.
+Wave 2 adds an autonomous, guardrail-protected host IPS sidecar (`IPS/sidecar/`) and a standalone Operate-mode dashboard (`IPS/dashboard/index.html`) that subscribes to scored IDS events and journals decisions and block cleanup.
 
 ```text
 IPS/
@@ -152,25 +95,24 @@ IPS/
     └── index.html           # Standalone dark-slate Operate-mode UI served at http://127.0.0.1:8001/
 ```
 
-### Startup (IDS Backend + IPS Sidecar)
+### Startup
 
-1. **Install dependencies** (includes `fastapi`, `uvicorn`, `websockets`, `httpx`, `psutil`):
-   ```powershell
-   python -m pip install -r IPS/requirements-ips.txt
-   ```
+Use the environment installed in the local setup section. Windows firewall enforcement and live routed gateway acceptance are pending supervised validation. Leave capture and traffic generation stopped for this startup check.
 
-2. **Terminal 1 — Start the AEGIS IDS Backend** (`127.0.0.1:8000`):
-   ```powershell
-   uvicorn demo.backend.app:app --host 127.0.0.1 --port 8000
-   ```
+In terminal 1, start the IDS backend from `IDS/`.
 
-3. **Terminal 2 — Start the AEGIS Host IPS Sidecar** (`127.0.0.1:8001`):
-   ```powershell
-   uvicorn IPS.sidecar.app:app --host 127.0.0.1 --port 8001
-   ```
+```powershell
+Set-Location IDS
+python -m uvicorn demo.backend.app:app --host 127.0.0.1 --port 8000
+```
 
-4. **Open the Standalone IPS Dashboard**:
-   Navigate to `http://127.0.0.1:8001/` in your browser. The sidecar automatically connects (and reconnects with exponential backoff) to `ws://127.0.0.1:8000/ws/events` and streams processed decisions, blocks, and link status over `/ws/ips`.
+In terminal 2, start the IPS sidecar from the repository root and open `http://127.0.0.1:8001/`.
+
+```powershell
+python -m uvicorn IPS.sidecar.app:app --host 127.0.0.1 --port 8001
+```
+
+The sidecar starts in `dry_run` and connects to `ws://127.0.0.1:8000/ws/events`. The dashboard gets decisions, block events and link status through `/ws/ips`.
 
 ### Enforcement Modes & Safety Guardrails
 
@@ -195,13 +137,16 @@ IPS/
 | `GET /api/ips/cage-runs` | Comparative CAGE 2 DRL benchmark summaries and episode records from `IPS/outputs/` |
 | `WS /ws/ips` | Real-time snapshot and live event stream (`ips_snapshot`, `ids_link_status`, `mode_changed`, `alert_ingested`, `ips_decision`, `block_*`) |
 
-### Verification and saved-flow benchmark
+### Offline Champion export and saved-flow benchmarks
+
+From the repository root, set `$flows` to a synthetic or approved sanitized canonical Parquet with binary `label` and an `attack_category` column. The gateway comparison calculates eligibility. The end-to-end benchmark scores saved rows and uses a simulated sidecar and a run-local SQLite database.
 
 ```powershell
-# Run full unit & regression test suite
-python -m pytest IPS/tests -v
-
-# Run offline IDS scoring and simulated enforcement in a fresh output directory
-$aegisBenchmarkDir = Join-Path $env:TEMP ('aegis-ips-benchmark-' + [guid]::NewGuid())
-python -m IPS.sidecar.e2e_benchmark --output-dir $aegisBenchmarkDir
+$flows = Resolve-Path 'path/to/sanitized-flows.parquet'
+$run = Join-Path 'IPS/outputs/verification' ([guid]::NewGuid().ToString())
+python -m IPS.cage.detector_stream export --parquet $flows --output (Join-Path $run 'score-bank.json')
+python -m IPS.sidecar.evaluate_gateway $flows --output (Join-Path $run 'gateway-policy.json')
+python -m IPS.sidecar.e2e_benchmark --parquet $flows --output-dir (Join-Path $run 'simulated-e2e')
 ```
+
+Use `--champion-dir` for the exporter or `--champion` for the gateway comparison to select a different bundle. The end-to-end runner honors `AEGIS_CHAMPION_DIR` and `AEGIS_MODEL_BUNDLE`. When `--parquet` is omitted, the exporter and end-to-end runner use `test.parquet` in the IDS canonical data directory. Set `AEGIS_CANONICAL_DIR` to select a different directory.

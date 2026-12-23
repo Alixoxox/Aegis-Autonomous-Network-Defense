@@ -5,7 +5,6 @@ from __future__ import annotations
 import ipaddress
 import logging
 import os
-import re
 import socket
 import subprocess
 import threading
@@ -22,6 +21,7 @@ from IPS.sidecar.enforcer import (
     EnforcementResult,
     SimulatedEnforcer,
     WindowsFirewallEnforcer,
+    rule_names_for_ip,
     validate_ip,
 )
 from IPS.sidecar.policy import PolicyDecision
@@ -70,9 +70,6 @@ _LOOPBACK_NETWORKS: Tuple[Tuple[str, str], ...] = (
     ("::1/128", "Loopback IPv6 (protected outside simulated mode)"),
 )
 
-_IP_CANDIDATE_RE = re.compile(r"(\d{1,3}(?:\.\d{1,3}){3}|[0-9a-fA-F:]*:[0-9a-fA-F:%]+)")
-
-
 def _strip_zone_id(raw: str) -> str:
     return raw.strip().split("%", 1)[0].strip()
 
@@ -115,17 +112,18 @@ def _default_system_detector() -> Dict[str, List[str]]:
     except Exception:
         pass
 
-    # 2. Fallback via socket.getaddrinfo(socket.gethostname(), None).
-    try:
-        hostname = socket.gethostname()
-        for info in socket.getaddrinfo(hostname, None):
-            sockaddr = info[4]
-            if sockaddr and isinstance(sockaddr[0], str):
-                parsed = _parse_ip_safe(sockaddr[0])
-                if parsed is not None:
-                    local_ips.add(str(parsed))
-    except Exception:
-        pass
+    # Resolve the local hostname only when interface discovery found no addresses.
+    if not local_ips:
+        try:
+            hostname = socket.gethostname()
+            for info in socket.getaddrinfo(hostname, None):
+                sockaddr = info[4]
+                if sockaddr and isinstance(sockaddr[0], str):
+                    parsed = _parse_ip_safe(sockaddr[0])
+                    if parsed is not None:
+                        local_ips.add(str(parsed))
+        except OSError:
+            pass
 
     # 3. Best-effort gateway / DNS / DHCP via ipconfig /all on Windows (never netsh).
     if os.name == "nt":
@@ -138,39 +136,21 @@ def _default_system_detector() -> Dict[str, List[str]]:
                 timeout=3,
             )
             if proc.returncode == 0 and proc.stdout:
-                current_section: Optional[str] = None
+                sections = {
+                    "default gateway": gateways,
+                    "dns servers": dns_servers,
+                    "dhcp server": dhcp_servers,
+                }
+                addresses = None
                 for line in proc.stdout.splitlines():
-                    stripped = line.strip()
-                    if not stripped:
-                        current_section = None
-                        continue
-                    lower = stripped.lower()
-                    if ":" in stripped:
-                        key, _, val = stripped.partition(":")
-                        key_l = key.lower()
-                        if "default gateway" in key_l:
-                            current_section = "gateway"
-                        elif "dns servers" in key_l:
-                            current_section = "dns"
-                        elif "dhcp server" in key_l:
-                            current_section = "dhcp"
-                        else:
-                            current_section = None
-                        candidate_text = val
-                    else:
-                        candidate_text = stripped
-
-                    if current_section is not None:
-                        for match in _IP_CANDIDATE_RE.findall(candidate_text):
-                            parsed = _parse_ip_safe(match)
-                            if parsed is None or parsed.is_unspecified:
-                                continue
-                            if current_section == "gateway":
-                                gateways.add(str(parsed))
-                            elif current_section == "dns":
-                                dns_servers.add(str(parsed))
-                            elif current_section == "dhcp":
-                                dhcp_servers.add(str(parsed))
+                    text = line.strip()
+                    parsed = _parse_ip_safe(text)
+                    if parsed is None:
+                        label, _, value = text.partition(":")
+                        addresses = sections.get(label.rstrip(" .").lower())
+                        parsed = _parse_ip_safe(value)
+                    if addresses is not None and parsed is not None and not parsed.is_unspecified:
+                        addresses.add(str(parsed))
         except Exception:
             pass
 
@@ -491,6 +471,7 @@ class GuardrailsManager:
         with self._lock:
             if new_mode == self.mode and enforcer_override is None:
                 return []
+            next_enforcer = enforcer_override or self._enforcer_factory(new_mode)
             rolled_back = self.rollback_all(reason="mode_change", now=now)
             failed_ips = sorted(
                 set(self._active_blocks.keys()) | set(self._enforcer.list_active_ips())
@@ -502,7 +483,7 @@ class GuardrailsManager:
                     failed_ips=failed_ips,
                 )
             self.mode = new_mode
-            self._enforcer = enforcer_override or self._enforcer_factory(new_mode)
+            self._enforcer = next_enforcer
             return rolled_back
 
     def apply_decision(
@@ -510,6 +491,7 @@ class GuardrailsManager:
         decision: PolicyDecision,
         *,
         now: Optional[float] = None,
+        record_intent: Optional[Callable[[ActiveBlock], None]] = None,
     ) -> GuardrailOutcome:
         ts = float(now if now is not None else time.time())
         with self._lock:
@@ -547,33 +529,58 @@ class GuardrailsManager:
             ttl_sec = max(1, int(decision.ttl_sec or 300))
             if norm_ip in self._active_blocks:
                 existing = self._active_blocks[norm_ip]
-                existing.expires_at = max(existing.expires_at, ts + ttl_sec)
-                existing.ttl_sec = ttl_sec
+                if existing.expires_at <= ts:
+                    return GuardrailOutcome(execution_status="failed", reason="block_expiry_cleanup_pending")
+                if ts + ttl_sec >= existing.expires_at:
+                    existing.expires_at = ts + ttl_sec
+                    existing.ttl_sec = ttl_sec
                 return GuardrailOutcome(
                     execution_status="refreshed",
                     reason="block_ttl_refreshed",
                     block=existing.model_copy(),
                 )
 
-            res = self._enforcer.block_ip(norm_ip, ttl_sec=ttl_sec, reason=decision.reason)
-            if not res.success:
-                return GuardrailOutcome(
-                    execution_status="failed",
-                    reason=res.message or "enforcer_block_failed",
-                    enforcement=res,
-                )
-
             block = ActiveBlock(
                 ip=norm_ip,
                 mode=self.mode,
                 status="active",
-                rule_names=list(res.rule_names),
                 reason=decision.reason,
                 tier=decision.tier,
                 ttl_sec=ttl_sec,
                 created_at=ts,
                 expires_at=ts + ttl_sec,
             )
+            if self.mode != "active_windows_firewall":
+                record_intent = None
+            has_intent = record_intent is not None
+            if record_intent is not None:
+                block.rule_names = rule_names_for_ip(norm_ip)
+                record_intent(block)
+
+            try:
+                res = self._enforcer.block_ip(norm_ip, ttl_sec=ttl_sec, reason=decision.reason)
+            except Exception as exc:
+                logger.warning("Failed to block %s: %s", norm_ip, exc)
+                res = EnforcementResult(
+                    success=False, mode=self.mode, action="block", ip=norm_ip,
+                    rule_names=block.rule_names, message=str(exc), cleanup_pending=has_intent,
+                )
+
+            block.rule_names = list(res.rule_names)
+            if not res.success:
+                block.reason = res.message or "enforcer_block_failed"
+                if res.cleanup_pending:
+                    block.expires_at = ts
+                    self._active_blocks[norm_ip] = block
+                elif has_intent:
+                    block.status = "rolled_back"
+                    block.released_at = ts
+                    block.release_reason = "enforcement_failed"
+                return GuardrailOutcome(
+                    execution_status="failed", reason=block.reason, enforcement=res,
+                    block=block.model_copy() if has_intent or res.cleanup_pending else None,
+                )
+
             self._active_blocks[norm_ip] = block
             return GuardrailOutcome(
                 execution_status="blocked",
@@ -627,12 +634,14 @@ class GuardrailsManager:
                 enforcement=res,
             )
 
-    def expire_due(self, now: Optional[float] = None) -> List[ActiveBlock]:
+    def expire_due(self, now: Optional[float] = None, *, ip: Optional[str] = None) -> List[ActiveBlock]:
         ts = float(now if now is not None else time.time())
         expired_blocks: List[ActiveBlock] = []
         with self._lock:
+            candidates = self._active_blocks if ip is None else (ip,)
             due_ips = [
-                ip for ip, blk in self._active_blocks.items() if blk.expires_at <= ts
+                target for target in candidates
+                if target in self._active_blocks and self._active_blocks[target].expires_at <= ts
             ]
             for ip in due_ips:
                 blk = self._active_blocks[ip]

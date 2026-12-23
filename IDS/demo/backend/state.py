@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -131,6 +132,7 @@ class StateStore:
                 self._flow_seq += 1
                 item = {k: _safe_json(v) for k, v in raw.items()}
                 item["id"] = self._flow_seq
+                item["event_id"] = uuid.uuid4().hex
                 self.flows.append(item)
                 self.total_flows_processed += 1
 

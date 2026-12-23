@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import random
+from types import SimpleNamespace
 import numpy as np
 import pytest
 
@@ -10,6 +12,7 @@ from IPS.cage.env_adapter import (
     ACTION_SPACE_SIZE,
     CAGE2_HOSTS,
     HOST_IP_MAP,
+    CybORGCAGE2Adapter,
     MockCAGEEnv,
     decode_action,
     encode_action,
@@ -219,6 +222,44 @@ class TestMockCAGEEnv:
             make_cage_env("cyborg", red_agent="b_line", max_steps=10, seed=42)
         msg = str(exc_info.value).lower()
         assert "mock" in msg or "cyborg" in msg
+
+
+def test_cyborg_table_maps_by_hostname_and_decodes_status():
+    table = SimpleNamespace(
+        field_names=["Hostname", "Activity", "Compromised"],
+        rows=[["User2", "Exploit", "User"], ["Enterprise1", "None", "Privileged"],
+              ["User1", "Scan", "Unknown"]],
+    )
+    adapter = object.__new__(CybORGCAGE2Adapter)
+    obs = adapter._format_obs(table).reshape(len(CAGE2_HOSTS), 4)
+    np.testing.assert_array_equal(obs[CAGE2_HOSTS.index("User2")], [0, 1, 1, 0])
+    np.testing.assert_array_equal(obs[CAGE2_HOSTS.index("Enterprise1")], [0, 0, 1, 1])
+    np.testing.assert_array_equal(obs[CAGE2_HOSTS.index("User1")], [1, 0, 0.5, 0])
+    np.testing.assert_array_equal(obs[CAGE2_HOSTS.index("User0")], [0, 0, 0, 0])
+
+
+@pytest.mark.skipif(importlib.util.find_spec("CybORG") is None, reason="requires Scenario 2")
+def test_cyborg_scenario2_seeded_reset_and_defensive_steps():
+    adapter = CybORGCAGE2Adapter(max_steps=4, seed=1001)
+    try:
+        def trace():
+            obs, _ = adapter.reset(seed=1001)
+            assert adapter.observation_space.contains(obs)
+            result = [(obs.tolist(), None)]
+            for step in range(4):
+                obs, reward, terminated, truncated, info = adapter.step(encode_action("Monitor"))
+                assert adapter.observation_space.contains(obs)
+                assert not terminated
+                assert truncated == (step == 3)
+                assert info["env_backend"] == "cyborg"
+                result.append((obs.tolist(), reward))
+            return result
+
+        caller_rng = random.getstate()
+        assert trace() == trace()
+        assert random.getstate() == caller_rng
+    finally:
+        adapter.close()
 
 
 class TestRewardsWrapper:

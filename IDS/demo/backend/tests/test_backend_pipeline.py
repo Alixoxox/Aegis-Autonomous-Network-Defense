@@ -4,6 +4,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 from fastapi.testclient import TestClient
@@ -31,10 +32,54 @@ def _build_sample_packets():
     return [p1, p2, p3, p4, p5]
 
 
+def synthetic_flows() -> pd.DataFrame:
+    rows = []
+    for index in range(240):
+        label = index % 2
+        kind = ("scan", "application", "critical")[(index // 2) % 3] if label else "normal"
+        duration = (0.025 if label else 0.4) + (index % 13) / 100
+        forward = 1 + index % 3
+        backward = 4 if label else forward
+        rows.append({
+            "src_ip": f"192.0.2.{index + 1}", "dst_ip": "198.51.100.20",
+            "src_port": 50000 + index, "dst_port": (8080 if label else 443),
+            "protocol": "tcp", "duration": duration,
+            "fwd_packets": forward, "bwd_packets": backward,
+            "flow_packets_per_sec": (forward + backward) / duration,
+            "flow_iat_mean": duration / (forward + backward), "flow_iat_std": 0.01,
+            "flow_iat_max": duration / 2, "flow_iat_min": 0.002,
+            "syn_flag": 1, "ack_flag": 1, "rst_flag": label, "fin_flag": 1 - label,
+            "label": label, "attack_category": "malware" if kind == "critical" else kind,
+            "source_dataset": "synthetic_reorg_fixture",
+        })
+    return pd.DataFrame(rows)
+
+
 class BackendPipelineTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        temp_dir = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp_dir.cleanup)
+        tmpdir = temp_dir.name
+        canonical = Path(tmpdir)
+        flows = synthetic_flows()
+        flows.to_parquet(canonical / "test.parquet", index=False)
+        diagnostic = canonical / "diagnostic.parquet"
+        flows.to_parquet(diagnostic, index=False)
+        contexts = (
+            patch("demo.backend.app.CANONICAL_DIR", canonical),
+            patch("demo.backend.app._REPLAY_CACHE", None),
+            patch("demo.backend.evaluation.datasets.CANDIDATE_DATASETS", [{
+                "id": "diagnostic", "name": "Synthetic diagnostic", "path": diagnostic,
+                "description": "Generated for the offline pipeline tests",
+            }]),
+            patch("demo.backend.evaluation.datasets.SPLIT_COUNTS_PATH", canonical / "split_counts.csv"),
+        )
+        for context in contexts:
+            context.start()
+            cls.addClassCleanup(context.stop)
         cls.client = TestClient(app)
+        cls.addClassCleanup(cls.client.close)
 
     def _hybrid_available(self):
         models = self.client.get("/api/models").json()

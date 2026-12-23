@@ -1,41 +1,30 @@
-"""Repeatable Live IDS -> IPS end-to-end measurement benchmark.
+"""Offline IDS-to-IPS benchmark with simulated enforcement.
 
 Validates and times the full path:
     packets -> StatefulFlowAggregator -> Champion ModelEngine -> flow_scored event
     -> IPS Sidecar (PolicyEngine + GuardrailsManager + SimulatedEnforcer + SQLite)
     -> verified block -> manual unblock & TTL auto-expiry restoration.
 
-Saves reproducible evidence to ``IPS/outputs/live_e2e/e2e_results.json`` and
-``IPS/outputs/live_e2e/e2e_report.md``.
+Each run writes JSON, Markdown and a simulated sidecar SQLite database.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[2]
-os.environ.setdefault("FYDP_DATA_ROOT", str(ROOT / "data"))
+from aegis_ids_paths import CANONICAL_DIR
 
-DEFAULT_CANONICAL_TEST_PARQUET = (
-    ROOT
-    / "data"
-    / "new data 11-12-2026"
-    / "01-Cleaned"
-    / "repo-overlay"
-    / "data"
-    / "data_repair_v5"
-    / "canonical"
-    / "test.parquet"
-)
-DEFAULT_OUTPUT_DIR = ROOT / "IPS" / "outputs" / "live_e2e"
+DEFAULT_CANONICAL_TEST_PARQUET = CANONICAL_DIR / "test.parquet"
+DEFAULT_OUTPUT_ROOT = Path(__file__).resolve().parents[1] / "outputs" / "verification"
+
 
 
 def _build_packet_probe_flows(agg: Any) -> Tuple[int, List[Dict[str, Any]]]:
@@ -156,7 +145,7 @@ def _render_markdown(results: Dict[str, Any]) -> str:
     db = results["persistence"]
 
     lines = [
-        "# AEGIS Live IDS -> IPS End-to-End Benchmark Report",
+        "# AEGIS Offline IDS-to-IPS Benchmark",
         "",
         "## Configuration",
         f"- **Model / Policy**: `{cfg['active_model']}` / `{cfg['active_policy']}` (threshold `{cfg['threshold']:.6f}`)",
@@ -213,23 +202,24 @@ def _render_markdown(results: Dict[str, Any]) -> str:
 def run_live_e2e_benchmark(
     *,
     parquet_path: Optional[Union[str, Path]] = None,
-    output_dir: Union[str, Path] = DEFAULT_OUTPUT_DIR,
+    output_dir: Optional[Union[str, Path]] = None,
     n_benign: int = 200,
     n_attack: int = 200,
     ttl_sec: int = 60,
     seed: int = 42,
 ) -> Dict[str, Any]:
-    """Execute the full Live IDS -> IPS benchmark and write JSON + Markdown reports."""
+    """Score synthetic packet objects and saved flows through a simulated sidecar."""
     from demo.backend.flows.aggregator import StatefulFlowAggregator
     from demo.backend.inference.engine import ModelEngine
     from IPS.sidecar.app import SidecarRuntime
+    from IPS.sidecar.guardrails import HostProtectionDetector
     from IPS.sidecar.policy import PolicyConfig
 
-    out_dir = Path(output_dir)
+    out_dir = Path(output_dir) if output_dir is not None else DEFAULT_OUTPUT_ROOT / f"offline-e2e-{uuid.uuid4().hex}"
     out_dir.mkdir(parents=True, exist_ok=True)
+    if any(out_dir.iterdir()):
+        raise FileExistsError(f"Choose a fresh benchmark output directory: {out_dir}")
     db_path = out_dir / "e2e_sidecar.db"
-    if db_path.exists():
-        db_path.unlink()
 
     model_engine = ModelEngine()
     model_engine.ensure_loaded()
@@ -250,6 +240,7 @@ def run_live_e2e_benchmark(
         enable_ids_subscriber=False,
         outputs_dir=out_dir,
         policy_config=policy_cfg,
+        protection_detector=HostProtectionDetector(system_detector=lambda: {}),
     )
     runtime.store.init_db()
 
@@ -480,10 +471,10 @@ def run_live_e2e_benchmark(
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run the repeatable Live IDS -> IPS end-to-end measurement benchmark."
+        description="Run the offline IDS-to-IPS benchmark with simulated enforcement."
     )
     parser.add_argument("--parquet", type=Path, default=None)
-    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--output-dir", type=Path, help="Fresh directory for the simulated benchmark")
     parser.add_argument("--n-benign", type=int, default=200)
     parser.add_argument("--n-attack", type=int, default=200)
     parser.add_argument("--ttl-sec", type=int, default=60)
@@ -501,7 +492,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ttl_sec=args.ttl_sec,
         seed=args.seed,
     )
-    print(f"Live E2E benchmark written to {args.output_dir}")
+    print(f"Offline benchmark written to {Path(results['persistence']['db_path']).parent}")
     print(json.dumps(results["detection_and_prevention"], indent=2))
     return 0
 

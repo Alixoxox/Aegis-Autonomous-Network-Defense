@@ -191,22 +191,33 @@ def scan_cage_outputs(outputs_dir: Path, store: Optional[IPSStore] = None) -> Di
         }
 
     eval_json_files = sorted(outputs_dir.rglob("eval_results.json"))
-    eval_json_dirs = {p.parent.resolve() for p in eval_json_files}
+    eval_json_dirs: set[Path] = set()
 
     for json_path in eval_json_files:
         try:
             payload = json.loads(json_path.read_text(encoding="utf-8"))
-        except Exception as exc:
-            logger.warning("Skipping unreadable eval_results.json at %s: %s", json_path, exc)
+            if not isinstance(payload, dict):
+                raise ValueError("evaluation report must be an object")
+            cfg = payload.get("config", {})
+            raw_summary = payload.get("summary", [])
+            if not isinstance(cfg, dict) or not isinstance(raw_summary, list):
+                raise ValueError("invalid evaluation config or summary")
+            raw_seeds = cfg.get("seeds", [])
+            if not isinstance(raw_seeds, list):
+                raise ValueError("evaluation seeds must be a list")
+            seeds = [int(seed) for seed in raw_seeds]
+            if not any(isinstance(row, dict) and row.get("agent_name") for row in raw_summary):
+                raise ValueError("evaluation report has no agent summaries")
+        except (OSError, ValueError, TypeError, OverflowError) as exc:
+            logger.warning("Skipping invalid evaluation report at %s: %s", json_path, exc)
             continue
 
-        cfg = payload.get("config") or {}
+        eval_json_dirs.add(json_path.parent.resolve())
         run_name = json_path.parent.name
         source_path = _relative_source_path(json_path, outputs_dir)
         env_name = str(cfg.get("env") or "mock")
         red_name = str(cfg.get("red") or "b_line")
         reward_mode = str(cfg.get("reward_mode") or "disruption_aware")
-        seeds = [int(s) for s in (cfg.get("seeds") or [])]
         max_steps = cfg.get("max_steps")
         smoke_timesteps = cfg.get("smoke_timesteps")
 
@@ -219,7 +230,6 @@ def scan_cage_outputs(outputs_dir: Path, store: Optional[IPSStore] = None) -> Di
             except Exception:
                 continue
 
-        raw_summary = payload.get("summary") or []
         summary_rows: List[Dict[str, Any]] = []
         for row in raw_summary:
             if not isinstance(row, Mapping):
@@ -331,7 +341,7 @@ def scan_cage_outputs(outputs_dir: Path, store: Optional[IPSStore] = None) -> Di
                         }
                     )
 
-    # Read eval_summary.csv only when no sibling eval_results.json exists in that directory.
+    # Fall back to CSV when no valid evaluation JSON was accepted in that directory.
     for csv_path in sorted(outputs_dir.rglob("eval_summary.csv")):
         if csv_path.parent.resolve() in eval_json_dirs:
             continue
@@ -509,6 +519,7 @@ class SidecarRuntime:
         enforcer_factory: Optional[Callable[[IPSMode], BaseEnforcer]] = None,
         policy_config: Optional[PolicyConfig] = None,
         protected_ips: Optional[Sequence[str]] = None,
+        protection_detector: Optional[HostProtectionDetector] = None,
         gateway_config: Optional[GatewayConfig] = None,
         gateway_backend: Optional[GatewayBackend] = None,
         enable_gateway: bool = False,
@@ -524,7 +535,7 @@ class SidecarRuntime:
             default_mode="dry_run",
             protected_ips=list(protected_ips or ()),
         )
-        detector = HostProtectionDetector(
+        detector = protection_detector or HostProtectionDetector(
             protected_ports=guardrails_cfg.protected_ports,
             extra_protected_ips=guardrails_cfg.protected_ips,
         )
@@ -549,6 +560,7 @@ class SidecarRuntime:
         )
         self.broadcaster = IPSBroadcaster()
         self.startup_recovery_warnings: List[Dict[str, Any]] = []
+        self._recovery_enforcer: Optional[BaseEnforcer] = None
 
         self._link_lock = threading.RLock()
         self._enforcement_lock = threading.RLock()
@@ -594,7 +606,7 @@ class SidecarRuntime:
     def build_status_payload(self) -> Dict[str, Any]:
         with self._enforcement_lock:
             metrics = self.store.get_metrics()
-            active_blocks_count = len(self.guardrails.list_active_blocks())
+            active_blocks_count = metrics["active_blocks"]
             mode = self.gateway.mode if self.gateway else self.guardrails.mode
             gateway_status = None
             if self.gateway:
@@ -630,9 +642,20 @@ class SidecarRuntime:
     def available_modes(self) -> tuple[str, ...]:
         if self.gateway:
             return self.gateway.modes
-        if self.windows_enabled:
+        if self.windows_enabled and not self.startup_recovery_warnings:
             return VALID_IPS_MODES
         return tuple(mode for mode in VALID_IPS_MODES if mode != "active_windows_firewall")
+
+    def _delete_recovery_rules(self, ip: str) -> Optional[str]:
+        if not self.windows_enabled:
+            return "Windows firewall recovery requires deployment opt-in."
+        try:
+            if self._recovery_enforcer is None:
+                self._recovery_enforcer = self.guardrails._enforcer_factory("active_windows_firewall")
+            result = self._recovery_enforcer.unblock_ip(ip)
+            return None if result.success else result.message or "firewall_delete_failed"
+        except Exception as exc:
+            return str(exc) or type(exc).__name__
 
     def reconcile_startup_blocks(self, *, now: Optional[float] = None) -> Dict[str, Any]:
         """Reconcile stale active blocks on startup without hiding live OS firewall rules.
@@ -661,8 +684,7 @@ class SidecarRuntime:
                     "failed_count": len(warnings),
                     "failed_ips": [],
                 }
-            stale_rows = self.store.list_blocks(active_only=True, limit=2000, now=ts)
-            fw_enforcer: Optional[BaseEnforcer] = None
+            stale_rows = self.store.list_blocks(active_only=True, limit=None, now=ts)
 
             for row in stale_rows:
                 mode = str(row.get("mode") or "")
@@ -679,18 +701,7 @@ class SidecarRuntime:
                     reconciled_count += 1
                     continue
 
-                if fw_enforcer is None:
-                    fw_enforcer = self.guardrails._enforcer_factory("active_windows_firewall")
-
-                err_msg: Optional[str] = None
-                try:
-                    if not self.windows_enabled:
-                        raise RuntimeError("Windows firewall recovery requires deployment opt-in.")
-                    res = fw_enforcer.unblock_ip(ip)
-                    if not res.success:
-                        err_msg = res.message or "firewall_delete_failed"
-                except Exception as exc:
-                    err_msg = str(exc)
+                err_msg = self._delete_recovery_rules(ip)
 
                 if err_msg is None:
                     self.store.mark_block_released(
@@ -755,6 +766,7 @@ class SidecarRuntime:
                         released_at=blk.released_at or ts,
                         release_reason="mode_change",
                     )
+                    self.broadcaster.emit_sync("block_unblocked", blk.to_block_record(now=ts))
                 raise
             if previous_mode != self.guardrails.mode:
                 self.policy_engine.reset()
@@ -788,35 +800,53 @@ class SidecarRuntime:
         ts = float(now if now is not None else time.time())
         block_record: Optional[Dict[str, Any]] = None
         with self._enforcement_lock:
-            outcome = self.guardrails.unblock_ip(norm_ip, reason=reason, now=ts)
-            success = outcome.execution_status == "unblocked"
-            if success and outcome.block is not None:
-                self.store.mark_block_released(
-                    outcome.block.id,
-                    status="unblocked",
-                    released_at=ts,
-                    release_reason=reason,
-                )
-                if outcome.block is not None:
+            recovery_rows = [
+                row for row in self.startup_recovery_warnings if row.get("ip") == norm_ip
+            ]
+            if recovery_rows:
+                error = self._delete_recovery_rules(norm_ip)
+                success = error is None
+                message = error or reason
+                if success:
+                    for row in recovery_rows:
+                        self.store.mark_block_released(
+                            row["block_id"], status="unblocked", released_at=ts, release_reason=reason,
+                        )
+                    self.startup_recovery_warnings = [
+                        row for row in self.startup_recovery_warnings if row.get("ip") != norm_ip
+                    ]
+                else:
+                    for row in recovery_rows:
+                        row["error"] = error
+            else:
+                outcome = self.guardrails.unblock_ip(norm_ip, reason=reason, now=ts)
+                success = outcome.execution_status == "unblocked"
+                message = outcome.reason
+                if success and outcome.block is not None:
+                    self.store.mark_block_released(
+                        outcome.block.id, status="unblocked", released_at=ts, release_reason=reason,
+                    )
                     block_record = outcome.block.to_block_record(now=ts)
-            active_count = len(self.guardrails.list_active_blocks(now=ts))
+            active_count = self.store.get_metrics()["active_blocks"]
         if success and block_record is not None:
             self.broadcaster.emit_sync("block_unblocked", block_record)
         return {
             "success": success,
             "ip": norm_ip,
             "status": "unblocked" if success else "failed",
-            "message": outcome.reason,
+            "message": message,
             "active_count": active_count,
         }
 
-    def expire_due_blocks(self, *, now: Optional[float] = None) -> List[Dict[str, Any]]:
+    def expire_due_blocks(
+        self, *, now: Optional[float] = None, ip: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
         ts = float(now if now is not None else time.time())
         expired_records: List[Dict[str, Any]] = []
         with self._enforcement_lock:
             if self.gateway:
                 return self.gateway.cleanup(ts, reason="expired", due_only=True)
-            expired = self.guardrails.expire_due(now=ts)
+            expired = self.guardrails.expire_due(now=ts, ip=ip)
             for blk in expired:
                 self.store.mark_block_released(
                     blk.id,
@@ -863,13 +893,16 @@ class SidecarRuntime:
         if origin == "":
             origin = None
 
-        source_id = capture_event_id(raw_payload) if (
+        capture_id = capture_event_id(raw_payload) if (
             self.gateway and _trusted_sensor and origin == "live"
         ) else None
+        source_id = capture_id
+        if source_id is None and event.event_id is not None:
+            source_id = f"ids:{event.event_id}"
         alert_id = source_id or str(uuid.uuid4())
         capture_evidence = raw_payload.get("capture_evidence")
         event_timestamp = event.timestamp
-        if source_id and isinstance(capture_evidence, Mapping):
+        if capture_id and isinstance(capture_evidence, Mapping):
             first_packet = capture_evidence.get("first_packet_at")
             if type(first_packet) in (float, int) and 0 < first_packet <= ts + 1:
                 event_timestamp = first_packet
@@ -907,7 +940,8 @@ class SidecarRuntime:
             "status": event.status,
             "attack_score": float(event.attack_score),
             "novelty_score": event.novelty_score,
-            "alert": bool(event.alert),
+            "alert": event.alert,
+            "latency_ms": event.latency_ms,
             "origin": origin,
         }
         self.broadcaster.emit_sync("alert_ingested", alert_public)
@@ -942,7 +976,16 @@ class SidecarRuntime:
                 decision.reason = "windows_requires_live_sensor_alert"
             else:
                 decision = self.policy_engine.evaluate(event, now=ts, origin=origin)
-            outcome = self.guardrails.apply_decision(decision, now=ts)
+            if decision.action == "TEMP_BLOCK_IP" and decision.target_ip:
+                for expired_block in self.expire_due_blocks(now=ts, ip=decision.target_ip):
+                    self.broadcaster.emit_sync("block_expired", expired_block)
+
+            def record_intent(block):
+                record = block.to_block_record(now=ts)
+                record["reason"] = "awaiting_enforcement"
+                self.store.upsert_active_block(record)
+
+            outcome = self.guardrails.apply_decision(decision, now=ts, record_intent=record_intent)
 
             resolved_reason = (
                 outcome.reason
@@ -971,16 +1014,15 @@ class SidecarRuntime:
                 "reason": resolved_reason,
                 "origin": decision.origin,
             }
+            if outcome.block is not None:
+                record = outcome.block.to_block_record(now=ts)
+                self.store.upsert_active_block(record)
+                if record["status"] == "active":
+                    block_record = record
+                    block_ws_type = (
+                        "block_refreshed" if outcome.execution_status == "refreshed" else "block_created"
+                    )
             self.store.record_decision(decision_record)
-
-            if outcome.block is not None and outcome.execution_status in ("blocked", "refreshed"):
-                block_record = outcome.block.to_block_record(now=ts)
-                self.store.upsert_active_block(block_record)
-                block_ws_type = (
-                    "block_created"
-                    if outcome.execution_status == "blocked"
-                    else "block_refreshed"
-                )
 
         if block_record is not None and block_ws_type is not None:
             self.broadcaster.emit_sync(block_ws_type, block_record)
@@ -1250,7 +1292,7 @@ def create_app(
         lim = max(1, min(int(limit), 2000))
         with runtime._enforcement_lock:
             blocks = runtime.store.list_blocks(active_only=active_only, limit=lim)
-            active_count = len(runtime.guardrails.list_active_blocks())
+            active_count = runtime.store.get_metrics()["active_blocks"]
         return {"blocks": blocks, "active_count": active_count}
 
     @app_instance.post("/api/ips/unblock")

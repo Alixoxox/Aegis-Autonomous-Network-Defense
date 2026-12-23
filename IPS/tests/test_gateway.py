@@ -1,5 +1,6 @@
 import asyncio
 import json
+from ipaddress import IPv4Address
 import queue
 import subprocess
 import time
@@ -51,21 +52,32 @@ def config(tmp_path):
     )
 
 
-def alert(now=None):
+SENSOR_SESSION = uuid.uuid4().hex
+
+
+def alert(now=None, *, source_port=50000, client="10.31.0.10", port=8080):
     now = time.time() if now is None else now
     return {
         "origin": "live", "model": "xgboost", "policy": "classifier_only",
         "status": "attack", "attack_score": 4.0,
         "predicted_label": 1, "alert_level": "known_threat", "alert": True,
-        "src_ip": "10.31.0.10", "src_port": 50000, "dst_ip": "10.32.0.20",
-        "dst_port": 8080, "protocol": "tcp",
+        "src_ip": client, "src_port": source_port, "dst_ip": "10.32.0.20",
+        "dst_port": port, "protocol": "tcp",
         "capture_evidence": {
             "interface": "client0", "first_packet_at": now - 1, "last_packet_at": now - 0.2,
             "completed_at": now - 0.1, "scored_at": now, "event_id": uuid.uuid4().hex,
-            "session_id": uuid.uuid4().hex, "tcp_opener": True, "tcp_handshake": True,
+            "session_id": SENSOR_SESSION, "tcp_opener": True, "tcp_handshake": True,
             "stopping": False, "capture_complete": True,
         },
     }
+
+
+def confirm(runtime, now=None, **kwargs):
+    now = time.time() if now is None else now
+    first = alert(now, **kwargs)
+    assert runtime.process_ids_event(first, _trusted_sensor=True, now=now)["execution_status"] == "alert_only"
+    second = alert(now, source_port=50001, **kwargs)
+    return runtime.process_ids_event(second, _trusted_sensor=True, now=now)
 
 
 def test_gateway_opt_in_and_precise_lifecycle(config, tmp_path):
@@ -74,7 +86,7 @@ def test_gateway_opt_in_and_precise_lifecycle(config, tmp_path):
     passive = create_app(**kwargs, db_path=":memory:")
     with TestClient(passive) as client:
         assert client.post("/api/ips/mode", json={"mode": GATEWAY_MODE}).status_code == 400
-        assert passive.state.sidecar.process_ids_event(alert(), _trusted_sensor=True)["execution_status"] == "would_block"
+        assert confirm(passive.state.sidecar)["execution_status"] == "would_block"
     assert backend.add_count == 0
 
     app = create_app(**kwargs, enable_gateway=True, db_path=tmp_path / "journal.db")
@@ -82,8 +94,15 @@ def test_gateway_opt_in_and_precise_lifecycle(config, tmp_path):
     with TestClient(app) as client:
         assert client.get("/api/ips/status").json()["mode"] == "dry_run"
         assert client.post("/api/ips/mode", json={"mode": GATEWAY_MODE}).status_code == 200
-        row = alert()
-        result = runtime.process_ids_event(row, _trusted_sensor=True)
+        now = time.time()
+        first = alert(now)
+        pending = runtime.process_ids_event(first, _trusted_sensor=True, now=now)
+        assert pending["decision"]["rolling_alert_count"] == 1
+        assert backend.add_count == 0
+        replay = alert(now)
+        assert runtime.process_ids_event(replay, _trusted_sensor=True, now=now)["decision"]["reason"] == "duplicate_confirmation_flow"
+        row = alert(now, source_port=50001)
+        result = runtime.process_ids_event(row, _trusted_sensor=True, now=now)
         lease = result["block"]
         assert result["execution_status"] == "applied"
         assert lease["decision_id"] == result["decision"]["decision_id"]
@@ -98,13 +117,75 @@ def test_gateway_opt_in_and_precise_lifecycle(config, tmp_path):
         assert runtime.expire_due_blocks(now=lease["expires_at"])[0]["status"] == "expired"
         assert not backend.rules
 
-        lease = runtime.process_ids_event(alert(), _trusted_sensor=True)["block"]
+        cooldown = runtime.process_ids_event(alert(), _trusted_sensor=True)
+        assert cooldown["decision"]["reason"] == "gateway_client_cooldown"
+        next_at = lease["expires_at"] + config.cooldown_sec
+        lease = confirm(runtime, next_at)["block"]
         response = client.post("/api/ips/gateway/rollback", json={"lease_id": lease["id"]})
         assert response.json()["released"][0]["status"] == "manual_rollback"
         assert not backend.rules
-        runtime.process_ids_event(alert(), _trusted_sensor=True)
-        assert backend.rules
+        assert first["capture_evidence"]["event_id"] in result["decision"]["reason"]
+        persisted = next(row for row in runtime.store.list_decisions()
+                         if row["decision_id"] == result["decision"]["decision_id"])
+        assert persisted["reason"] == result["decision"]["reason"]
+        assert runtime.process_ids_event(alert(), _trusted_sensor=True)["decision"]["reason"] == "gateway_client_cooldown"
+        assert not backend.rules
     assert not backend.rules
+
+
+@pytest.mark.parametrize(("settings", "client", "reason"), [
+    ({"max_active_per_client": 1}, "10.31.0.10", "gateway_client_active_limit"),
+    ({"max_active_leases": 1}, "10.31.0.11", "gateway_global_active_limit"),
+    ({"max_attempts_per_client_per_minute": 1}, "10.31.0.10", "gateway_client_rate_limit"),
+    ({"max_attempts_per_minute": 1}, "10.31.0.11", "gateway_global_rate_limit"),
+])
+def test_gateway_budgets(config, settings, client, reason):
+    config = config.model_copy(update={
+        "clients": config.clients | {IPv4Address("10.31.0.11")},
+        "service_ports": frozenset({8080, 8081}), **settings,
+    })
+    backend = MemoryGateway()
+    runtime = create_app(gateway_config=config, gateway_backend=backend, enable_gateway=True,
+                         db_path=":memory:", enable_ids_subscriber=False).state.sidecar
+    try:
+        runtime.set_mode(GATEWAY_MODE, now=100)
+        assert confirm(runtime, 101)["execution_status"] == "applied"
+        now = 102
+        if "rate" in reason:
+            runtime.expire_due_blocks(now=111)
+            now = 145
+        result = runtime.process_ids_event(alert(now, client=client, port=8081), _trusted_sensor=True, now=now)
+        assert result["decision"]["reason"] == reason
+        assert backend.add_count == 1
+        if "rate" in reason:
+            assert confirm(runtime, 162, client=client, port=8081)["execution_status"] == "applied"
+    finally:
+        runtime.rollback_all_blocks(reason="test_cleanup")
+        runtime.store.close()
+
+
+def test_gateway_confirmation_window_scope_and_mode(config):
+    config = config.model_copy(update={"service_ports": frozenset({8080, 8081})})
+    backend = MemoryGateway()
+    runtime = create_app(gateway_config=config, gateway_backend=backend, enable_gateway=True,
+                         db_path=":memory:", enable_ids_subscriber=False).state.sidecar
+    try:
+        def ingest(row, now):
+            return runtime.process_ids_event(row, _trusted_sensor=True, now=now)["decision"]
+
+        assert ingest(alert(100), 100)["rolling_alert_count"] == 1
+        runtime.set_mode(GATEWAY_MODE, now=101)
+        assert ingest(alert(102), 102)["rolling_alert_count"] == 1
+        assert ingest(alert(103, port=8081), 103)["rolling_alert_count"] == 1
+        new_session = alert(104)
+        new_session["capture_evidence"]["session_id"] = uuid.uuid4().hex
+        assert ingest(new_session, 104)["rolling_alert_count"] == 1
+        assert ingest(alert(118), 118)["rolling_alert_count"] == 1
+        assert backend.add_count == 0
+        assert ingest(alert(119, source_port=50001), 119)["execution_status"] == "applied"
+    finally:
+        runtime.rollback_all_blocks(reason="test_cleanup")
+        runtime.store.close()
 
 
 def test_production_gateway_refuses_tcp_control(config, tmp_path):
@@ -166,7 +247,7 @@ def test_uncertain_add_fails_safe_and_restart_retries(config, tmp_path):
     first_app = create_app(**app_args)
     first = first_app.state.sidecar
     first.set_mode(GATEWAY_MODE)
-    lease = first.process_ids_event(alert(), _trusted_sensor=True)["block"]
+    lease = confirm(first)["block"]
     assert lease["status"] == "uncertain"
     assert first.gateway.mode == "dry_run"
     first.store.close()  # Model an interrupted process with a committed intent.
@@ -178,7 +259,7 @@ def test_uncertain_add_fails_safe_and_restart_retries(config, tmp_path):
         assert client.post("/api/ips/mode", json={"mode": GATEWAY_MODE}).status_code == 409
         backend.fail_remove = False
         assert second.expire_due_blocks()[0]["id"] == lease["id"]
-        assert second.store.list_decisions()[0]["execution_status"] == "reconciled_uncertain"
+        assert second.store.list_decisions(action="TEMP_BLOCK_TCP_SERVICE")[0]["execution_status"] == "reconciled_uncertain"
         assert not backend.rules
 
 
@@ -196,7 +277,7 @@ def test_restart_recovers_apply_after_journal_write_failure(config, tmp_path, mo
 
     monkeypatch.setattr(runtime.store, "update_gateway_result", fail_result_write)
     with pytest.raises(OSError, match="result write failure"):
-        runtime.process_ids_event(alert(), _trusted_sensor=True)
+        confirm(runtime)
     assert runtime.gateway.mode == "dry_run"
     assert backend.rules
     assert runtime.store.list_gateway_leases()[0]["status"] == "planned"
@@ -206,7 +287,7 @@ def test_restart_recovers_apply_after_journal_write_failure(config, tmp_path, mo
     with TestClient(restarted) as client:
         assert not backend.rules
         assert client.get("/api/ips/gateway/leases").json()["leases"] == []
-        assert restarted.state.sidecar.store.list_decisions()[0]["execution_status"] == "reconciled_uncertain"
+        assert restarted.state.sidecar.store.list_decisions(action="TEMP_BLOCK_TCP_SERVICE")[0]["execution_status"] == "reconciled_uncertain"
 
 
 @pytest.mark.parametrize("evicted", [False, True])
@@ -290,10 +371,11 @@ def test_capture_worker_to_gateway_subscriber(config, monkeypatch, evicted):
             assert leases == []
             assert decisions[0]["reason"] == "incomplete_capture"
             return
-        assert leases[0]["status"] == "applied"
+        assert leases == []
+        assert decisions[0]["reason"] == "awaiting_distinct_flows"
         result = runtime.process_ids_event(captured)
         assert result["decision"]["reason"] == "untrusted_or_nonlive_source"
-        assert backend.add_count == 1
+        assert backend.add_count == 0
 
 
 def test_windows_production_gate_refuses_replay_with_injected_runner():

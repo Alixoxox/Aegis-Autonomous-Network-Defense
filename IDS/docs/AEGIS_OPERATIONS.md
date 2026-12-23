@@ -1,29 +1,20 @@
 # AEGIS — Installation, Operation, and Troubleshooting Guide
 
-## 1. Prerequisites
-- **Windows 10/11** with **Npcap** installed (with WinPcap API-compatible mode and Loopback support enabled).
-- **Python 3.10+** with project dependencies (`scapy`, `fastapi`, `uvicorn`, `xgboost`, `torch`, `pyarrow`, `psutil`, `pywin32`).
-- **Node.js 18+** (only required when rebuilding `demo/frontend`).
+## 1. Local startup
 
-## 2. Running the Monitoring Agent
-### Standalone Background Process (Browser-Independent)
-```powershell
-python -m demo.backend.agent.service run
-```
-Or via the unified server entrypoint:
-```powershell
-python demo/model_server.py
-```
-The local API and React dashboard are served strictly on `http://127.0.0.1:8000`. Closing the browser tab does **not** stop packet capture or flow inference.
+Activate the project environment and install the `backend` and `dev` extras described in the [IDS quickstart](../readme.md). Run the commands below from `IDS/`.
 
-### Native Windows Service (requires Administrator PowerShell)
 ```powershell
-python -m demo.backend.agent.service install
-python -m demo.backend.agent.service start
-python -m demo.backend.agent.service stop
-python -m demo.backend.agent.service remove
+python -m uvicorn demo.backend.app:app --host 127.0.0.1 --port 8000
 ```
-For non-admin automatic startup on Windows login, toggle **Start Monitoring Agent on Windows Login** in the Dashboard **Settings** tab (uses `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+
+The local API and React dashboard are served on `http://127.0.0.1:8000`. For safe verification, leave capture and traffic generation stopped and use the backend test suite.
+
+```powershell
+python -m pytest demo/backend/tests -q
+```
+
+Live capture and persistent Windows service operation require their own supervised setup. For a joint dry-run startup, follow the [IPS startup instructions](../../IPS/README.md#startup).
 
 ## 3. Operating Modes & Limitations
 1. **Passive Live Monitoring:** Captures packets on the selected host adapter (Wi-Fi, Ethernet, or Loopback) using `AsyncSniffer(..., store=False)`. Host-only capture sees traffic entering and leaving this Windows machine—it does **not** claim visibility into switched traffic between other LAN devices.

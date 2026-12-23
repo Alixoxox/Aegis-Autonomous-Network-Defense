@@ -105,6 +105,7 @@ class EnforcementResult(BaseModel):
     rule_names: List[str] = Field(default_factory=list)
     commands: List[List[str]] = Field(default_factory=list)
     message: str = ""
+    cleanup_pending: bool = False
 
 
 class BaseEnforcer(ABC):
@@ -315,14 +316,14 @@ class WindowsFirewallEnforcer(BaseEnforcer):
         self._lock = threading.RLock()
         self._active: Dict[str, List[str]] = {}
 
-    def _run_cmd(self, cmd: List[str]) -> tuple[int, str]:
+    def _run_cmd(self, cmd: List[str]) -> tuple[Optional[int], str]:
         try:
             raw = self._runner(cmd)
             rc, stdout, stderr = _interpret_runner_output(raw)
             detail = (stderr or stdout).strip()
             return rc, detail
         except Exception as exc:
-            return 1, str(exc)
+            return None, str(exc)
 
     def block_ip(self, ip: str, *, ttl_sec: int, reason: str = "") -> EnforcementResult:
         norm_ip = validate_ip(ip)
@@ -344,6 +345,8 @@ class WindowsFirewallEnforcer(BaseEnforcer):
             executed: List[List[str]] = [cmd_in]
             rc_in, msg_in = self._run_cmd(cmd_in)
             if rc_in != 0:
+                if rc_in is None:
+                    self._active[norm_ip] = [rules[0]]
                 return EnforcementResult(
                     success=False,
                     mode=self.mode,
@@ -352,23 +355,34 @@ class WindowsFirewallEnforcer(BaseEnforcer):
                     rule_names=rules,
                     commands=executed,
                     message=f"failed_add_inbound_rule: {msg_in or f'exit={rc_in}'}",
+                    cleanup_pending=rc_in is None,
                 )
 
             executed.append(cmd_out)
             rc_out, msg_out = self._run_cmd(cmd_out)
             if rc_out != 0:
-                # Roll back inbound rule if outbound rule fails so partial blocks never linger.
+                # Track the inbound rule if immediate cleanup fails.
                 del_in = build_netsh_delete_commands(norm_ip)[0]
                 executed.append(del_in)
-                self._run_cmd(del_in)
+                rc_delete, msg_delete = self._run_cmd(del_in)
+                remaining = []
+                detail = f"failed_add_outbound_rule: {msg_out or f'exit={rc_out}'}"
+                if self._delete_failed(rc_delete, msg_delete):
+                    remaining.append(rules[0])
+                    detail += f"; inbound_rollback_failed: {msg_delete or f'exit={rc_delete}'}"
+                if rc_out is None:
+                    remaining.append(rules[1])
+                if remaining:
+                    self._active[norm_ip] = remaining
                 return EnforcementResult(
                     success=False,
                     mode=self.mode,
                     action="block",
                     ip=norm_ip,
-                    rule_names=rules,
+                    rule_names=remaining,
                     commands=executed,
-                    message=f"failed_add_outbound_rule: {msg_out or f'exit={rc_out}'}",
+                    message=detail,
+                    cleanup_pending=bool(remaining),
                 )
 
             self._active[norm_ip] = rules
@@ -381,6 +395,10 @@ class WindowsFirewallEnforcer(BaseEnforcer):
                 commands=executed,
                 message="windows_firewall_rules_added",
             )
+
+    @staticmethod
+    def _delete_failed(returncode: Optional[int], detail: str) -> bool:
+        return returncode != 0 and detail.casefold() != "no rules match the specified criteria."
 
     def unblock_ip(self, ip: str) -> EnforcementResult:
         norm_ip = validate_ip(ip)
@@ -396,14 +414,14 @@ class WindowsFirewallEnforcer(BaseEnforcer):
             if rules[0] in pending_rules:
                 commands.append(cmd_in)
                 rc_in, msg_in = self._run_cmd(cmd_in)
-                if rc_in != 0:
+                if self._delete_failed(rc_in, msg_in):
                     remaining.append(rules[0])
                     errors.append(f"inbound_delete_failed: {msg_in or f'exit={rc_in}'}")
 
             if rules[1] in pending_rules:
                 commands.append(cmd_out)
                 rc_out, msg_out = self._run_cmd(cmd_out)
-                if rc_out != 0:
+                if self._delete_failed(rc_out, msg_out):
                     remaining.append(rules[1])
                     errors.append(f"outbound_delete_failed: {msg_out or f'exit={rc_out}'}")
 

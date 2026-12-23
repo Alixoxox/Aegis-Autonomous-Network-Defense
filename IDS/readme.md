@@ -65,17 +65,16 @@ aegis-ids/
 
 ### 1. Installation
 
-Clone the repository and install Aegis in editable mode:
+From the repository root, create and activate a project-local environment. Run the remaining IDS commands from `IDS/`.
 
 ```powershell
-# Core installation
-python -m pip install -e .
-
-# Or with development and deep learning dependencies
-python -m pip install -e ".[dev,neural]"
+python -m venv .venv
+. ./.venv/Scripts/Activate.ps1
+Set-Location IDS
+python -m pip install -e ".[backend,dev]"
 ```
 
-Copy the environment template and set your dataset directory if working with raw data:
+For raw-data preprocessing, copy the environment template to `IDS/.env` and set `FYDP_DATA_ROOT`. Relative values resolve from `IDS/`.
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
@@ -87,9 +86,9 @@ Aegis registers modern console script entry points configured via `pyproject.tom
 - **Model Verification (`aegis-verify`):**
   Validates champion booster integrity, metadata contracts, feature schema alignment, and executes automated verification checks:
   ```powershell
-  aegis-verify
-  # Equivalent direct invocation:
-  python -m models.champion.verify_champion
+  aegis-verify --experiment-dir data/data_repair_v5
+  # Equivalent direct invocation
+  python -m models.champion.verify_champion --experiment-dir data/data_repair_v5
   ```
 
 - **Out-of-Distribution Stress Testing (`aegis-stress`):**
@@ -106,7 +105,15 @@ Aegis registers modern console script entry points configured via `pyproject.tom
   python -m models.xgboost_final.train --help
   ```
 
+Run `aegis-benchmark --help` for the model evaluation CLI. See [IDS operations](docs/AEGIS_OPERATIONS.md) for loopback backend startup.
+
 ## Automated Test Suite
+
+Run the backend tests from `IDS/`. The tests construct synthetic flows and exercise the Champion bundle and in-process HTTP handlers.
+
+```powershell
+python -m pytest demo/backend/tests -q
+```
 
 Aegis includes a comprehensive test suite of **280 automated tests** across four modular test suites:
 
@@ -115,7 +122,7 @@ Aegis includes a comprehensive test suite of **280 automated tests** across four
 - **22 tests in `data/preProcessing/feature_engineering/tests/`:** Covers feature pipeline, streaming fit/transform, context sidecars, and Parquet serialization.
 - **4 tests in `data/scapy/tests/`:** Covers adaptive synthetic flow generation and profile matching.
 
-Run all tests unified using `pytest`:
+Run the combined suite from `IDS/`.
 ```powershell
 pytest
 ```

@@ -92,6 +92,8 @@ Pooled metrics alone are not acceptable when one capture dominates the attack ma
 
 ## Commands
 
+Run from `IDS/`. These commands describe the historical `benchmark_v2` layout. Choose a fresh output directory for a new comparison and supply the local experiment directory containing the expected split files.
+
 ```powershell
 python -m models.evaluation.cli build-manifest --experiment-dir data/data_repair_v5 --output reports/benchmark_v2/benchmark_manifest.json --model-contract models/champion/contract.json --threshold-policy external_frozen --benchmark-version benchmark_v2
 python -m models.evaluation.cli audit-overlap --experiment-dir data/data_repair_v5 --model-contract models/champion/contract.json --output reports/benchmark_v2/overlap_audit.json

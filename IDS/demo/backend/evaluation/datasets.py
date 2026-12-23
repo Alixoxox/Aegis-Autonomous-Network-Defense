@@ -10,20 +10,18 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
+from aegis_ids_paths import CANONICAL_DIR, DATA_DIR, DATA_REPAIR_DIR
 from demo.backend.inference.engine import ModelEngine
 from models.hybrid.evaluate import compute_metrics
 from models.xgboost_final.features import UNIVERSAL_REQUIRED_RAW_COLS
 
-ROOT = Path(__file__).resolve().parents[3]
-SPLIT_COUNTS_PATH = ROOT / "data/data_repair_v5/split_counts.csv"
-DIAGNOSTIC_PATH = Path(
-    os.environ.get("AEGIS_CANONICAL_DIR", ROOT / "data/data_repair_v5/canonical")
-).expanduser() / "diagnostic.parquet"
-USER_SYNTHETIC_PATH = Path(r"C:\Users\Sufyan_Ali\Downloads\synthetic.parquet")
+SPLIT_COUNTS_PATH = DATA_REPAIR_DIR / "split_counts.csv"
+DIAGNOSTIC_PATH = CANONICAL_DIR / "diagnostic.parquet"
+USER_SYNTHETIC_PATH = Path(os.environ.get("AEGIS_SYNTHETIC_PARQUET", DATA_DIR / "synthetic.parquet")).expanduser()
 
 _EXCLUDED_ROOTS = [
-    Path(os.environ.get("AEGIS_DATASETS_DIR", r"C:\Materials\FYDP - Datasets\excluded_academic")),
-    ROOT / "data/excluded_academic",
+    Path(os.environ.get("AEGIS_DATASETS_DIR", DATA_DIR / "excluded_academic")).expanduser(),
+    DATA_DIR / "excluded_academic",
 ]
 
 

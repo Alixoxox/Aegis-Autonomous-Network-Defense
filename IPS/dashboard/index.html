@@ -290,6 +290,8 @@
       }
 
       /* Banners */
+      .banner[hidden] { display: none; }
+
       .banner {
         padding: 12px 16px;
         border-radius: 10px;
@@ -858,7 +860,7 @@
               <button class="mode-btn" data-mode="monitor_only">monitor_only</button>
               <button class="mode-btn" data-mode="dry_run">dry_run</button>
               <button class="mode-btn" data-mode="simulated">simulated</button>
-              <button class="mode-btn" data-mode="active_windows_firewall">active_windows_firewall</button>
+              <button class="mode-btn" data-mode="active_windows_firewall" disabled>active_windows_firewall</button>
             </div>
           </div>
         </header>
@@ -877,6 +879,8 @@
               <button id="fw-confirm-apply" class="btn btn-danger btn-sm">Enable Active Firewall</button>
             </div>
           </div>
+
+          <div id="recovery-warning" class="banner banner-danger" hidden role="alert"></div>
 
           <!-- Error / Info Banner -->
           <div id="status-banner" class="banner banner-warn" style="display: none;">
@@ -911,9 +915,9 @@
                 <div class="kpi-sub">Never auto-blocked alone</div>
               </div>
               <div class="kpi-card">
-                <div class="kpi-label">Mean Decision Latency</div>
+                <div class="kpi-label">Mean IDS Scoring Latency</div>
                 <div id="kpi-latency" class="kpi-value">—</div>
-                <div class="kpi-sub">Upstream / sidecar scoring</div>
+                <div class="kpi-sub">Recent live events</div>
               </div>
             </div>
 
@@ -1389,8 +1393,15 @@
             if (m === mode) {
               btn.classList.add(m === "active_windows_firewall" ? "active-fw" : "active");
             }
-            btn.disabled = state.modeBusy;
+            btn.disabled = state.modeBusy || !(st.available_modes || []).includes(m);
           });
+
+          const warnings = st.startup_recovery_warnings || [];
+          const recovery = $("recovery-warning");
+          recovery.hidden = warnings.length === 0;
+          recovery.textContent = warnings.length
+            ? "Startup cleanup pending. " + warnings.map((w) => (w.ip || w.block_id) + " ? " + w.error).join("; ")
+            : "";
 
           const link = st.ids_link || {};
           const linkState = link.state || "disconnected";
@@ -1510,10 +1521,11 @@
               const ip = btn.getAttribute("data-unblock-ip");
               btn.disabled = true;
               try {
-                await apiFetch("/api/ips/unblock", {
+                const result = await apiFetch("/api/ips/unblock", {
                   method: "POST",
                   body: JSON.stringify({ ip, reason: "manual_unblock" }),
                 });
+                if (!result.success) throw new Error(result.message || "Unblock failed");
                 await Promise.all([refreshBlocks(), refreshStatus()]);
               } catch (err) {
                 showBanner(`Manual unblock failed for ${ip}: ${err.message}`, "danger");
@@ -1931,6 +1943,7 @@
             await refreshBlocks();
           } catch (err) {
             showBanner(`Failed to switch mode to ${mode}: ${err.message}`, "danger");
+            await Promise.allSettled([refreshBlocks(), refreshStatus()]);
           } finally {
             state.modeBusy = false;
             renderStatus();

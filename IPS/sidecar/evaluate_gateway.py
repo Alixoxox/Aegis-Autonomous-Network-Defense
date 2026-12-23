@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
 
+from aegis_ids_paths import CHAMPION_DIR
 from IPS.contracts.schemas import IDSAlertEvent
 from IPS.sidecar.gateway import GatewayConfig, select_gateway_target
 from IPS.sidecar.guardrails import HostProtectionDetector
@@ -98,14 +99,21 @@ def evaluate(path: Path, detector: dict, per_class: int, seed: int) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("parquet", nargs="+", type=Path)
-    parser.add_argument("--champion", type=Path, default=Path("models/champion"))
+    parser.add_argument("--champion", type=Path, default=CHAMPION_DIR)
     parser.add_argument("--per-class", type=int, default=200)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--output", type=Path, help="Write JSON to a new file")
     args = parser.parse_args()
     if args.per_class < 1:
         parser.error("--per-class must be positive")
     detector = load_detector(args.champion)
-    print(json.dumps([evaluate(path, detector, args.per_class, args.seed) for path in args.parquet], indent=2))
+    report = json.dumps([evaluate(path, detector, args.per_class, args.seed) for path in args.parquet], indent=2)
+    if args.output is None:
+        print(report)
+    else:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with args.output.open("x", encoding="utf-8") as handle:
+            handle.write(report + "\n")
 
 
 if __name__ == "__main__":

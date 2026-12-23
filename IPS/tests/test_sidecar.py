@@ -140,7 +140,7 @@ class TestPolicyEngine:
             now=110.0,
         )
         assert follow_up.action == "ALERT_ONLY"
-        assert follow_up.rolling_alert_count == 1
+        assert follow_up.rolling_alert_count == 0
 
     def test_known_threat_rolling_escalation_and_window_pruning(self) -> None:
         engine = PolicyEngine(
@@ -151,70 +151,43 @@ class TestPolicyEngine:
                 default_ttl_sec=300,
             )
         )
-        ev = _make_event(tier="known_threat", status="attack", attack_score=0.25, alert=True)
+        ev = _make_event(tier="known_threat", status="attack", attack_score=0.55, alert=True)
 
         d1 = engine.evaluate(ev, now=100.0)
-        d2 = engine.evaluate(ev, now=104.0)
+        d2 = engine.evaluate(ev.model_copy(update={"src_port": 54322}), now=104.0)
         assert d1.action == "ALERT_ONLY"
         assert d1.rolling_alert_count == 1
         assert d2.action == "ALERT_ONLY"
         assert d2.rolling_alert_count == 2
 
         # Advance past window for d1 (100.0 is pruned at now=111.0 since cutoff=101.0).
-        d3_outside = engine.evaluate(ev, now=111.0)
+        d3_outside = engine.evaluate(ev.model_copy(update={"src_port": 54323}), now=111.0)
         assert d3_outside.action == "ALERT_ONLY"
         assert d3_outside.rolling_alert_count == 2
 
         # 3rd alert within [102.0, 112.0] triggers TEMP_BLOCK_IP.
-        d4_escalated = engine.evaluate(ev, now=112.0)
+        d4_escalated = engine.evaluate(ev.model_copy(update={"src_port": 54324}), now=112.0)
         assert d4_escalated.action == "TEMP_BLOCK_IP"
         assert d4_escalated.ttl_sec == 300
         assert d4_escalated.rolling_alert_count == 3
-        assert d4_escalated.reason == "known_threat_repeat_escalation"
+        assert d4_escalated.reason == "distinct_flows_confirmed"
 
-    def test_known_threat_above_threshold_blocks_immediately(self) -> None:
-        engine = PolicyEngine()
-        dec = engine.evaluate(
-            _make_event(
-                tier="known_threat",
-                status="attack",
-                attack_score=AEGIS_DEFAULT_THRESHOLD,
-                alert=True,
-            ),
-            now=200.0,
-        )
-        assert dec.action == "TEMP_BLOCK_IP"
-        assert dec.ttl_sec == 300
-        assert dec.reason == "known_threat_score_above_threshold"
-
-    def test_critical_hybrid_blocks_immediately_with_configurable_ttl(self) -> None:
-        default_engine = PolicyEngine()
-        d_def = default_engine.evaluate(
-            _make_event(
-                tier="critical_hybrid",
-                status="attack",
-                attack_score=1.2,
-                novelty_score=0.5,
-                alert=True,
-            ),
-            now=300.0,
-        )
-        assert d_def.action == "TEMP_BLOCK_IP"
-        assert d_def.ttl_sec == 300
-
-        custom_engine = PolicyEngine(PolicyConfig(default_ttl_sec=120, critical_ttl_sec=600))
-        d_custom = custom_engine.evaluate(
-            _make_event(
-                tier="critical_hybrid",
-                status="attack",
-                attack_score=1.2,
-                novelty_score=0.5,
-                alert=True,
-            ),
-            now=300.0,
-        )
-        assert d_custom.action == "TEMP_BLOCK_IP"
-        assert d_custom.ttl_sec == 600
+    @pytest.mark.parametrize("tier", ["known_threat", "critical_hybrid"])
+    def test_confirmation_rejects_replay_and_other_services(self, tier) -> None:
+        engine = PolicyEngine(PolicyConfig(repeat_alert_count=2, critical_ttl_sec=600))
+        ev = _make_event(tier=tier, status="attack", attack_score=2.0, alert=True)
+        ev = ev.model_copy(update={"event_id": "first"})
+        assert engine.evaluate(ev, now=100).action == "ALERT_ONLY"
+        assert engine.evaluate(ev, now=101).reason == "duplicate_confirmation_flow"
+        replay = ev.model_copy(update={"event_id": "new-id"})
+        assert engine.evaluate(replay, now=102).reason == "duplicate_confirmation_flow"
+        other_service = replay.model_copy(update={"dst_port": 80, "src_port": 50001})
+        assert engine.evaluate(other_service, now=103).action == "ALERT_ONLY"
+        confirmed = replay.model_copy(update={"src_port": 50001})
+        decision = engine.evaluate(confirmed, now=104)
+        assert decision.action == "TEMP_BLOCK_IP"
+        assert decision.ttl_sec == (600 if tier == "critical_hybrid" else 300)
+        assert engine.evaluate(confirmed, now=105).action == "ALERT_ONLY"
 
     @pytest.mark.parametrize("bad_ip", [None, "", "not-an-ip", "198.51.100.1/24", "fe80::1%12"])
     def test_missing_or_invalid_src_ip_falls_back_to_alert_only(self, bad_ip: str | None) -> None:
@@ -874,33 +847,33 @@ class TestFastAPISidecarEndpoints:
             assert summary_agents.count("ppo_ids_bridge") == 1
             assert summary_agents.count("rule_based") == 1
 
-            # 5. Feed flow_scored via process_ids_event + verify /ws/ips streaming & REST queries
+            # Seed confirmation before observing the final decision on WebSocket.
+            payload = {
+                "id": 42,
+                "timestamp": 1700000100.0,
+                "src_ip": "203.0.113.66",
+                "src_port": 51234,
+                "dst_ip": "10.0.2.15",
+                "dst_port": 443,
+                "protocol": "TCP",
+                "attack_score": 2.1,
+                "novelty_score": 0.45,
+                "predicted_label": 1,
+                "is_unknown": True,
+                "alert": True,
+                "alert_level": "critical_hybrid",
+                "status": "attack",
+                "model": "hybrid",
+                "policy": "hybrid_conservative",
+                "latency_ms": 0.35,
+                "origin": "live",
+            }
+            for port in (51232, 51233):
+                assert app.state.process_ids_event(dict(payload, src_port=port))["execution_status"] == "alert_only"
             with client.websocket_connect("/ws/ips") as ws:
                 snap_msg = ws.receive_json()
                 assert snap_msg["type"] == "ips_snapshot"
-
-                result = app.state.process_ids_event(
-                    {
-                        "id": 42,
-                        "timestamp": 1700000100.0,
-                        "src_ip": "203.0.113.66",
-                        "src_port": 51234,
-                        "dst_ip": "10.0.2.15",
-                        "dst_port": 443,
-                        "protocol": "TCP",
-                        "attack_score": 2.1,
-                        "novelty_score": 0.45,
-                        "predicted_label": 1,
-                        "is_unknown": True,
-                        "alert": True,
-                        "alert_level": "critical_hybrid",
-                        "status": "attack",
-                        "model": "hybrid",
-                        "policy": "hybrid_conservative",
-                        "latency_ms": 0.35,
-                        "origin": "live",
-                    }
-                )
+                result = app.state.process_ids_event(payload)
                 assert result["execution_status"] == "blocked"
 
                 received_types: Dict[str, Any] = {}
@@ -928,7 +901,7 @@ class TestFastAPISidecarEndpoints:
             assert blk["remaining_sec"] >= 0.0
 
             decisions_resp = client.get("/api/ips/decisions").json()
-            assert decisions_resp["counts"]["total"] == 1
+            assert decisions_resp["counts"]["total"] == 3
             assert decisions_resp["decisions"][0]["action"] == "TEMP_BLOCK_IP"
             assert decisions_resp["decisions"][0]["target_ip"] == "203.0.113.66"
 
@@ -941,19 +914,21 @@ class TestFastAPISidecarEndpoints:
             assert client.post("/api/ips/mode", json={"mode": "invalid"}).status_code == 400
 
             # Block in mocked active_windows_firewall mode & manually unblock
-            app.state.process_ids_event(
-                {
-                    "src_ip": "203.0.113.70",
-                    "dst_ip": "10.0.2.15",
-                    "dst_port": 80,
-                    "protocol": "tcp",
-                    "attack_score": 1.9,
-                    "novelty_score": 0.3,
-                    "alert": True,
-                    "alert_level": "critical_hybrid",
-                    "status": "attack",
-                }
-            )
+            for port in (51232, 51233, 51234):
+                app.state.process_ids_event(
+                    {
+                        "src_ip": "203.0.113.70",
+                        "dst_ip": "10.0.2.15",
+                        "dst_port": 80,
+                        "src_port": port,
+                        "protocol": "tcp",
+                        "attack_score": 1.9,
+                        "novelty_score": 0.3,
+                        "alert": True,
+                        "alert_level": "critical_hybrid",
+                        "status": "attack",
+                    }
+                )
             assert len(runner.commands) == 2
 
             unblock_resp = client.post(
@@ -1009,6 +984,7 @@ class TestFastAPISidecarEndpoints:
                             "src_ip": "203.0.113.71",
                             "dst_ip": "10.0.2.15",
                             "dst_port": 443,
+                            "src_port": 50000 + step,
                             "protocol": "tcp",
                             "attack_score": 0.1,
                             "novelty_score": 0.85,
@@ -1301,19 +1277,21 @@ class TestCleanupFailureRegressions:
         with TestClient(app) as client:
             assert client.post("/api/ips/mode", json={"mode": "active_windows_firewall"}).status_code == 200
             for ip in ("203.0.113.61", "203.0.113.62"):
-                res = app.state.process_ids_event(
-                    {
-                        "src_ip": ip,
-                        "dst_ip": "10.0.2.15",
-                        "dst_port": 443,
-                        "protocol": "tcp",
-                        "attack_score": 2.5,
-                        "novelty_score": 0.4,
-                        "alert": True,
-                        "alert_level": "critical_hybrid",
-                        "status": "attack",
-                    }
-                )
+                for port in (51232, 51233, 51234):
+                    res = app.state.process_ids_event(
+                        {
+                            "src_ip": ip,
+                            "dst_ip": "10.0.2.15",
+                            "dst_port": 443,
+                            "src_port": port,
+                            "protocol": "tcp",
+                            "attack_score": 2.5,
+                            "novelty_score": 0.4,
+                            "alert": True,
+                            "alert_level": "critical_hybrid",
+                            "status": "attack",
+                        }
+                    )
                 assert res["execution_status"] == "blocked"
 
             # Direct GuardrailsManager.set_mode raises RollbackFailedError if failed.

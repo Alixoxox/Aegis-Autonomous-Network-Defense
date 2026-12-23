@@ -11,28 +11,25 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Union
 
 import numpy as np
 
+from aegis_ids_paths import CANONICAL_DIR, CHAMPION_DIR
+
 from IPS.cage.env_adapter import CAGE2_HOSTS, HOST_IP_MAP
 from IPS.contracts.schemas import AEGIS_DEFAULT_THRESHOLD, IDSAlertEvent
 
-ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_TEST_PARQUET = (
-    ROOT
-    / "data"
-    / "new data 11-12-2026"
-    / "01-Cleaned"
-    / "repo-overlay"
-    / "data"
-    / "data_repair_v5"
-    / "canonical"
-    / "test.parquet"
-)
-DEFAULT_CHAMPION_DIR = ROOT / "models" / "champion"
-DEFAULT_SCORE_BANK_PATH = ROOT / "IPS" / "outputs" / "aegis_champion_score_bank.json"
+DEFAULT_TEST_PARQUET = CANONICAL_DIR / "test.parquet"
+DEFAULT_CHAMPION_DIR = CHAMPION_DIR
+DEFAULT_SCORE_BANK_ROOT = Path(__file__).resolve().parents[1] / "outputs" / "verification"
+
+
+def _new_score_bank_path() -> Path:
+    return DEFAULT_SCORE_BANK_ROOT / f"score-bank-{uuid.uuid4().hex}" / "aegis_champion_score_bank.json"
+
 
 _SCAN_TOKENS = ("scan", "recon")
 _CRITICAL_TOKENS = (
@@ -77,7 +74,7 @@ def export_champion_score_bank(
     parquet_path: Union[str, Path] = DEFAULT_TEST_PARQUET,
     *,
     champion_dir: Union[str, Path] = DEFAULT_CHAMPION_DIR,
-    output_path: Union[str, Path] = DEFAULT_SCORE_BANK_PATH,
+    output_path: Optional[Union[str, Path]] = None,
     max_per_bucket: int = 400,
     max_row_groups: int = 40,
     seed: int = 42,
@@ -90,7 +87,7 @@ def export_champion_score_bank(
 
     pq_path = Path(parquet_path)
     champ_path = Path(champion_dir)
-    out_path = Path(output_path)
+    out_path = Path(output_path) if output_path is not None else _new_score_bank_path()
 
     if not pq_path.is_file():
         raise FileNotFoundError(f"Canonical test parquet not found: {pq_path}")
@@ -223,7 +220,8 @@ def export_champion_score_bank(
     }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(bank, indent=2), encoding="utf-8")
+    with out_path.open("x", encoding="utf-8") as handle:
+        json.dump(bank, handle, indent=2)
     return bank
 
 
@@ -370,7 +368,7 @@ def _build_parser() -> argparse.ArgumentParser:
     exp = sub.add_parser("export", help="Score canonical test.parquet and write JSON score bank.")
     exp.add_argument("--parquet", type=Path, default=DEFAULT_TEST_PARQUET)
     exp.add_argument("--champion-dir", type=Path, default=DEFAULT_CHAMPION_DIR)
-    exp.add_argument("--output", type=Path, default=DEFAULT_SCORE_BANK_PATH)
+    exp.add_argument("--output", type=Path, help="Path for a new score bank")
     exp.add_argument("--max-per-bucket", type=int, default=400)
     exp.add_argument("--seed", type=int, default=42)
     return parser
@@ -379,14 +377,15 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.command == "export":
+        output = args.output if args.output is not None else _new_score_bank_path()
         bank = export_champion_score_bank(
             parquet_path=args.parquet,
             champion_dir=args.champion_dir,
-            output_path=args.output,
+            output_path=output,
             max_per_bucket=args.max_per_bucket,
             seed=args.seed,
         )
-        print(f"Exported AEGIS Champion score bank to {args.output}")
+        print(f"Exported AEGIS Champion score bank to {output}")
         print(json.dumps(bank["provenance"], indent=2))
         return 0
     raise SystemExit(f"Unknown command: {args.command}")

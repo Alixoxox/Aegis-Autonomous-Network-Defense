@@ -1,4 +1,4 @@
-"""Shared project paths, loaded from the repository's local .env file."""
+"""Preprocessing paths, loaded from the local IDS/.env file."""
 
 import os
 from pathlib import Path
@@ -6,7 +6,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 
-REPO_ROOT = Path(__file__).resolve().parent
+from aegis_ids_paths import IDS_ROOT
+
+REPO_ROOT = IDS_ROOT
 load_dotenv(REPO_ROOT / ".env", override=False)
 
 
