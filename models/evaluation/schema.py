@@ -17,6 +17,7 @@ METADATA_COLUMNS = (
     "src_ip",
 )
 SPLIT_NAMES = ("train", "selection", "calibration", "test", "diagnostic", "external_test")
+DERIVED_LABEL_PREFIX = "label__"
 DEVELOPMENT_SPLITS = ("train", "selection", "calibration")
 EVALUATION_MODES = (
     "development",
@@ -49,7 +50,11 @@ def parquet_metadata(path: str | Path) -> dict:
 
 def feature_columns(path: str | Path) -> list[str]:
     names = list(pq.ParquetFile(path).schema_arrow.names)
-    return [name for name in names if name not in METADATA_COLUMNS]
+    return [
+        name
+        for name in names
+        if name not in METADATA_COLUMNS and not name.startswith(DERIVED_LABEL_PREFIX)
+    ]
 
 
 def label_and_group_columns(path: str | Path) -> list[str]:
