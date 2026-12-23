@@ -5,15 +5,30 @@ from __future__ import annotations
 import queue
 import threading
 import time
+import uuid
 from typing import Any, Callable, Dict, List, Optional
 
 import pandas as pd
-from scapy.all import AsyncSniffer
+from scapy.all import AsyncSniffer, TCP
 
 from demo.backend.capture.interfaces import resolve_interface
 from demo.backend.flows.aggregator import StatefulFlowAggregator
 from demo.backend.inference.engine import ModelEngine
 from demo.backend.state import EventBroadcaster, StateStore
+
+
+def _observed_tcp_handshake(packets: list) -> bool:
+    first = packets[0][0][TCP]
+    next_client_seq = (int(first.seq) + 1) % (2**32)
+    next_server_seq = None
+    for packet, forward, _, flags in packets[1:]:
+        tcp = packet[TCP]
+        if not forward and flags & 0x17 == 0x12 and int(tcp.ack) == next_client_seq:
+            next_server_seq = (int(tcp.seq) + 1) % (2**32)
+        elif forward and flags & 0x17 == 0x10 and next_server_seq is not None:
+            if int(tcp.seq) == next_client_seq and int(tcp.ack) == next_server_seq:
+                return True
+    return False
 
 
 class CaptureManager:
@@ -29,6 +44,7 @@ class CaptureManager:
         flow_queue_size: int = 2_000,
         idle_timeout: float = 15.0,
         active_timeout: float = 60.0,
+        gateway_interface: Optional[str] = None,
     ) -> None:
         self.model_engine = model_engine
         self.state_store = state_store
@@ -37,6 +53,10 @@ class CaptureManager:
         self.flow_queue_size = flow_queue_size
         self.idle_timeout = idle_timeout
         self.active_timeout = active_timeout
+        self.gateway_interface = gateway_interface
+        self._capture_session = ""
+        self._gateway_capture_since = 0.0
+        self._last_packet_drop_at = 0.0
 
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
@@ -72,11 +92,18 @@ class CaptureManager:
                 if interface_id and self._selected_interface and interface_id != self._selected_interface["id"]:
                     raise RuntimeError("Stop current monitoring session before switching network interface.")
                 if self._status == "paused":
+                    self._gateway_capture_since = time.time()
                     self._paused = False
                     self._status = "running"
                 return self.get_status()
 
-            iface = resolve_interface(interface_id)
+            iface = resolve_interface(self.gateway_interface or interface_id)
+            if self.gateway_interface and (
+                iface["id"] != self.gateway_interface
+                or iface["is_loopback"]
+                or (interface_id is not None and interface_id != self.gateway_interface)
+            ):
+                raise ValueError("Gateway capture requires its configured non-loopback interface.")
             self.model_engine.ensure_loaded()
 
             self._selected_interface = iface
@@ -91,8 +118,11 @@ class CaptureManager:
             )
             self.packets_captured = 0
             self.packets_dropped = 0
+            self._last_packet_drop_at = 0.0
             self.capture_errors = 0
             self._started_at = time.time()
+            self._gateway_capture_since = self._started_at
+            self._capture_session = uuid.uuid4().hex
             self.last_heartbeat = time.time()
 
             try:
@@ -104,7 +134,7 @@ class CaptureManager:
                 self._sniffer.start()
             except Exception as exc:
                 self._status = "error"
-                self._last_error = f"Failed to start Npcap capture on {iface['name']}: {exc}"
+                self._last_error = f"Failed to start packet capture on {iface['name']}: {exc}"
                 self.capture_errors += 1
                 raise RuntimeError(self._last_error) from exc
 
@@ -128,6 +158,7 @@ class CaptureManager:
     def resume(self) -> Dict[str, Any]:
         with self._lock:
             if self._status == "paused":
+                self._gateway_capture_since = time.time()
                 self._paused = False
                 self._status = "running"
         self.broadcaster.emit_sync("monitoring_status", self.get_status())
@@ -170,12 +201,30 @@ class CaptureManager:
             self._pkt_queue.put_nowait(pkt)
         except queue.Full:
             self.packets_dropped += 1
+            self._last_packet_drop_at = time.time()
 
-    def _enqueue_flows(self, flows: List[Dict[str, Any]]) -> None:
+    def _enqueue_flows(self, flows: List[Dict[str, Any]], *, stopping: bool = False) -> None:
         if not flows:
             return
         rows = self._aggregator.to_canonical_rows(flows, source_dataset="live_capture")
-        for row in rows:
+        for row, flow in zip(rows, (flow for flow in flows if not flow.get("event_only"))):
+            if self.gateway_interface:
+                first, forward, _, flags = flow["packets"][0]
+                last = flow["packets"][-1][0]
+                opener = bool(flow["protocol"] == "tcp" and forward and flags & 0x17 == 0x02)
+                row["capture_evidence"] = {
+                    "event_id": uuid.uuid4().hex,
+                    "session_id": self._capture_session,
+                    "interface": self.gateway_interface,
+                    "first_packet_at": float(first.time),
+                    "last_packet_at": float(last.time),
+                    "completed_at": time.time(),
+                    "tcp_opener": opener,
+                    "tcp_handshake": opener and _observed_tcp_handshake(flow["packets"]),
+                    "capture_complete": not flow.get("capacity_evicted", False),
+                    "stopping": stopping or self._paused or self._stop_event.is_set()
+                    or float(first.time) < self._gateway_capture_since,
+                }
             try:
                 self._flow_queue.put_nowait(row)
             except queue.Full:
@@ -208,7 +257,7 @@ class CaptureManager:
             self._last_error = f"Flow worker error: {exc}"
         finally:
             remaining = self._aggregator.flush_all()
-            self._enqueue_flows(remaining)
+            self._enqueue_flows(remaining, stopping=True)
 
     def _inference_worker(self) -> None:
         while not self._stop_event.is_set() or not self._flow_queue.empty():
@@ -227,6 +276,7 @@ class CaptureManager:
             try:
                 df = pd.DataFrame(batch)
                 res = self.model_engine.score_flows(df)
+                scored_at = time.time()
                 preds = res["predictions"]
                 latency_per_flow = res["per_flow_latency_ms"]
 
@@ -238,7 +288,7 @@ class CaptureManager:
                         if self._origin_resolver is not None
                         else {"origin": "live"}
                     )
-                    records.append({
+                    record = {
                         "timestamp": row.get("timestamp"),
                         "src_ip": row.get("src_ip"),
                         "src_port": row.get("src_port"),
@@ -269,7 +319,19 @@ class CaptureManager:
                         "policy": res["policy"],
                         "latency_ms": latency_per_flow,
                         **origin_info,
-                    })
+                    }
+                    if "capture_evidence" in row:
+                        evidence = row["capture_evidence"]
+                        record["capture_evidence"] = {
+                            **evidence,
+                            "scored_at": scored_at,
+                            "capture_complete": evidence["capture_complete"]
+                            and evidence["first_packet_at"] > self._last_packet_drop_at,
+                            "stopping": evidence["stopping"] or self._paused
+                            or self._stop_event.is_set()
+                            or evidence["first_packet_at"] < self._gateway_capture_since,
+                        }
+                    records.append(record)
 
                 enriched = self.state_store.record_flows(records, res["total_latency_ms"])
                 for item in enriched:

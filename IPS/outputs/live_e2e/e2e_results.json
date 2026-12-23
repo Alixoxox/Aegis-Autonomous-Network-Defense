@@ -1,0 +1,60 @@
+{
+  "config": {
+    "active_model": "xgboost",
+    "active_policy": "classifier_only",
+    "threshold": 0.3836305588483811,
+    "novelty_available": false,
+    "ips_mode": "simulated",
+    "ttl_sec": 60,
+    "flow_source": "C:\\Users\\ammar\\Desktop\\FYP\\Project\\Aegis-Autonomous-Network-Defense\\data\\new data 11-12-2026\\01-Cleaned\\repo-overlay\\data\\data_repair_v5\\canonical\\test.parquet",
+    "seed": 42
+  },
+  "pipeline_probe": {
+    "packets_ingested": 17,
+    "flows_finalized": 14,
+    "decisions_logged": 14
+  },
+  "detection_and_prevention": {
+    "benign_flows": 200,
+    "attack_flows": 200,
+    "unique_benign_ips": 20,
+    "unique_attack_ips": 20,
+    "benign_false_alerts": 7,
+    "attack_detections": 176,
+    "attack_detection_rate": 0.88,
+    "benign_false_alert_rate": 0.035,
+    "blocked_attack_ips": 20,
+    "attack_ip_block_rate": 1.0,
+    "false_blocked_benign_ips": 5,
+    "benign_false_block_rate": 0.25,
+    "legitimate_traffic_availability": 0.75
+  },
+  "latency_ms": {
+    "detection_mean_ms": 31.9929,
+    "detection_p95_ms": 39.5307,
+    "ips_response_mean_ms": 2.1899,
+    "ips_response_p95_ms": 3.1241,
+    "end_to_end_mean_ms": 34.1828,
+    "end_to_end_p95_ms": 42.074
+  },
+  "enforcement_and_restoration": {
+    "active_blocks_enforcer": 25,
+    "active_blocks_db": 25,
+    "enforcer_db_in_sync": true,
+    "blocked_attacker_would_drop": true,
+    "manual_unblock_ip": "203.0.113.1",
+    "manual_unblock_success": true,
+    "active_after_manual_unblock": 24,
+    "ttl_expired_count": 24,
+    "active_after_ttl_expiry": 0
+  },
+  "persistence": {
+    "db_path": "C:\\Users\\ammar\\Desktop\\FYP\\Project\\Aegis-Autonomous-Network-Defense\\IPS\\outputs\\live_e2e\\e2e_sidecar.db",
+    "total_alerts": 414,
+    "total_decisions": 414,
+    "decisions_by_action": {
+      "ALLOW": 219,
+      "TEMP_BLOCK_IP": 195
+    }
+  }
+}

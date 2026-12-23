@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import Any, Deque, Dict, List, Optional, Set
@@ -22,6 +23,10 @@ def _safe_json(value: Any) -> Any:
         if value != value or value in (float("inf"), float("-inf")):
             return None
         return value
+    if isinstance(value, Mapping):
+        return {str(key): _safe_json(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_safe_json(item) for item in value]
     if hasattr(value, "item"):
         return _safe_json(value.item())
     if hasattr(value, "isoformat"):

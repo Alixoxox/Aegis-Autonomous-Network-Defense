@@ -43,21 +43,41 @@ class ModelEngine:
         self.active_model: str = "hybrid"
         self.active_policy: str = "hybrid_conservative"
         self.load_error: Optional[str] = None
+        self.hybrid_load_error: Optional[str] = None
 
-    def ensure_loaded(self) -> None:
+    def ensure_loaded(self, *, require_hybrid: bool = False) -> None:
         with self._lock:
             if self._champion is None:
-                self._champion = load_detector(self.champion_dir)
+                try:
+                    self._champion = load_detector(self.champion_dir)
+                except Exception as exc:
+                    self.load_error = str(exc)
+                    raise
+                self.load_error = None
             if self._hybrid is None:
-                self._hybrid = load_hybrid_detector(self.hybrid_dir)
-                if self._hybrid.novelty is None:
-                    raise RuntimeError(
-                        f"Hybrid autoencoder novelty.pt did not load from {self.hybrid_dir}"
-                    )
+                try:
+                    hybrid = load_hybrid_detector(self.hybrid_dir)
+                    if hybrid.novelty is None:
+                        raise RuntimeError(
+                            f"Hybrid autoencoder novelty.pt did not load from {self.hybrid_dir}"
+                        )
+                    self._hybrid = hybrid
+                    self.hybrid_load_error = None
+                except (FileNotFoundError, RuntimeError, ValueError, OSError) as exc:
+                    self.hybrid_load_error = str(exc)
+                    self._hybrid = None
+                    if self.active_model == "hybrid":
+                        self.active_model = "xgboost"
+                        self.active_policy = "classifier_only"
+            if require_hybrid and (self._hybrid is None or self._hybrid.novelty is None):
+                raise ValueError(
+                    f"Hybrid model is unavailable: {self.hybrid_load_error or 'novelty.pt not loaded'}"
+                )
 
     def select_model(self, model: str, policy: Optional[str] = None) -> Dict[str, Any]:
         if model not in VALID_MODELS:
             raise ValueError(f"Unknown model {model!r}; expected one of {sorted(VALID_MODELS)}")
+        self.ensure_loaded(require_hybrid=(model == "hybrid"))
         with self._lock:
             self.active_model = model
             if model == "xgboost":
@@ -79,22 +99,24 @@ class ModelEngine:
         return self.get_status()
 
     def get_status(self) -> Dict[str, Any]:
-        loaded = self._champion is not None and self._hybrid is not None
+        champion_loaded = self._champion is not None
+        novelty_available = self._hybrid is not None and self._hybrid.novelty is not None
         contract = (
             self._hybrid.contract
-            if self._hybrid is not None
+            if self.active_model == "hybrid" and self._hybrid is not None
             else (self._champion["contract"] if self._champion is not None else {})
         )
         return {
-            "loaded": loaded,
+            "loaded": champion_loaded,
             "load_error": self.load_error,
+            "hybrid_load_error": self.hybrid_load_error,
             "active_model": self.active_model,
             "active_policy": self.active_policy,
-            "novelty_available": self._hybrid is not None and self._hybrid.novelty is not None,
+            "novelty_available": novelty_available,
             "threshold": float(contract.get("threshold", 0.3836305588483811)),
             "novelty_threshold": (
                 float(contract.get("novelty_threshold", 0.10803255438804626))
-                if self.active_model == "hybrid"
+                if self.active_model == "hybrid" and novelty_available
                 else None
             ),
             "feature_count": len(contract.get("model_features", [])),
@@ -104,6 +126,7 @@ class ModelEngine:
                     "name": "Champion XGBoost",
                     "description": "Supervised Behavioral-21 XGBoost classifier for known threats",
                     "supports_novelty": False,
+                    "available": champion_loaded,
                     "default_policy": "classifier_only",
                 },
                 {
@@ -111,6 +134,7 @@ class ModelEngine:
                     "name": "Hybrid XGBoost + Autoencoder",
                     "description": "Dual-head supervised XGBoost + unsupervised Autoencoder novelty detector",
                     "supports_novelty": True,
+                    "available": novelty_available,
                     "default_policy": "hybrid_conservative",
                 },
             ],
@@ -124,10 +148,16 @@ class ModelEngine:
         policy: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Score raw canonical flow rows using the selected model and return predictions + latency."""
-        self.ensure_loaded()
+        if model is not None and model not in VALID_MODELS:
+            raise ValueError(f"Unknown model {model!r}")
+        self.ensure_loaded(require_hybrid=(model == "hybrid"))
         chosen_model = model or self.active_model
         if chosen_model not in VALID_MODELS:
             raise ValueError(f"Unknown model {chosen_model!r}")
+        if chosen_model == "hybrid" and (self._hybrid is None or self._hybrid.novelty is None):
+            raise ValueError(
+                f"Hybrid model is unavailable: {self.hybrid_load_error or 'novelty.pt not loaded'}"
+            )
 
         if chosen_model == "xgboost":
             chosen_policy = "classifier_only"

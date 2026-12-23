@@ -34,7 +34,10 @@ ALLOWED_ORIGIN_RE = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$")
 model_engine = ModelEngine()
 state_store = StateStore()
 broadcaster = EventBroadcaster()
-capture_manager = CaptureManager(model_engine, state_store, broadcaster)
+gateway_interface = os.environ.get("AEGIS_GATEWAY_SENSOR_INTERFACE")
+capture_manager = CaptureManager(
+    model_engine, state_store, broadcaster, gateway_interface=gateway_interface,
+)
 simulation_manager = SimulationManager(capture_manager, model_engine, state_store, broadcaster)
 
 
@@ -63,6 +66,11 @@ app.add_middleware(
 
 @app.middleware("http")
 async def validate_local_origin(request: Request, call_next):
+    server = request.scope.get("server")
+    if gateway_interface and (
+        request.scope.get("client") is not None or (server is not None and server[1] is not None)
+    ):
+        return JSONResponse(status_code=403, content={"detail": "Use the private sensor Unix socket."})
     origin = request.headers.get("origin")
     if origin and not ALLOWED_ORIGIN_RE.match(origin):
         return JSONResponse(status_code=403, content={"detail": "Forbidden external origin"})
@@ -312,6 +320,8 @@ def api_simulation_status() -> Dict[str, Any]:
 
 @app.post("/api/simulation/start")
 def api_simulation_start(req: SimulationStartRequest) -> Dict[str, Any]:
+    if gateway_interface:
+        raise HTTPException(status_code=409, detail="Simulation is disabled on the gateway sensor.")
     try:
         return simulation_manager.start(
             scenario_id=req.scenario_id,
@@ -390,6 +400,12 @@ def api_settings_retention(req: RetentionRequest) -> Dict[str, Any]:
 
 @app.websocket("/ws/events")
 async def ws_events(websocket: WebSocket):
+    server = websocket.scope.get("server")
+    if gateway_interface and (
+        websocket.scope.get("client") is not None or (server is not None and server[1] is not None)
+    ):
+        await websocket.close(code=1008)
+        return
     origin = websocket.headers.get("origin")
     if origin and not ALLOWED_ORIGIN_RE.match(origin):
         await websocket.close(code=1008)

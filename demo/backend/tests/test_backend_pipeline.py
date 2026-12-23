@@ -1,9 +1,11 @@
 """Tests for AEGIS backend API, stateful flow aggregator, simulation safety, PCAP, and datasets."""
 
+import math
 import tempfile
 import unittest
 from pathlib import Path
 
+import pandas as pd
 from fastapi.testclient import TestClient
 from scapy.all import IP, TCP, UDP, Raw, wrpcap
 
@@ -11,6 +13,7 @@ from data.scapy.utils.flows import flow_row, read_flows
 from demo.backend.app import app, simulation_manager
 from demo.backend.capture.interfaces import list_network_interfaces
 from demo.backend.flows.aggregator import StatefulFlowAggregator
+from demo.backend.inference.engine import ModelEngine
 from demo.backend.simulation.engine import validate_safe_target
 
 
@@ -32,6 +35,10 @@ class BackendPipelineTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.client = TestClient(app)
+
+    def _hybrid_available(self):
+        models = self.client.get("/api/models").json()
+        return models["novelty_available"]
 
     def test_root_does_not_serve_directory_listing(self):
         resp = self.client.get("/")
@@ -59,8 +66,12 @@ class BackendPipelineTests(unittest.TestCase):
 
         # Selecting hybrid must not stay stuck in classifier_only
         r_sel = self.client.post("/api/models/select", json={"model": "hybrid", "policy": "classifier_only"})
-        self.assertEqual(r_sel.status_code, 200)
-        self.assertIn(r_sel.json()["active_policy"], ("hybrid_conservative", "hybrid_full"))
+        if r_mod.json()["novelty_available"]:
+            self.assertEqual(r_sel.status_code, 200)
+            self.assertIn(r_sel.json()["active_policy"], ("hybrid_conservative", "hybrid_full"))
+        else:
+            self.assertEqual(r_sel.status_code, 400)
+            self.assertIn("Hybrid model is unavailable", r_sel.json()["detail"])
 
         r_xgb = self.client.post("/api/models/select", json={"model": "xgboost"})
         self.assertEqual(r_xgb.status_code, 200)
@@ -68,11 +79,16 @@ class BackendPipelineTests(unittest.TestCase):
         self.assertEqual(r_xgb.json()["active_policy"], "classifier_only")
 
     def test_replay_endpoint_exposes_novelty_score_in_hybrid(self):
+        has_hybrid = self._hybrid_available()
         resp = self.client.get("/api/replay?model=hybrid&policy=hybrid_full&limit=10")
+        if not has_hybrid:
+            self.assertEqual(resp.status_code, 400)
+            self.assertIn("Hybrid model is unavailable", resp.json()["detail"])
+            resp = self.client.get("/api/replay?model=xgboost&limit=10")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertEqual(len(data["flows"]), 10)
-        self.assertIsNotNone(data["flows"][0]["novelty_score"])
+        self.assertEqual(data["flows"][0]["novelty_score"] is not None, has_hybrid)
         self.assertFalse(data["meta"]["live_capture"])
 
     def test_stateful_aggregator_matches_offline_read_flows(self):
@@ -102,14 +118,17 @@ class BackendPipelineTests(unittest.TestCase):
 
     def test_offline_pcap_evaluation(self):
         pkts = _build_sample_packets()
+        has_hybrid = self._hybrid_available()
+        model = "hybrid" if has_hybrid else "xgboost"
+        policy = "hybrid_full" if has_hybrid else "classifier_only"
         with tempfile.TemporaryDirectory() as tmpdir:
             pcap_file = Path(tmpdir) / "sample.pcap"
             wrpcap(str(pcap_file), pkts)
-            res = simulation_manager.evaluate_offline_pcap(pcap_file, model="hybrid", policy="hybrid_full")
+            res = simulation_manager.evaluate_offline_pcap(pcap_file, model=model, policy=policy)
             self.assertEqual(res["origin"], "offline_pcap_replay")
             self.assertFalse(res["live_capture"])
             self.assertEqual(len(res["flows"]), 2)
-            self.assertIsNotNone(res["flows"][0]["novelty_score"])
+            self.assertEqual(res["flows"][0]["novelty_score"] is not None, has_hybrid)
 
     def test_datasets_endpoint_and_external_evaluation(self):
         r_ds = self.client.get("/api/datasets")
@@ -120,9 +139,10 @@ class BackendPipelineTests(unittest.TestCase):
         target_id = "insdn" if ds_ids.get("insdn", {}).get("available") else "diagnostic"
         self.assertTrue(ds_ids[target_id]["available"])
 
+        has_hybrid = self._hybrid_available()
         r_eval = self.client.post(
             "/api/evaluation/start",
-            json={"dataset_id": target_id, "model": "hybrid", "policy": "hybrid_conservative", "limit": 200},
+            json={"dataset_id": target_id, "model": "hybrid" if has_hybrid else "xgboost", "limit": 200},
         )
         self.assertEqual(r_eval.status_code, 200)
         ev = r_eval.json()
@@ -130,6 +150,37 @@ class BackendPipelineTests(unittest.TestCase):
         self.assertEqual(ev["evaluated_rows"], 200)
         self.assertIn("precision", ev["metrics"])
         self.assertIn("auroc", ev["metrics"])
+
+    def test_model_engine_falls_back_to_champion_when_hybrid_missing(self):
+        pkts = _build_sample_packets()
+        offline_flows = read_flows(pkts, strict=True)
+        raw_df = pd.DataFrame([flow_row(f, {"source_dataset": "test"}) for f in offline_flows])
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            engine = ModelEngine(hybrid_dir=Path(tmpdir) / "missing_hybrid")
+            engine.ensure_loaded()
+
+            status = engine.get_status()
+            self.assertTrue(status["loaded"])
+            self.assertFalse(status["novelty_available"])
+            self.assertEqual(status["active_model"], "xgboost")
+            self.assertEqual(status["active_policy"], "classifier_only")
+            self.assertIsNotNone(status["hybrid_load_error"])
+            self.assertIsNone(status["novelty_threshold"])
+
+            scored = engine.score_flows(raw_df)
+            self.assertEqual(scored["model"], "xgboost")
+            self.assertEqual(scored["policy"], "classifier_only")
+            self.assertIsNone(scored["novelty_threshold"])
+            preds = scored["predictions"]
+            self.assertEqual(len(preds), len(raw_df))
+            self.assertTrue(all(math.isfinite(float(v)) for v in preds["attack_score"]))
+            self.assertTrue(all(pd.isna(v) for v in preds["novelty_score"]))
+
+            with self.assertRaises(ValueError):
+                engine.select_model("hybrid")
+            with self.assertRaises(ValueError):
+                engine.score_flows(raw_df, model="hybrid")
 
 
 if __name__ == "__main__":

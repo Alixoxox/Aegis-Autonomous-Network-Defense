@@ -1,0 +1,22 @@
+{
+  "run_name": "smoke_ppo",
+  "env": "mock",
+  "red": "b_line",
+  "reward_mode": "disruption_aware",
+  "use_ids_bridge": false,
+  "seed": 42,
+  "max_steps": 50,
+  "obs_shape": [
+    52
+  ],
+  "action_space_size": 54,
+  "learning_rate": 0.0003,
+  "n_steps": 256,
+  "batch_size": 64,
+  "checkpoint_freq": 256,
+  "requested_additional_timesteps": 512,
+  "completed_timesteps": 512,
+  "latest_checkpoint": "IPS\\outputs\\smoke_eval\\models\\ppo\\checkpoints\\ppo_step_512_steps.zip",
+  "final_model": "IPS\\outputs\\smoke_eval\\models\\ppo\\final_model.zip",
+  "resumed_from": null
+}

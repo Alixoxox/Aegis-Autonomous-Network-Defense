@@ -211,7 +211,9 @@ class IncrementalFlowTracker:
         if flow is None:
             if self.max_active_flows is not None and len(self.active) >= self.max_active_flows:
                 oldest_key = next(iter(self.active))
-                finalized.append(self.active.pop(oldest_key))
+                evicted = self.active.pop(oldest_key)
+                evicted["capacity_evicted"] = True
+                finalized.append(evicted)
                 self.diagnostics["completed_flows"] += 1
                 self.diagnostics["evicted_flows"] += 1
             flow = {

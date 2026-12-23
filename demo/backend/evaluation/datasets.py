@@ -16,7 +16,9 @@ from models.xgboost_final.features import UNIVERSAL_REQUIRED_RAW_COLS
 
 ROOT = Path(__file__).resolve().parents[3]
 SPLIT_COUNTS_PATH = ROOT / "data/data_repair_v5/split_counts.csv"
-DIAGNOSTIC_PATH = ROOT / "data/data_repair_v5/canonical/diagnostic.parquet"
+DIAGNOSTIC_PATH = Path(
+    os.environ.get("AEGIS_CANONICAL_DIR", ROOT / "data/data_repair_v5/canonical")
+).expanduser() / "diagnostic.parquet"
 USER_SYNTHETIC_PATH = Path(r"C:\Users\Sufyan_Ali\Downloads\synthetic.parquet")
 
 _EXCLUDED_ROOTS = [
