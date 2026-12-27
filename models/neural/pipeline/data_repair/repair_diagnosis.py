@@ -1,6 +1,7 @@
 """Explain frozen repair cutoffs without fitting models or changing operating points."""
 import argparse
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 from pathlib import Path
 
@@ -47,7 +48,7 @@ def operating_points(labels, scores, captures, budget=.01):
 
 def _hash(path):
     with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return sha256_stream(stream)
 
 
 def diagnose(output, destination):

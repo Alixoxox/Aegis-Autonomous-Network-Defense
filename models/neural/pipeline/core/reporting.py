@@ -6,6 +6,7 @@ Optional --output writes JSON and Markdown; without it, JSON is printed only.
 import argparse
 import csv
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 import math
 import tempfile
@@ -70,7 +71,7 @@ def tree_gain_summary(model_path):
         value=float(gain.get(name,0.)); groups[group]+=value
         records.append(dict(feature=name,group=group,total_gain=value))
     total=sum(groups.values())
-    with model_path.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
+    with model_path.open('rb') as stream: digest=sha256_stream(stream)
     return dict(model=str(model_path.resolve()),sha256=digest,importance_type='total_gain',
                 groups=[dict(group=name,total_gain=value,share=value/total if total else None) for name,value in groups.items()],
                 features=sorted(records,key=lambda row:-row['total_gain']),
@@ -286,7 +287,7 @@ def collect(root, expected_seeds=(42, 43, 44), expected_experiment='raw+scapy+au
                 incomplete.add(seed)
                 continue
             with checkpoint.open('rb') as stream:
-                digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+                digest = sha256_stream(stream)
             if digest != completed['best_sha256']:
                 incomplete.add(seed)
                 continue

@@ -23,7 +23,8 @@ from pyarrow import parquet as pq
 
 from config import RAW_DIR
 from .data_loader import DEFAULT_INPUT, SKIP_NAMES, UNSW_RAW_NAMES
-from .schema import ALIASES, CANONICAL_COLUMNS, UNSW_RAW_HEADERS, useful_columns, new_dataset_type
+from .schema import (ALIASES, NEW_DATASET_ALIASES, CANONICAL_COLUMNS, UNSW_RAW_HEADERS,
+                     useful_columns, new_dataset_type)
 
 
 DEFAULT_RAW = RAW_DIR
@@ -123,11 +124,12 @@ def _family(relative):
     return "generic"
 
 
-def _mapping(header):
+def _mapping(header, dataset=None):
     lookup = {name.strip().lstrip("\ufeff").casefold(): index for index, name in enumerate(header)}
+    aliases_by_column = {**ALIASES, **NEW_DATASET_ALIASES.get(dataset, {})}
     result = {}
     for column in [*CANONICAL_COLUMNS, "_uid", "_variance"]:
-        aliases = [column, *ALIASES.get(column, []), *EXTRA_ALIASES.get(column, [])]
+        aliases = [column, *aliases_by_column.get(column, []), *EXTRA_ALIASES.get(column, [])]
         # Directional IATs and average packet size are different measurements.
         aliases = [name for name in aliases if name.casefold() not in {
             "fwd iat mean", "bwd iat mean", "fwd iat std", "bwd iat std",
@@ -157,15 +159,32 @@ def _record_identities(path, encoding, inject, expected_rows):
     return identities
 
 
-def _read_source(path):
+def _read_source(path, dataset=None):
     with path.open(encoding="utf-8-sig", errors="replace", newline="") as stream:
         header = next(csv.reader(stream), [])
-    mapping = _mapping(header)
-    inject = (path.name.casefold() in UNSW_RAW_NAMES and len(header) == len(UNSW_RAW_HEADERS)
-              and len(useful_columns.intersection(mapping)) < 2)
-    if inject:
+
+    dapt_headerless = (
+        dataset == "dapt2020"
+        and path.name.casefold() == "enp0s3-pvt-thursday.pcap_flow.csv"
+        and not any(name.strip().lstrip("\ufeff").casefold() == "src ip" for name in header)
+    )
+    if dapt_headerless:
+        reference = path.parent / "enp0s3-public-thursday.pcap_Flow.csv"
+        with reference.open(encoding="utf-8-sig", errors="replace", newline="") as stream:
+            header = next(csv.reader(stream), [])
+        if len(header) != 85:
+            raise ValueError(f"DAPT reference header must contain 85 columns: {reference}")
+
+    inject_unsw = (
+        path.name.casefold() in UNSW_RAW_NAMES
+        and len(header) == len(UNSW_RAW_HEADERS)
+        and len(useful_columns.intersection(_mapping(header, dataset))) < 2
+    )
+    if inject_unsw:
         header = UNSW_RAW_HEADERS
-        mapping = _mapping(header)
+
+    inject = dapt_headerless or inject_unsw
+    mapping = _mapping(header, dataset)
     if len(useful_columns.intersection(mapping)) < 2:
         raise ValueError(f"No recognizable flow schema in {path}")
     # Synthetic names also handle duplicate, unused headers in original CIC files.
@@ -189,7 +208,6 @@ def _read_source(path):
         # Reduced feature projections can coincide for distinct original records.
         frame["_raw_identity"] = _record_identities(path, encoding, inject, len(frame))
     return frame, {column: header[index] for column, index in mapping.items()}, encoding
-
 
 def _numeric(values, integer=False):
     text = _strings(values)
@@ -444,14 +462,15 @@ def load_clean_dataframe(input_dir=DEFAULT_INPUT, raw_dir=DEFAULT_RAW):
         source = counterpart if counterpart.is_file() else path
         print(f"Cleaning: {relative}", flush=True)
         try:
-            raw, mapping, encoding = _read_source(source)
+            family = new_dataset_type(path) or _family(relative)
+            raw, mapping, encoding = _read_source(source, family)
             if path.name.casefold() == "data.csv" and "label" not in raw:
                 labels, _, _ = _read_label_file(source.parent / "Label.csv")
                 if len(labels) != len(raw):
                     raise ValueError("Data.csv and Label.csv row counts differ; cannot align labels")
                 raw["label"] = labels
                 mapping["label"] = "Label"
-            frame, info = _clean_source(raw, mapping, relative, source != path, _family(str(path)))
+            frame, info = _clean_source(raw, mapping, relative, source != path, family)
             info["encoding"] = encoding
         except (OSError, ValueError, pa.ArrowException) as error:
             raise ValueError(f"Could not clean {relative}: {error}") from error

@@ -2,6 +2,7 @@
 
 import gc
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 from pathlib import Path
 import shutil
@@ -47,7 +48,7 @@ def _selection_config(config):
 
 def _hash(path):
     with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return sha256_stream(stream)
 
 
 def summarize_validation(scores, labels, dataset_ids):

@@ -1,6 +1,10 @@
 """Unit tests for enterprise dataset ingestion, TCP flag bitmask unpacking, and ratio enforcement."""
 
 import unittest
+import csv
+import gzip
+import tempfile
+from pathlib import Path
 import numpy as np
 import pandas as pd
 
@@ -13,9 +17,46 @@ from data.preProcessing.adapters.ingest_enterprise_datasets import (
     unpack_tcp_flags_bitmask,
 )
 from data.preProcessing.utils.cleaning import CANONICAL_COLUMNS
+from data.preProcessing.adapters.ingest_company_telemetry import parse_fortigate_traffic
 
 
 class TestIngestEnterprise(unittest.TestCase):
+
+    def test_fortigate_label_rules_with_temporary_gzip_fixture(self):
+        raw_events = [
+            "srcip=192.168.1.10 dstip=10.0.0.5 srcport=1234 dstport=445 proto=6 action=deny",
+            "srcip=192.168.1.20 dstip=10.0.0.8 srcport=1235 dstport=443 proto=6 action=accept",
+            "srcip=8.8.8.8 dstip=10.0.0.9 srcport=50000 dstport=22 proto=6 action=accept",
+            "srcip=192.168.1.30 dstip=10.0.0.10 proto=1 action=deny service=PING",
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp) / "fortigate_fixture.csv.gz"
+            with gzip.open(fixture, "wt", encoding="utf-8", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["_raw"])
+                for event in raw_events:
+                    writer.writerow([event])
+
+            df = parse_fortigate_traffic(fixture, max_rows=10)
+
+        self.assertEqual(len(df), 4)
+
+        self.assertEqual(df.loc[0, "label"], 1)
+        self.assertEqual(df.loc[0, "attack_category"], "firewall_blocked_probe")
+        self.assertEqual(df.loc[0, "attack_family"], "fgt_perimeter_probe")
+
+        self.assertEqual(df.loc[1, "label"], 0)
+        self.assertEqual(df.loc[1, "attack_category"], "benign")
+
+        self.assertEqual(df.loc[2, "label"], 1)
+        self.assertEqual(df.loc[2, "attack_category"], "external_recon_exploit")
+        self.assertEqual(df.loc[2, "attack_family"], "fgt_external_recon")
+
+        self.assertEqual(df.loc[3, "protocol"], "icmp")
+        self.assertEqual(int(df.loc[3, "dst_port"]), 0)
+        self.assertEqual(df.loc[3, "label"], 1)
+
 
     def test_tcp_flag_bitmask_unpacking(self):
         # 0x02: SYN

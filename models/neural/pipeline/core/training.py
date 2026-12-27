@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 import os
 from pathlib import Path
@@ -42,7 +43,7 @@ def _save(path, value):
 
 def _hash(path):
     with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return sha256_stream(stream)
 
 
 def _settings(config):

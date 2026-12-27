@@ -174,7 +174,10 @@ class StageBIngestionTests(unittest.TestCase):
                 ('USB-IDS-1-TEST.parquet', 20),
             ):
                 rows = []
-                for lbl, cnt in (('Benign', 5), ('Slowloris-NoDefense', 3), ('Hulk-NoDefense', n_hulk)):
+                for lbl, cnt in (
+                    ('Benign', 5), ('Slowloris-NoDefense', 3),
+                    ('Hulk-NoDefense', n_hulk), ('Unrecognised-New-Label', 1),
+                ):
                     for _ in range(cnt):
                         rows.append({
                             'Protocol': 6, 'Flow Duration': 1_500_000, 'Total Fwd Packet': 5,
@@ -199,6 +202,9 @@ class StageBIngestionTests(unittest.TestCase):
             tbl = pq.read_table(out_path)
             self.assertEqual(tbl.schema, _TEST_SCHEMA)
             self.assertTrue(tbl.column('src_port').to_pandas().isna().all())
+            self.assertEqual(tbl.column('label').to_pylist().count(None), 3)
+            self.assertEqual(tbl.column('attack_category').to_pylist().count(None), 3)
+            self.assertEqual(tbl.column('attack_family').to_pylist().count(None), 3)
 
     def test_insdn_ingestion_and_probe_mapping(self):
         with tempfile.TemporaryDirectory() as tmp:

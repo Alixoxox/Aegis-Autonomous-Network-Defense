@@ -5,6 +5,7 @@ python -m data.preProcessing.utils.cic_audit --input data/preProcessing/outputs/
 import argparse
 import csv
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
@@ -67,7 +68,7 @@ def inventory_originals(output_dir=DEFAULT_OUTPUT, raw_roots=None, full_hash=Fal
                 for i in label_positions: sampled_labels[row[i].strip()]+=1
             digest=None
             if full_hash:
-                with path.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
+                with path.open('rb') as stream: digest=sha256_stream(stream)
             ending=path.stat()
             if (ending.st_size,ending.st_mtime_ns)!=(stat.st_size,stat.st_mtime_ns):
                 raise ValueError('Original CSV changed during inventory: '+str(path))

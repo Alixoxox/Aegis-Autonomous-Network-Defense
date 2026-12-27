@@ -93,7 +93,7 @@ def _init_stats():
 
 def _record_stats(df, stats, *, sample_cap=5000):
     stats['rows'] += len(df)
-    y = df['label'].to_numpy(dtype=np.int8)
+    y = df['label'].to_numpy(dtype=np.int8, na_value=-1)
     stats['benign_rows'] += int((y == 0).sum())
     stats['attack_rows'] += int((y == 1).sum())
     stats['protocols'].update(df['protocol'].fillna('missing').value_counts().to_dict())
@@ -185,7 +185,7 @@ def _to_canonical_table(
             for col in ('flow_iat_mean', 'flow_iat_std', 'flow_iat_max', 'flow_iat_min'):
                 out.loc[bad_iat, col] = np.nan
 
-    out['label'] = np.asarray(labels, dtype=np.uint8)
+    out['label'] = pd.Series(pd.array(labels, dtype='UInt8'), index=idx)
     out['attack_category'] = pd.Series(attack_categories, index=idx, dtype=object)
     out['attack_technique'] = pd.Series([None] * len(raw), index=idx, dtype=object)
     out['source_dataset'] = pd.Series(source_dataset, index=idx, dtype=object)
@@ -327,6 +327,17 @@ _USB_MAP = {
 }
 
 
+_USB_ATTACK_LABELS = frozenset({
+    'Hulk-Evasive', 'Hulk-NoDefense', 'Hulk-Reqtimeout', 'Hulk-Security2',
+    'Slowhttptest-Evasive', 'Slowhttptest-NoDefense',
+    'Slowhttptest-Reqtimeout', 'Slowhttptest-Security2',
+    'Slowloris-Evasive', 'Slowloris-NoDefense',
+    'Slowloris-Reqtimeout', 'Slowloris-Security2',
+    'TCPFlood-Evasive', 'TCPFlood-NoDefense',
+    'TCPFlood-Reqtimeout', 'TCPFlood-Security2',
+})
+
+
 def ingest_usb_ids_1(
     staging_dir,
     out_path,
@@ -375,11 +386,25 @@ def ingest_usb_ids_1(
                 if not batch_keep.all():
                     sub = sub.iloc[np.flatnonzero(batch_keep)].copy()
                 raw_lbl = sub['Label'].astype(str).str.strip()
-                is_benign = raw_lbl.str.lower().eq('benign')
-                labels = np.where(is_benign, 0, 1).astype(np.uint8)
+                is_benign = raw_lbl.str.casefold().eq('benign')
+                is_attack = raw_lbl.isin(_USB_ATTACK_LABELS)
+
+                labels = pd.Series(
+                    pd.array([
+                        0 if benign else 1 if attack else pd.NA
+                        for benign, attack in zip(is_benign, is_attack)
+                    ], dtype='UInt8'),
+                    index=sub.index,
+                )
                 slug = raw_lbl.map(slugify_label)
-                cats = np.where(is_benign, 'benign', 'usb_ids:' + slug)
-                fams = np.where(is_benign, 'benign', slug)
+                cats = [
+                    'benign' if benign else f'usb_ids:{family}' if attack else None
+                    for benign, attack, family in zip(is_benign, is_attack, slug)
+                ]
+                fams = [
+                    'benign' if benign else family if attack else None
+                    for benign, attack, family in zip(is_benign, is_attack, slug)
+                ]
                 yield _to_canonical_table(
                     sub,
                     _USB_MAP,
