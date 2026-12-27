@@ -362,6 +362,12 @@ def _clean_source(raw, mapping, relative, recovered, family=None):
     data["label"] = _map_strings(original_label, binary, pa.uint8())
     data["attack_category"] = _map_strings(raw["attack_category"] if "attack_category" in raw else empty,
                                           lambda value: _category(value, namespace))
+    if (kind == "uwf" and "uwf-hostdata25" in relative.casefold()
+            and "label" in raw and "attack_category" in raw):
+        duplicate = raw["label"].map(_token).eq("duplicate")
+        tactic = raw["attack_category"].map(lambda value: _category(value, "mitre"))
+        evidenced_attack = duplicate & tactic.notna() & tactic.ne("benign")
+        data.loc[evidenced_attack, "label"] = 1
     if kind == "uwf" and mapping.get("attack_category", "").casefold() == "mitre_attack_tactics":
         data["label"] = _map_strings(raw["attack_category"], lambda value: 0 if _token(value) == "none"
                                      else 1 if _category(value, "mitre") else None, pa.uint8())

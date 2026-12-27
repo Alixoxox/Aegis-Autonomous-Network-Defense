@@ -136,12 +136,12 @@ The collected raw directory contains the following 14 source groups:
 
 **Label and annotation observations**
 - Labels may represent overlapping ATT&CK tactics rather than mutually exclusive classes. Cross-file exact feature signatures can be associated with multiple tactic values; this alone does not establish an annotation error.
-- The literal `Duplicate` occurs in annotation fields. It is not itself a valid ATT&CK technique, binary class or CVE identifier; preserve it as a source annotation rather than automatically converting it to benign or attack.
+- UWF-HostData25 raw files use `Duplicate` in `label_binary` for some attack records. In the inspected files, these rows carry valid non-benign `label_tactic` values (for example, Collection, Credential Access, Persistence and Privilege Escalation). The cleaning rule therefore derives binary label 1 only for HostData25 rows whose `label_binary` is `Duplicate` and whose tactic maps to a valid non-benign MITRE category. `Duplicate` rows without such tactic evidence remain unknown; raw annotations are unchanged. This rule is scoped to HostData25 and is not generalized to other UWF subgroups.
 - A 72,753-row file in UWF-ZeekDataFall24-2 identified as benign by its filename has no label columns. The filename alone is insufficient to establish row-level binary ground truth.
 - The ZeekData22 source has a different schema from the other subgroups. In inspected cross-file exact matches, no conflicting non-empty tactic values were established.
 - No local README or metadata documentation explaining the `Duplicate` annotation was found in the inspected collection.
 
-**Audit note:** Preserve original annotations and multi-label semantics. Do not force exclusive classes, infer missing labels from filenames, or reinterpret `Duplicate` without authoritative source documentation. The clean structural scan does not establish label correctness.
+**Audit note:** Preserve original annotations and multi-label semantics. Do not force exclusive classes or infer missing labels from filenames. The HostData25-specific binary correction uses the row's own valid non-benign ATT&CK tactic as evidence; unresolved `Duplicate` rows remain unknown. This rule does not establish the semantics of `Duplicate` in other UWF subgroups.
 
 ### 3.5 HIKARI2021
 
