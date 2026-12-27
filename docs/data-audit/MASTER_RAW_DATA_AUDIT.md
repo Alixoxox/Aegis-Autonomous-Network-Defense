@@ -265,7 +265,7 @@ The collected raw directory contains the following 14 source groups:
 **Verified raw label inventory and structure**
 - The three CSV files contain 343,889 non-header records: `Normal_data.csv` 68,424; `OVS.csv` 138,722; `metasploitable-2.csv` 136,743.
 - `Normal_data.csv`: `Normal` 68,424.
-- `OVS.csv`: `BFA` 1,110; `DDoS` 48,413; `DoS` 52,471; `Probe` 36,372; `Web-Attack` 192; `BOTNET` 164.
+- `OVS.csv`: `BFA` 1,110; `DDoS ` (trailing space) 48,413; `DoS` 52,471; `Probe` 36,372; `Web-Attack` 192; `BOTNET` 164.
 - `metasploitable-2.csv`: `U2R` 17; `BFA` 295; `DDoS` 73,529; `DoS` 1,145; `Probe` 61,757.
 - No blank labels, repeated header rows or malformed-width records were found in the three files.
 - The raw total comprises 68,424 `Normal` and 275,465 attack-labelled records. These counts agree with the inspected collection's `SOURCE_README.md`.

@@ -421,6 +421,11 @@ def ingest_usb_ids_1(
     return _finalize_stats(stats)
 
 
+_INSDN_ATTACK_LABELS = frozenset({
+    'DDoS', 'DoS', 'Probe', 'BFA', 'Web-Attack', 'BOTNET', 'U2R',
+})
+
+
 _INSDN_MAP = {
     'timestamp': 'Timestamp',
     'src_ip': 'Src IP',
@@ -470,11 +475,25 @@ def ingest_insdn(insdn_dir, out_path, base_schema, *, batch_size=250_000):
             source_name = f'insdn/{csv_file.name}'
             for chunk in pd.read_csv(csv_file, usecols=usecols, chunksize=batch_size):
                 raw_lbl = chunk['Label'].astype(str).str.strip()
-                is_benign = raw_lbl.str.lower().eq('normal')
-                labels = np.where(is_benign, 0, 1).astype(np.uint8)
+                is_benign = raw_lbl.str.casefold().eq('normal')
+                is_attack = raw_lbl.isin(_INSDN_ATTACK_LABELS)
+
+                labels = pd.Series(
+                    pd.array([
+                        0 if benign else 1 if attack else pd.NA
+                        for benign, attack in zip(is_benign, is_attack)
+                    ], dtype='UInt8'),
+                    index=chunk.index,
+                )
                 slug = raw_lbl.map(slugify_label)
-                cats = np.where(is_benign, 'benign', 'insdn:' + slug)
-                fams = np.where(is_benign, 'benign', slug)
+                cats = [
+                    'benign' if benign else f'insdn:{family}' if attack else None
+                    for benign, attack, family in zip(is_benign, is_attack, slug)
+                ]
+                fams = [
+                    'benign' if benign else family if attack else None
+                    for benign, attack, family in zip(is_benign, is_attack, slug)
+                ]
                 yield _to_canonical_table(
                     chunk,
                     _INSDN_MAP,
