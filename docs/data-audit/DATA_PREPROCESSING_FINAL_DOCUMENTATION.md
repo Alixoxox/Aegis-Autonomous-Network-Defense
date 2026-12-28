@@ -159,3 +159,17 @@ When evidence conflicts, preserve the conflict and mark the conclusion unresolve
 ## 11. Repository and data handling
 
 Raw datasets must remain unchanged. Large generated Parquet outputs, temporary files, backups, and unrelated working-tree files must not be staged or pushed indiscriminately. Documentation and code should be reviewed separately from data artifacts. Any commit or push requires explicit authorization.
+
+## DRL Temporal Data Integrity
+
+For Deep Reinforcement Learning (DRL), preprocessing must preserve episode
+boundaries and chronological event order. Do not treat temporally related
+network flows as independent, randomly ordered rows.
+
+- Preserve episode/session identifiers and their boundaries.
+- Maintain chronological ordering within each episode.
+- Keep state, action, reward, and next-state transitions temporally consistent.
+- Do not create transitions across unrelated episodes.
+- Do not claim DRL-ready sequential data unless these properties are verified.
+- If source data lacks sufficient temporal or episode information, document
+  the limitation rather than inventing sequence boundaries.
