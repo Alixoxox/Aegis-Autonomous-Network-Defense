@@ -58,7 +58,7 @@ ALIASES = {
     
     # Labels & Context
     "label": ["Label", "label", "label_binary"],
-    "attack_category": ["attack_cat", "Attack category", "label_tactic"],
+    "attack_category": ["attack_cat", "Attack category", "label_tactic", "mitre_attack_tactics"],
     "attack_technique": ["label_technique"],
     "attack_family": ["attack_family", "threat_family", "family"],
     "fwd_ip_bytes": ["fwd_ip_bytes", "fwd_raw_ip_bytes", "orig_ip_bytes"],
@@ -163,16 +163,25 @@ def new_dataset_type(path):
     """Select extensions by dataset folder and file name, not generic columns."""
     folders = {part.lower() for part in path.parts[:-1]}
     name = path.name.lower()
+    if any(folder.startswith("uwf-") for folder in folders) and name.endswith(".csv"):
+        return "uwf"
     if "bot-iot" in folders and re.fullmatch(r"unsw_2018_iot_botnet_dataset_\d+\.csv", name):
         return "bot-iot"
     if "ton_iot" in folders and re.fullmatch(r"network_dataset_\d+\.csv", name):
         return "ton-iot"
     if "dapt2020" in folders and re.fullmatch(r"enp0s3-.*\.pcap_flow\.csv", name):
         return "dapt2020"
-    if "hikari2021.csv" in folders and name == "allflowmeter_hikari2021.csv":
+    if ({"hikari2021.csv", "hikari_normalized"} & folders) and name == "allflowmeter_hikari2021.csv":
         return "hikari2021"
-    if "litnet-2020" in folders and name.endswith("_flows.csv"):
+    if ({"litnet-2020", "litnet_normalized"} & folders) and name.endswith("_flows.csv"):
         return "litnet-2020"
     if "cicddos2019" in folders and name.endswith(".csv"):
         return "cicddos2019"
+    if {"cic-2017", "generatedlabelledflows", "trafficlabelling"} <= folders and name.endswith(".csv"):
+        return "cic"
+    if {"cic-2018", "cic_2018_normalized"} & folders and name.endswith(".csv"):
+        return "cic"
+    if (any("cic-version-update-2024" in folder for folder in folders)
+            and name == "cicflowmeter_out.csv"):
+        return "unsw_cic"
     return None
