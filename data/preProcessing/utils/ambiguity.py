@@ -6,6 +6,7 @@ Audit canonical inputs without preparing/training a model::
 import argparse
 from contextlib import closing
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 from pathlib import Path
 import sqlite3
@@ -21,7 +22,7 @@ FLAGS=('hikari_training_known_ambiguous','hikari_partition_ambiguous')
 
 
 def _hash(path):
-    with Path(path).open('rb') as stream: return hashlib.file_digest(stream,'sha256').hexdigest()
+    with Path(path).open('rb') as stream: return sha256_stream(stream)
 
 
 def hikari_mask(frame):

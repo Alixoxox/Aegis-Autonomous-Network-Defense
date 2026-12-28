@@ -7,6 +7,7 @@ explicit limitations.
 import argparse
 import csv
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 from collections import Counter
 from pathlib import Path
@@ -17,7 +18,7 @@ import pyarrow.parquet as pq
 
 def _sha256(path):
     with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return sha256_stream(stream)
 
 
 def _canonical_counts(path, columns):

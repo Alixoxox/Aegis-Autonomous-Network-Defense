@@ -3,6 +3,7 @@
 import ast
 from collections import Counter, defaultdict
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 import numbers
 from pathlib import Path
@@ -24,7 +25,7 @@ META = ["label", "source_dataset", "attack_family", "attack_category"]
 
 def _hash(path):
     with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        return sha256_stream(stream)
 
 
 def _json(path, value):

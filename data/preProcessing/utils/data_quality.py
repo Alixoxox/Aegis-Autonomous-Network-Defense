@@ -9,6 +9,7 @@ import argparse
 from collections import Counter
 from contextlib import contextmanager
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 from pathlib import Path
 import sqlite3
@@ -50,7 +51,7 @@ CODE_FILES = (
 
 def _hash(path):
     with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+        return sha256_stream(stream)
 
 
 def _clean(value):

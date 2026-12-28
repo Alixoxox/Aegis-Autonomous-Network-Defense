@@ -174,7 +174,10 @@ class StageBIngestionTests(unittest.TestCase):
                 ('USB-IDS-1-TEST.parquet', 20),
             ):
                 rows = []
-                for lbl, cnt in (('Benign', 5), ('Slowloris-NoDefense', 3), ('Hulk-NoDefense', n_hulk)):
+                for lbl, cnt in (
+                    ('Benign', 5), ('Slowloris-NoDefense', 3),
+                    ('Hulk-NoDefense', n_hulk), ('Unrecognised-New-Label', 1),
+                ):
                     for _ in range(cnt):
                         rows.append({
                             'Protocol': 6, 'Flow Duration': 1_500_000, 'Total Fwd Packet': 5,
@@ -199,6 +202,9 @@ class StageBIngestionTests(unittest.TestCase):
             tbl = pq.read_table(out_path)
             self.assertEqual(tbl.schema, _TEST_SCHEMA)
             self.assertTrue(tbl.column('src_port').to_pandas().isna().all())
+            self.assertEqual(tbl.column('label').to_pylist().count(None), 3)
+            self.assertEqual(tbl.column('attack_category').to_pylist().count(None), 3)
+            self.assertEqual(tbl.column('attack_family').to_pylist().count(None), 3)
 
     def test_insdn_ingestion_and_probe_mapping(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -248,6 +254,60 @@ class StageBIngestionTests(unittest.TestCase):
             self.assertEqual(tbl.column('protocol').to_pylist(), ['tcp', 'tcp'])
             self.assertEqual(tbl.column('label').to_pylist(), [0, 1])
             self.assertEqual(tbl.column('attack_family').to_pylist(), ['benign', 'probe'])
+
+
+    def test_insdn_all_attack_labels_and_unknown_handling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            out_path = root / 'insdn_labels.parquet'
+            base = {
+                'Timestamp': '2020-02-19 09:00:00',
+                'Src IP': '10.0.0.1', 'Src Port': 50000,
+                'Dst IP': '10.0.0.2', 'Dst Port': 80, 'Protocol': 6,
+                'Flow Duration': 1_000_000, 'Tot Fwd Pkts': 5, 'Tot Bwd Pkts': 5,
+                'TotLen Fwd Pkts': 300, 'TotLen Bwd Pkts': 400,
+                'Flow Byts/s': 700.0, 'Flow Pkts/s': 10.0,
+                'Fwd Pkt Len Mean': 60.0, 'Bwd Pkt Len Mean': 80.0,
+                'Pkt Len Min': 40.0, 'Pkt Len Max': 100.0,
+                'Pkt Len Mean': 70.0, 'Pkt Len Std': 10.0,
+                'Flow IAT Mean': 100_000.0, 'Flow IAT Std': 10_000.0,
+                'Flow IAT Max': 200_000.0, 'Flow IAT Min': 0.0,
+                'SYN Flag Cnt': 1, 'ACK Flag Cnt': 1, 'RST Flag Cnt': 0,
+                'FIN Flag Cnt': 0, 'PSH Flag Cnt': 1,
+            }
+            labels = [
+                'Normal', 'DDoS', 'DDoS ', 'DoS', 'Probe',
+                'BFA', 'Web-Attack', 'BOTNET', 'U2R', 'UNKNOWN',
+            ]
+            pd.DataFrame([{**base, 'Label': label} for label in labels]).to_csv(
+                root / 'labels.csv', index=False
+            )
+
+            audit = ingest_insdn(root, out_path, _TEST_SCHEMA)
+            self.assertEqual(audit['benign_rows'], 1)
+            self.assertEqual(audit['attack_rows'], 8)
+
+            tbl = pq.read_table(out_path)
+            self.assertEqual(tbl.schema, _TEST_SCHEMA)
+            self.assertEqual(
+                tbl.column('label').to_pylist(),
+                [0, 1, 1, 1, 1, 1, 1, 1, 1, None],
+            )
+            self.assertEqual(
+                tbl.column('attack_category').to_pylist(),
+                [
+                    'benign', 'insdn:ddos', 'insdn:ddos', 'insdn:dos',
+                    'insdn:probe', 'insdn:bfa', 'insdn:web_attack',
+                    'insdn:botnet', 'insdn:u2r', None,
+                ],
+            )
+            self.assertEqual(
+                tbl.column('attack_family').to_pylist(),
+                [
+                    'benign', 'ddos', 'ddos', 'dos', 'probe',
+                    'bfa', 'web_attack', 'botnet', 'u2r', None,
+                ],
+            )
 
 
 if __name__ == '__main__':

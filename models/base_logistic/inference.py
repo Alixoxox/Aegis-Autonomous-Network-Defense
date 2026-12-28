@@ -1,6 +1,7 @@
 """Reloadable binary flow detection. Attack scores are margins, not probabilities."""
 
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 from pathlib import Path
 import sys
 
@@ -97,7 +98,7 @@ def predict_flows(frame, detector, preprocessor_path):
     _validate_detector(detector)
     path = Path(preprocessor_path)
     with path.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        digest = sha256_stream(stream)
     if digest != detector["preprocessor_sha256"].lower():
         raise ValueError("Preprocessor SHA256 differs from detector bundle")
     # Saved custom transformers use the importable feature_engineering package.

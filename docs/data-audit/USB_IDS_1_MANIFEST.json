@@ -1,0 +1,47 @@
+{
+  "dataset": "USB-IDS-1",
+  "status": "generated_and_validated",
+  "output_file": "usb_ids_1_cleaned.parquet",
+  "output_rows": 4813066,
+  "output_size_bytes": 295745351,
+  "output_sha256": "ff0a8f94f7ce57c367ee549f892cbcd7dad7ee164f85aa79f1f2d06e99c0c881",
+  "source_files": {
+    "USB-IDS-1-TRAIN.parquet": {
+      "rows": 3369070,
+      "size_bytes": 382600450,
+      "sha256": "4e39538d8ace8eb34b804418a37983c8a2e813b2d4793048bcfb352d189b3ade"
+    },
+    "USB-IDS-1-VALIDATION.parquet": {
+      "rows": 721986,
+      "size_bytes": 87801023,
+      "sha256": "a8ca18e657810d2fd6cd635c805b69a6c79a6ef5e56a8f9958160cc6de59ac28"
+    },
+    "USB-IDS-1-TEST.parquet": {
+      "rows": 722010,
+      "size_bytes": 87793530,
+      "sha256": "017c08fd4bdd41baeefee299e5f8a45c804144aa0616c43fa62b405c738f0b65"
+    }
+  },
+  "label_mapping": {
+    "Benign": 0,
+    "approved_attack_labels": 1,
+    "unrecognised_labels": null
+  },
+  "approved_attack_label_count": 16,
+  "downsampling": false,
+  "split_rows": {
+    "train": 3369070,
+    "validation": 721986,
+    "test": 722010
+  },
+  "verified_label_counts": {
+    "benign": 304733,
+    "attack": 4508333,
+    "null": 0
+  },
+  "verified_null_attack_families": 0,
+  "limitations": [
+    "Source contains no source/destination IP or port columns; canonical IP and port fields are null.",
+    "53 negative flow_iat_min values were converted to null."
+  ]
+}

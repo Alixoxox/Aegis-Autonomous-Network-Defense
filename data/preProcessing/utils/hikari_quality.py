@@ -10,6 +10,7 @@ the conflict is unresolved instead of quarantining a possibly shifted ordinal.
 """
 import csv
 import hashlib
+from data.preProcessing.utils.hashing import sha256_stream
 import json
 from collections import Counter
 from pathlib import Path
@@ -34,7 +35,7 @@ NUMERIC_FIELDS = frozenset({'duration', 'fwd_packets', 'bwd_packets', 'flow_pack
 
 def _sha256(path):
     with Path(path).open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        return sha256_stream(stream)
 
 
 def _raw_key(row, indices):

@@ -23,7 +23,8 @@ from pyarrow import parquet as pq
 
 from config import RAW_DIR
 from .data_loader import DEFAULT_INPUT, SKIP_NAMES, UNSW_RAW_NAMES
-from .schema import ALIASES, CANONICAL_COLUMNS, UNSW_RAW_HEADERS, useful_columns, new_dataset_type
+from .schema import (ALIASES, NEW_DATASET_ALIASES, CANONICAL_COLUMNS, UNSW_RAW_HEADERS,
+                     useful_columns, new_dataset_type)
 
 
 DEFAULT_RAW = RAW_DIR
@@ -123,11 +124,12 @@ def _family(relative):
     return "generic"
 
 
-def _mapping(header):
+def _mapping(header, dataset=None):
     lookup = {name.strip().lstrip("\ufeff").casefold(): index for index, name in enumerate(header)}
+    aliases_by_column = {**ALIASES, **NEW_DATASET_ALIASES.get(dataset, {})}
     result = {}
     for column in [*CANONICAL_COLUMNS, "_uid", "_variance"]:
-        aliases = [column, *ALIASES.get(column, []), *EXTRA_ALIASES.get(column, [])]
+        aliases = [column, *aliases_by_column.get(column, []), *EXTRA_ALIASES.get(column, [])]
         # Directional IATs and average packet size are different measurements.
         aliases = [name for name in aliases if name.casefold() not in {
             "fwd iat mean", "bwd iat mean", "fwd iat std", "bwd iat std",
@@ -157,15 +159,32 @@ def _record_identities(path, encoding, inject, expected_rows):
     return identities
 
 
-def _read_source(path):
+def _read_source(path, dataset=None):
     with path.open(encoding="utf-8-sig", errors="replace", newline="") as stream:
         header = next(csv.reader(stream), [])
-    mapping = _mapping(header)
-    inject = (path.name.casefold() in UNSW_RAW_NAMES and len(header) == len(UNSW_RAW_HEADERS)
-              and len(useful_columns.intersection(mapping)) < 2)
-    if inject:
+
+    dapt_headerless = (
+        dataset == "dapt2020"
+        and path.name.casefold() == "enp0s3-pvt-thursday.pcap_flow.csv"
+        and not any(name.strip().lstrip("\ufeff").casefold() == "src ip" for name in header)
+    )
+    if dapt_headerless:
+        reference = path.parent / "enp0s3-public-thursday.pcap_Flow.csv"
+        with reference.open(encoding="utf-8-sig", errors="replace", newline="") as stream:
+            header = next(csv.reader(stream), [])
+        if len(header) != 85:
+            raise ValueError(f"DAPT reference header must contain 85 columns: {reference}")
+
+    inject_unsw = (
+        path.name.casefold() in UNSW_RAW_NAMES
+        and len(header) == len(UNSW_RAW_HEADERS)
+        and len(useful_columns.intersection(_mapping(header, dataset))) < 2
+    )
+    if inject_unsw:
         header = UNSW_RAW_HEADERS
-        mapping = _mapping(header)
+
+    inject = dapt_headerless or inject_unsw
+    mapping = _mapping(header, dataset)
     if len(useful_columns.intersection(mapping)) < 2:
         raise ValueError(f"No recognizable flow schema in {path}")
     # Synthetic names also handle duplicate, unused headers in original CIC files.
@@ -189,7 +208,6 @@ def _read_source(path):
         # Reduced feature projections can coincide for distinct original records.
         frame["_raw_identity"] = _record_identities(path, encoding, inject, len(frame))
     return frame, {column: header[index] for column, index in mapping.items()}, encoding
-
 
 def _numeric(values, integer=False):
     text = _strings(values)
@@ -274,6 +292,8 @@ def _clean_source(raw, mapping, relative, recovered, family=None):
     identity = (raw["_raw_identity"].to_numpy().copy() if "_raw_identity" in raw
                 else pd.util.hash_pandas_object(raw[sorted(identity_columns)], index=False).to_numpy().copy())
     if kind == "uwf":
+        if identity.dtype.kind not in "iu":
+            identity = np.fromiter((int.from_bytes(value[:8], "little") for value in identity), dtype=np.uint64, count=len(identity))
         uid_missing = (raw["_uid"].str.strip().str.lower().isin(MISSING).fillna(True).to_numpy(dtype=bool)
                        if "_uid" in raw else np.ones(len(raw), dtype=bool))
         # Missing connection IDs do not establish that separate host events are duplicates.
@@ -344,12 +364,11 @@ def _clean_source(raw, mapping, relative, recovered, family=None):
     data["label"] = _map_strings(original_label, binary, pa.uint8())
     data["attack_category"] = _map_strings(raw["attack_category"] if "attack_category" in raw else empty,
                                           lambda value: _category(value, namespace))
-    if kind == "uwf" and mapping.get("attack_category", "").casefold() == "mitre_attack_tactics":
-        data["label"] = _map_strings(raw["attack_category"], lambda value: 0 if _token(value) == "none"
-                                     else 1 if _category(value, "mitre") else None, pa.uint8())
-    elif kind == "uwf" and Path(relative).name.casefold() == "benign.csv" and "label" not in raw:
-        # Publisher-provided Benign.csv exports have no inline binary label.
-        data["label"] = _series(pa.array(np.zeros(len(raw), dtype=np.uint8)))
+    if kind == "uwf" and "uwf-hostdata25" in relative.casefold() and "label" in raw and "attack_category" in raw:
+        duplicate = raw["label"].map(_token).eq("duplicate")
+        tactic = raw["attack_category"].map(lambda value: _category(value, "mitre"))
+        evidenced_attack = duplicate & tactic.notna() & tactic.ne("benign")
+        data.loc[evidenced_attack, "label"] = 1
     fallback = _map_strings(original_label, lambda value: _category(value, namespace)
                             if _token(value) in attacks - {"attack", "malicious"} else None)
     data["attack_category"] = _series(pc.coalesce(_array(data["attack_category"]), _array(fallback)))
@@ -444,14 +463,15 @@ def load_clean_dataframe(input_dir=DEFAULT_INPUT, raw_dir=DEFAULT_RAW):
         source = counterpart if counterpart.is_file() else path
         print(f"Cleaning: {relative}", flush=True)
         try:
-            raw, mapping, encoding = _read_source(source)
+            family = new_dataset_type(path) or _family(relative)
+            raw, mapping, encoding = _read_source(source, family)
             if path.name.casefold() == "data.csv" and "label" not in raw:
                 labels, _, _ = _read_label_file(source.parent / "Label.csv")
                 if len(labels) != len(raw):
                     raise ValueError("Data.csv and Label.csv row counts differ; cannot align labels")
                 raw["label"] = labels
                 mapping["label"] = "Label"
-            frame, info = _clean_source(raw, mapping, relative, source != path, _family(str(path)))
+            frame, info = _clean_source(raw, mapping, relative, source != path, family)
             info["encoding"] = encoding
         except (OSError, ValueError, pa.ArrowException) as error:
             raise ValueError(f"Could not clean {relative}: {error}") from error
@@ -490,7 +510,12 @@ def _read_label_file(path):
 def _source_fingerprints(path, family):
     """Yield full raw-record identities in normalized row order, with header flags."""
     csv.field_size_limit(max(csv.field_size_limit(), 16 * 1024 * 1024))
-    with path.open(encoding="utf-8-sig", newline="") as stream:
+    encoding = (
+        "cp1252"
+        if family == "cic" and "webattacks" in path.name.casefold()
+        else "utf-8-sig"
+    )
+    with path.open(encoding=encoding, newline="") as stream:
         reader = csv.reader(stream, strict=True)
         first = next(reader, None)
         if not first:
@@ -548,20 +573,29 @@ def write_clean_streaming(input_dir, raw_dir, output_dir, *, base_parquet=None, 
             raise ValueError("Base Parquet must exist outside the new output directory")
         if pq.ParquetFile(base).schema_arrow.names != CANONICAL_COLUMNS:
             raise ValueError("Base Parquet must have the canonical 32-column schema")
-    files = sorted(path for path in root.rglob("*.csv") if path.is_file())
-    if not files:
-        raise ValueError(f"No CSV inputs in {root}")
-    for path in files:
-        if new_dataset_type(path) is None:
-            raise ValueError(f"Streaming mode supports the six new datasets only: {path}")
-        if not (raw_root / path.relative_to(root)).is_file():
+    candidates = sorted(path for path in root.rglob("*.csv") if path.is_file())
+    files, pre_excluded = [], []
+    for path in candidates:
+        relative = str(path.relative_to(root))
+        if "machinelearningcve" in relative.casefold() and "cic-2017" in {part.casefold() for part in path.parts}:
+            pre_excluded.append(dict(file=relative, source=relative, rows=0,
+                                     reason="Alternate CIC2017 export; retained fuller TrafficLabelling export"))
+            continue
+        raw_path = raw_root / path.relative_to(root)
+        if not raw_path.is_file():
             raise ValueError(f"Missing raw counterpart: {path.relative_to(root)}")
+        family = new_dataset_type(path) or new_dataset_type(raw_path)
+        if family is None:
+            raise ValueError(f"Unsupported streaming input: {path}")
+        files.append((path, family))
+    if not files:
+        raise ValueError(f"No supported CSV inputs in {root}")
 
     summary = dict(base_input_rows=0, base_retained=0, base_excluded=0, new_input_rows=0,
                    exact_duplicates_removed=0, empty_rows_removed=0, headers_removed=0,
                    rows=0, files=len(files))
     missing, distribution, duplicates = Counter(), Counter(), Counter()
-    file_reports, excluded = [], []
+    file_reports, excluded = [], list(pre_excluded)
 
     def write_batch(table, writer):
         if not len(table):
@@ -595,7 +629,7 @@ def write_clean_streaming(input_dir, raw_dir, output_dir, *, base_parquet=None, 
             manifest = dict(version=1, normalized=str(root), raw=str(raw_root),
                             code=hashlib.sha256(Path(__file__).read_bytes() + Path(__file__).with_name("schema.py").read_bytes()).hexdigest(),
                             base=signature(base) if base is not None else None,
-                            inputs=[[signature(path), signature(raw_root / path.relative_to(root))] for path in files])
+                            inputs=[[signature(path), signature(raw_root / path.relative_to(root))] for path, _ in files])
             (work / "parts").mkdir(exist_ok=True)
             if state_file.exists():
                 state = json.loads(state_file.read_text(encoding="utf-8"))
@@ -617,7 +651,7 @@ def write_clean_streaming(input_dir, raw_dir, output_dir, *, base_parquet=None, 
                 distribution.update({tuple(key): rows for key, rows in state["distribution"]})
                 duplicates.update(state["duplicates"])
                 file_reports.extend(state["file_reports"])
-                excluded.extend(state["excluded"])
+                excluded = state["excluded"]
                 print(f"Resuming: {len(completed)}/{len(part_names)} completed parts; {saved_rows:,} saved rows", flush=True)
             else:
                 print(f"Resume checkpoints: {work}", flush=True)
@@ -686,18 +720,19 @@ def write_clean_streaming(input_dir, raw_dir, output_dir, *, base_parquet=None, 
                         excluded.append(dict(file=str(base), source=ORIGINAL_UNSW_SOURCE,
                                              rows=summary["base_excluded"], reason="Original UNSW excluded; CIC version retained"))
 
-            for index, path in enumerate(files, 1):
+            for index, (path, family) in enumerate(files, 1):
                 with part_writer(f"{index:04d}-input") as current_writer:
                     if current_writer is None:
                         continue
                     relative = str(path.relative_to(root))
-                    family = new_dataset_type(path)
-                    print(f"Cleaning [{index}/{len(files)}]: {relative}", flush=True)
+                    print(f"Cleaning [{index}/{len(files)}]: {relative} ({family})", flush=True)
                     database.execute("DROP TABLE IF EXISTS seen")
                     database.execute("CREATE TABLE seen (digest BLOB PRIMARY KEY) WITHOUT ROWID")
                     info = dict(file=relative, source=relative, family=family, input_rows=0, rows=0,
                                 empty_rows_removed=0, headers_removed=0, exact_duplicates_removed=0,
-                                invalid_measurements=0, derived_values=0, raw_recovery=False, encoding="utf8")
+                                invalid_measurements=0, derived_values=0, raw_recovery=False,
+                                encoding=("cp1252" if family == "cic" and "webattacks" in path.name.casefold()
+                                          else "utf-8-sig"))
                     details = {name: Counter() for name in ("invalid_details", "derived_details")}
                     file_missing = Counter()
                     try:
@@ -714,7 +749,7 @@ def write_clean_streaming(input_dir, raw_dir, output_dir, *, base_parquet=None, 
                                     frame, batch_info = _clean_source(raw, {name: name for name in CANONICAL_COLUMNS},
                                                                       relative, False, family=family)
                                     with database:
-                                        keep = np.fromiter((database.execute("INSERT OR IGNORE INTO seen VALUES (?)", (key,)).rowcount == 1
+                                        keep = np.fromiter((database.execute("INSERT OR IGNORE INTO seen VALUES (?)", (int(key).to_bytes(8, "little", signed=False) if isinstance(key, (int, np.integer)) else key,)).rowcount == 1
                                                            for key in frame["_identity"]), dtype=bool, count=len(frame))
                                     removed = int((~keep).sum())
                                     frame = frame.loc[keep]
