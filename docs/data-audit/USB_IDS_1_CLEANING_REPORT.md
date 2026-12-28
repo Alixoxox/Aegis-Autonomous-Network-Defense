@@ -45,7 +45,7 @@ Original TRAIN, VALIDATION and TEST split identities are preserved in `source_da
 
 ## Output location
 
-`processed/usb_ids_1/usb_ids_1_cleaned.parquet`
+`data/preProcessing/outputs/cleaning/corrected_datasets/parquet/usb_ids_1_cleaned.parquet`
 
 The cleaned Parquet remains outside the Git repository because of its size. Its SHA-256 and source-file hashes are recorded in `USB_IDS_1_MANIFEST.json`.
 
@@ -57,3 +57,38 @@ The generated Parquet was read back and checked:
 - Label counts match the ingestion report.
 - No null labels or attack families.
 - All 4,813,066 rows have an attack category.
+
+## Explicit attack-label allowlist and technique limitation
+
+The ingestion adapter (`data/preProcessing/adapters/ingest_attack_datasets.py`)
+uses the following explicit source-label allowlist for binary attack labeling:
+
+- `Hulk-Evasive`
+- `Hulk-NoDefense`
+- `Hulk-Reqtimeout`
+- `Hulk-Security2`
+- `Slowhttptest-Evasive`
+- `Slowhttptest-NoDefense`
+- `Slowhttptest-Reqtimeout`
+- `Slowhttptest-Security2`
+- `Slowloris-Evasive`
+- `Slowloris-NoDefense`
+- `Slowloris-Reqtimeout`
+- `Slowloris-Security2`
+- `TCPFlood-Evasive`
+- `TCPFlood-NoDefense`
+- `TCPFlood-Reqtimeout`
+- `TCPFlood-Security2`
+
+The source label is retained as a normalized family slug for attack rows;
+the category is stored separately with the `usb_ids:` prefix. `Benign`
+is mapped to label `0` and category/family `benign`.
+
+**Technique limitation:** `attack_technique` is explicitly initialized to
+null by the shared canonical conversion function. No MITRE ATT&CK technique
+mapping is implemented for USB-IDS-1 in this ingestion path. These nulls
+are therefore documented as unavailable/unmapped technique annotations;
+they are not evidence that the attack rows lack attack behavior.
+
+The ingestion test suite passed: `5 passed` for
+`data/preProcessing/tests/test_ingest_attack_datasets.py`.
